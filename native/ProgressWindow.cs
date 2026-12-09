@@ -2,7 +2,9 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -30,6 +32,10 @@ namespace Baran {
     readonly WebView2 web = new WebView2();
     readonly Panel loading = new Panel();
     readonly Label loadingFile = new Label();
+    // WebView initialization is a UI operation, not a download slot. Serialize it
+    // to avoid a burst of simultaneous controller creation; downloads keep running.
+    static readonly SemaphoreSlim viewInitialization = new SemaphoreSlim(1, 1);
+    bool closeQueued;
     public ProgressWindow(Core app, string directory, CoreWebView2Environment runtime, string id, Icon icon, Rectangle area) {
       core = app; root = directory; environment = runtime; taskId = id;
       Text = "Baran Download Manager"; Icon = icon;
@@ -44,30 +50,43 @@ namespace Baran {
       loading.Controls.Add(hint); loading.Controls.Add(loadingFile); Controls.Add(loading); loading.BringToFront();
       if (J.Str(core.Store.Settings, "language") == "fa") { loading.RightToLeft = RightToLeft.Yes; loadingFile.TextAlign = ContentAlignment.TopRight; hint.TextAlign = ContentAlignment.TopRight; }
       UpdateTitle(core.Find(taskId).Data);
-      Shown += async (s, e) => { try { await Initialize(); } catch (Exception error) { if (!IsDisposed) { MessageBox.Show(this, error.Message, Text); Close(); } } };
-      FormClosed += (s, e) => web.Dispose();
+      Shown += async (s, e) => {
+        await viewInitialization.WaitAsync();
+        try { if (!IsDisposed && !closeQueued) await Initialize(); }
+        catch (Exception error) { if (!IsDisposed && !closeQueued) { core.Toast("error", "Download window could not open: " + error.Message); RequestClose(); } }
+        finally { viewInitialization.Release(); }
+      };
+      // A modeless Form.Close disposes its children. Do not separately dispose
+      // WebView2 from FormClosed or synchronously inside a WebView2 callback.
     }
-    public void Reveal() { if (IsDisposed) return; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
+    void RequestClose() {
+      if (IsDisposed || Disposing || closeQueued || !IsHandleCreated) return;
+      closeQueued = true;
+      BeginInvoke(new Action(() => { if (!IsDisposed && !Disposing) Close(); }));
+    }
+    public void Reveal() { if (IsDisposed || Disposing || closeQueued) return; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
     void UpdateTitle(object task) {
       long total = J.Num(task, "size"), downloaded = J.Num(task, "downloaded");
       Text = (total > 0 ? Math.Min(100, (int)(100.0 * downloaded / total)) + "% · " : "") + J.Str(task, "fileName") + " — Baran";
       loadingFile.Text = J.Str(task, "fileName") + (total > 0 ? "\r\n" + Math.Min(100, (int)(100.0 * downloaded / total)) + "%" : "");
     }
     public void Post(object value) {
-      if (IsDisposed) return;
+      if (IsDisposed || Disposing || closeQueued) return;
       string type = J.Str(value, "type"); var task = J.Get(value, "task");
-      if (type == "task:remove" && J.Str(value, "id") == taskId) { Close(); return; }
+      if (type == "task:remove" && J.Str(value, "id") == taskId) { RequestClose(); return; }
       if (type == "task:update" || type == "task:add") {
         if (J.Str(task, "id") != taskId) return;
-        if (J.Str(task, "status") == "completed" && J.Bool(task, "closeProgressOnComplete")) { Close(); return; }
+        if (J.Str(task, "status") == "completed" && J.Bool(task, "closeProgressOnComplete", true)) { RequestClose(); return; }
         UpdateTitle(task);
       }
       else if (type != "settings") return;
-      if (web.CoreWebView2 != null && !web.IsDisposed) web.CoreWebView2.PostWebMessageAsJson(J.Encode(J.Obj("event", value)));
+      try { if (!web.IsDisposed && web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsJson(J.Encode(J.Obj("event", value))); }
+      catch (InvalidOperationException) { RequestClose(); }
+      catch (COMException) { RequestClose(); }
     }
     async Task Initialize() {
       await web.EnsureCoreWebView2Async(environment);
-      if (IsDisposed) return;
+      if (IsDisposed || Disposing || closeQueued) return;
       loading.BringToFront();
       var view = web.CoreWebView2;
       view.Settings.AreDefaultContextMenusEnabled = false; view.Settings.AreDevToolsEnabled = false;
@@ -90,7 +109,7 @@ namespace Baran {
             loading.Hide(); web.BringToFront();
           } else if (method == "windowControl") {
             string action = args.Length == 0 ? "" : Convert.ToString(args[0]);
-            if (action == "close") { Close(); return; }
+            if (action == "close") { RequestClose(); return; }
             if (action == "hide") Hide();
             else if (action == "minimize") WindowState = FormWindowState.Minimized;
           } else if (method == "snapshot") {
@@ -100,8 +119,11 @@ namespace Baran {
             if (!ProgressAccess.Allows(taskId, method, args)) throw new Exception("This window can only operate on its own download");
             result = await Task.Run(() => core.Invoke(method, args));
           }
-          if (!IsDisposed && !web.IsDisposed) view.PostWebMessageAsJson(J.Encode(J.Obj("id", requestId, "result", result)));
-        } catch (Exception error) { if (!IsDisposed && !web.IsDisposed) view.PostWebMessageAsJson(J.Encode(J.Obj("id", requestId, "error", error.Message))); }
+          if (!IsDisposed && !closeQueued && !web.IsDisposed) view.PostWebMessageAsJson(J.Encode(J.Obj("id", requestId, "result", result)));
+        } catch (Exception error) {
+          try { if (!IsDisposed && !closeQueued && !web.IsDisposed) view.PostWebMessageAsJson(J.Encode(J.Obj("id", requestId, "error", error.Message))); }
+          catch (InvalidOperationException) { RequestClose(); } catch (COMException) { RequestClose(); }
+        }
       };
       view.Navigate("https://baran.local/index.html?mode=progress&task=" + Uri.EscapeDataString(taskId));
     }

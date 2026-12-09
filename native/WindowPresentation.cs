@@ -39,6 +39,8 @@ namespace Baran {
     }
   }
   public static class ViewStartup {
+    public static bool IsBackgroundLaunch(string[] args) { return Array.IndexOf(args, "--background") >= 0 || Array.IndexOf(args, "--scheduled-wake") >= 0; }
+    public static string RunCommand(string executable) { return J.Quote(executable) + " --background"; }
     public static Color Background(object settings) { return ColorTranslator.FromHtml(J.Str(settings, "theme") == "light" ? "#eff6ff" : "#070910"); }
     public static string Script(object settings) {
       string theme = J.Str(settings, "theme") == "light" ? "light" : "dark", language = J.Str(settings, "language", "en");

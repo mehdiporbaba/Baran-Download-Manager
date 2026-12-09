@@ -31,6 +31,7 @@ export interface Settings {
   downloadDir: string
   maxConcurrent: number
   connections: number
+  hostMaxConnections?: number
   globalSpeedLimit: number
   torrentDownloadLimit: number
   torrentUploadLimit: number
@@ -38,6 +39,9 @@ export interface Settings {
   minimizeToTray: boolean
   sidebarAlwaysOpen: boolean
   showProgressWindow?: boolean
+  archiveTestEnabled?: boolean
+  archiveTestMaxMiB?: number
+  archiveToolPath?: string
   language: Language
   theme: Theme
   clipboardWatch: boolean
@@ -171,6 +175,12 @@ export interface DownloadTask {
   torrent?: TorrentMeta
   checksum?: string
   expectedSha256?: string
+  /** Size evidence, distinct from a cryptographic checksum. */
+  sizeVerified?: boolean
+  archiveVerification?: string
+  sourceSha256?: string
+  sourceChecksumVerified?: boolean
+  webMarkStatus?: string
   speedLimit?: number
   closeProgressOnComplete?: boolean
   order: number

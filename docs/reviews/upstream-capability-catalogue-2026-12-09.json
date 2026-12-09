@@ -1,0 +1,1118 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-12-09",
+  "scope": "complete tree inventories; targeted source, documentation and tests with selected excerpts, not a line-by-line audit or a claim to have reproduced upstream bugs",
+  "upstreams": [
+    {
+      "repository": "anmolkapil/plexo",
+      "commit": "a5f97209a0a5253d783894819800c22146a36c45",
+      "license": "MIT",
+      "tree_files": 308
+    },
+    {
+      "repository": "anefzaoui/misterdownloadmanager",
+      "commit": "eb2b4ca8db32023cf18a03fadc5552865f2fecfd",
+      "license": "GPL-3.0",
+      "tree_files": 4461
+    },
+    {
+      "repository": "mehdiporbaba/Baran-Download-Manager",
+      "commit": "aa470833b1aa3df24033c7b37053eb0dc70a9f7d",
+      "tree_files": 205
+    }
+  ],
+  "reviewed_paths": {
+    "plexo": [
+      "package.json",
+      "src/main/download/plan.ts",
+      "src/main/download/blockProgress.ts",
+      "src/main/download/savedProgress.ts",
+      "src/main/download/chunkDownloader.ts",
+      "src/main/download/httpTransfer.ts",
+      "src/main/download/downloadManager.ts",
+      "src/main/download/scheduler.ts",
+      "src/main/download/browserContext.ts",
+      "src/main/network/limits.ts",
+      "src/main/network/routes.ts",
+      "src/main/network/deviceBinding.ts",
+      "src/main/download/concurrency.ts",
+      "src/main/download/fileVersion.ts",
+      "src/main/download/nzb/postProcess.ts",
+      "src/main/download/telegramTransfer.ts",
+      "e2e/integrity.spec.ts",
+      "e2e/chaos.spec.ts",
+      "e2e/recovery.spec.ts",
+      "e2e/hedge.spec.ts",
+      "e2e/concurrency.spec.ts",
+      "e2e/windowsBinding.spec.ts",
+      "e2e/browserContext.spec.ts",
+      "e2e/postProcess.spec.ts",
+      "e2e/archives/README.md"
+    ],
+    "mdm": [
+      "docs/ARCHITECTURE.md",
+      "docs/connections-and-speed.md",
+      "docs/options.md",
+      "docs/queues-and-scheduler.md",
+      "docs/remote-control.md",
+      "docs/server.md",
+      "docs/command-line.md",
+      "docs/aria2-rpc.md",
+      "docs/ai-assistants.md",
+      "docs/browser-integration.md",
+      "docs/torrent-security.md",
+      "docs/download-list.md",
+      "docs/link-grabber.md",
+      "docs/video.md",
+      "docs/galleries.md",
+      "docs/debrid.md",
+      "crates/engine/src/planner.rs",
+      "crates/engine/src/download.rs",
+      "crates/engine/src/state.rs",
+      "crates/engine/src/verify.rs",
+      "crates/engine/src/repair.rs",
+      "crates/engine/src/hosts.rs",
+      "crates/engine/src/slowdisk.rs",
+      "crates/engine/src/ram.rs",
+      "crates/engine/src/mirrors.rs",
+      "crates/extract/src/check.rs",
+      "crates/extract/src/safe.rs",
+      "crates/extract/src/volumes.rs",
+      "crates/app/src/archtest.rs",
+      "crates/app/src/finish.rs",
+      "crates/app/src/launch.rs",
+      "crates/app/src/progress.rs",
+      "crates/app/src/queue.rs",
+      "crates/engine/tests/short_body.rs",
+      "crates/app/tests/startup_tray.rs",
+      "crates/app/tests/close_without_tray.rs",
+      "crates/app/tests/handoff_hidden.rs",
+      "crates/engine/tests/mirrors.rs",
+      "changes/665-a-save-cut-short-by-a-crash-or.md",
+      "changes/606-fast-downloads-to-a-hard-disk-no-longer.md",
+      "changes/605-windows-10-the-download-s-progress-window-no.md",
+      "changes/610-the-download-windows-no-longer-freeze-while-a.md",
+      "crates/engine/src/remotezip.rs",
+      "crates/engine/src/dns.rs",
+      "crates/engine/src/folder.rs",
+      "crates/engine/src/ftp.rs",
+      "crates/engine/src/hub.rs",
+      "crates/engine/src/cookies.rs",
+      "crates/app/src/rss.rs",
+      "crates/app/src/webmark.rs",
+      "crates/app/src/store.rs",
+      "crates/remote/src/pairing.rs",
+      "crates/remote/src/tls.rs",
+      "crates/remote/src/files.rs",
+      "crates/ipc/src/capture.rs",
+      "crates/app/src/freshlink.rs",
+      "crates/tools/src/autoupdate.rs",
+      "crates/tools/src/streams.rs",
+      "crates/tools/src/manifest.rs",
+      "crates/app/src/headless.rs",
+      "crates/app/src/aria2.rs",
+      "crates/mcp/src/main.rs"
+    ]
+  },
+  "status_legend": {
+    "candidate-ci-passed": "prior candidate commit aa470833 passed CI, installed acceptance open",
+    "candidate-source": "New implementation or partial implementation evidence; completion criteria remain open until CI and applicable installed tests.",
+    "partial": "existing capability with gaps",
+    "planned": "backlog, not implemented"
+  },
+  "capabilities": [
+    {
+      "id": "S01",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "اجرای مخفی در ورود ویندوز، Wake و نمایش دستی",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/tests/startup_tray.rs"
+      ],
+      "baran_target": "native/Program.cs",
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "ورود واقعی ویندوز ۱۰/۱۱، Tray، اجرای دوباره، تحویل مرورگر در حالت مخفی"
+    },
+    {
+      "id": "S02",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "چرخهٔ مستقل پنجره‌ها، X، پنجره‌های متعدد و تکمیل خودکار",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/tests/close_without_tray.rs",
+        "crates/app/src/finish.rs"
+      ],
+      "baran_target": "native/ProgressWindow.cs",
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "حداقل ۵ پنجرهٔ واقعی، بستن از Taskbar و X، عدم توقف موتور، گروه‌سازی تکمیل"
+    },
+    {
+      "id": "S03",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "صف سه جایگاه؛ دانلود چهارم و بعدی خطا ندهد",
+      "source": "Plexo",
+      "reference_paths": [
+        "e2e/concurrency.spec.ts",
+        "src/main/download/concurrency.ts"
+      ],
+      "baran_target": "native/Core.cs",
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "۵ وظیفه با ۳ و ۵ جایگاه؛ همه با بایت دقیق؛ گزارش خطای واقعی کاربر"
+    },
+    {
+      "id": "I01",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "تطبیق نسخهٔ فایل، Range، طول، کدگذاری و MIME در هر پاسخ",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/fileVersion.ts",
+        "M:crates/engine/src/state.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs;native/Network.cs",
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "تغییر ETag، ETag مفقود، ۲۰۰ به جای ۲۰۶، سرور HTML، پاسخ فشرده، CDN تغییر نسخه؛ حفظ داده"
+    },
+    {
+      "id": "I02",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "جلوگیری از اعلام موفقیت دانلود قطع‌شده با حجم نامعلوم",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/engine/tests/short_body.rs",
+        "crates/engine/src/download.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs",
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "EOF کوتاه رد، EOF قابل تأیید پذیرفته، غیرقابل تأیید علامت‌گذاری، لینک یکبارمصرف بدون ادعای صحت",
+      "evidence": "e6837af7: native Windows 48239006588, validation 48239006594, Gitleaks 48239006712; real archive codec/multipart acceptance remains."
+    },
+    {
+      "id": "I03",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "تست محلی RAR/ZIP/7z تک‌فایلی قبل از تکمیل",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/extract/src/check.rs",
+        "crates/app/src/archtest.rs"
+      ],
+      "baran_target": "native/ArchiveIntegrity.cs",
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "تست واقعی RAR/ZIP/7z سالم و خراب، توقف امن، نبود ابزار و رمزدار و سقف حجم صریح؛ fixture فرایند کافی نیست",
+      "evidence": "e6837af7: native Windows 48239006588, validation 48239006594, Gitleaks 48239006712; real archive codec/multipart acceptance remains."
+    },
+    {
+      "id": "I04",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "آرشیو چندپارته، تشخیص شمارهٔ گمشده، فقط یک آزمون کل مجموعه",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/nzb/postProcess.ts",
+        "M:crates/extract/src/volumes.rs"
+      ],
+      "baran_target": "new ArchiveCoordinator",
+      "status": "candidate-source",
+      "acceptance_fa": "RAR قدیمی و partN، ZIP spanned، 7z.001، نام همسان در پوشه/مبدأ دیگر؛ عدم اعلام خرابی برای مجموعه ناقص",
+      "evidence": "Coordinator verifies contiguous completed task-owned multipart sets in separate lane, origin/folder/name scope, file stamps, one result per generation; pinned MIT multipart RAR fixture tested if real 7-Zip installed. Atomic group pre-publication and other format acceptance remain open."
+    },
+    {
+      "id": "I05",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "SHA-256 منتشرشده، Digest/Repr-Digest و الگوریتم‌های سازگاری",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/engine/src/verify.rs",
+        "crates/engine/src/hub.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs",
+      "status": "candidate-source",
+      "acceptance_fa": "هش معتبر ناشر الزام‌آور؛ هش سرور با منشأ مشخص؛ MD5 فقط بررسی تصادفی؛ هش پاسخ Range به کل فایل تعمیم داده نشود",
+      "evidence": "Whole SHA-256 Repr-Digest, full 200 Content-Digest/legacy Digest; range payload digest is not treated as full-file; other algorithms and published checksum discovery pending."
+    },
+    {
+      "id": "I06",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "checkpoint پایدار، بازیابی Crash و برق، اعتبارسنجی نقشهٔ فایل ناقص",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/savedProgress.ts",
+        "P:e2e/recovery.spec.ts",
+        "M:crates/engine/src/state.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs;native/Json.cs",
+      "status": "candidate-source",
+      "acceptance_fa": "flush پایدار پیش از ثبت offset، قطع هنگام write/save/rename، خراب شدن metadata، از دست رفتن staging، سازگاری .pulse-part",
+      "evidence": "File data flush precedes durable offset checkpoint; atomic JSON temp flush. Sudden power-cut and legacy checkpoint migration acceptance pending."
+    },
+    {
+      "id": "I07",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "نسخه‌های پشتیبان state، بازیابی JSON خراب و پاک‌سازی فایل موقت متعلق به برنامه",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/store.rs",
+        "changes/665-a-save-cut-short-by-a-crash-or.md"
+      ],
+      "baran_target": "native/Settings.cs;native/Json.cs",
+      "status": "candidate-source",
+      "acceptance_fa": "بازیابی نسل پشتیبان، هیچ فایل ناشناس حذف نشود، migration و rollback",
+      "evidence": "One rolling valid prior generation, preserved corrupted primary and pause on recovery; additional generations and recovery UX pending."
+    },
+    {
+      "id": "I08",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "محدودیت میزبان مشترک، backoff و Retry-After بدون طوفان درخواست",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/concurrency.ts",
+        "M:crates/engine/src/hosts.rs"
+      ],
+      "baran_target": "native/Network.cs;native/Core.cs",
+      "status": "candidate-source",
+      "acceptance_fa": "429/503 و 403 فقط وقتی برخی درخواست‌ها سالم‌اند؛ سهمیهٔ سراسری همه وظایف، host cap decay، حد retry",
+      "evidence": "FIFO per-origin admission across direct downloads/probes, adaptive cap on explicit 429/503, Retry-After; cross-route/mirror and transport-wide limits pending."
+    },
+    {
+      "id": "I09",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "حفاظت از فایل کامل هنگام هم‌نامی و کمبود دیسک",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/downloadFile.ts",
+        "M:crates/engine/src/disk.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs",
+      "status": "candidate-source",
+      "acceptance_fa": "دیسک پر، دو دانلود هم‌نام، دسترسی denied، دیسک جداشده، عدم overwrite",
+      "evidence": "Destination space precheck and stale-sidecar collision preservation; simultaneous reservations and disk-full fixture pending."
+    },
+    {
+      "id": "I10",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "فریز نشدن پنجره هنگام I/O دیسک و آرشیو و فرایند جانبی",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/launch.rs",
+        "changes/610-the-download-windows-no-longer-freeze-while-a.md"
+      ],
+      "baran_target": "native/Program.cs;native/Core.cs",
+      "status": "planned",
+      "acceptance_fa": "شبیه‌سازی HDD/USB/UNC کند، X در حال بررسی، عدم قفل thread رابط"
+    },
+    {
+      "id": "I11",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "تست آشوب، دادهٔ قطعی غیرتکراری، هش مستقل و fault injection",
+      "source": "Both",
+      "reference_paths": [
+        "P:e2e/chaos.spec.ts",
+        "P:e2e/invariants.spec.ts",
+        "M:crates/engine/tests/fault.rs"
+      ],
+      "baran_target": "tests/native.integration.mjs",
+      "status": "candidate-source",
+      "acceptance_fa": "قطع، مکث، crash، overlap، چند worker، محتوای خراب با طول درست؛ oracle هش نهایی",
+      "evidence": "Nonrepeating deterministic payload and focused queue/digest/redirect tests; comprehensive chaos harness pending."
+    },
+    {
+      "id": "I12",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "اسکن اطلاعات محرمانهٔ state/log و عدم نشت هدر هنگام redirect",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/browserContext.ts",
+        "M:crates/engine/src/cookies.rs",
+        "M:crates/engine/src/state.rs"
+      ],
+      "baran_target": "native/Network.cs;native/Settings.cs",
+      "status": "candidate-source",
+      "acceptance_fa": "Cookie/Authorization هرگز به origin دیگر، DPAPI برای دادهٔ حساس، URL امضاشده در لاگ redact، مرور state قدیمی",
+      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending."
+    },
+    {
+      "id": "I13",
+      "milestone": "2.1.5",
+      "priority": "P0",
+      "feature_fa": "Mark of the Web و احترام به سیاست ویندوز",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/webmark.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs;native/Media.cs;native/Torrents.cs",
+      "status": "candidate-source",
+      "acceptance_fa": "Zone.Identifier در NTFS، بدون credential/URL token، عدم ادعای آنتی‌ویروس، احترام Group Policy",
+      "evidence": "Direct HTTP Mark of the Web; no signed URLs in ADS, honors attachment policy; media/torrent/extraction coverage pending."
+    },
+    {
+      "id": "I14",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "تعمیر موضعی ZIP بر اساس offset واقعی ورودی خراب",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/engine/src/repair.rs",
+        "crates/extract/src/check.rs"
+      ],
+      "baran_target": "new ZipRepair",
+      "status": "planned",
+      "acceptance_fa": "فقط ZIP تک‌فایل با offset قابل اثبات؛ هویت نسخه و overlap؛ آزمون مجدد؛ RAR/7z solid دانلود مجدد"
+    },
+    {
+      "id": "E01",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "بلوک‌های پویا و صف کار مشترک، adaptive segmentation",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/plan.ts",
+        "M:crates/engine/src/planner.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs",
+      "status": "planned",
+      "acceptance_fa": "plan خالص، پوشش بدون شکاف/تداخل، بلوک bounded، مهاجرت segment قدیمی"
+    },
+    {
+      "id": "E02",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "Hedging بخش کند و split انتهای فایل",
+      "source": "Plexo",
+      "reference_paths": [
+        "src/main/download/scheduler.ts",
+        "e2e/hedge.spec.ts"
+      ],
+      "baran_target": "new HttpBlockScheduler",
+      "status": "planned",
+      "acceptance_fa": "برنده واحد یا frontier کنترل‌شده؛ loser cancel؛ عدم دوباره‌شماری، هزینهٔ ترافیک اضافی محدود"
+    },
+    {
+      "id": "E03",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "کنترل پویای جریان با ظرفیت شبکه/دیسک و backpressure",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/concurrency.ts",
+        "M:crates/engine/src/slowdisk.rs",
+        "M:crates/engine/src/ram.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs;native/Network.cs",
+      "status": "planned",
+      "acceptance_fa": "HDD کند، RAM محدود، بودجه مشترک buffer، رفع افت سرعت بدون ادعای معیار upstream"
+    },
+    {
+      "id": "E04",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "ترکیب هم‌زمان Wi-Fi/Ethernet/USB tethering",
+      "source": "Plexo",
+      "reference_paths": [
+        "src/main/network/deviceBinding.ts",
+        "src/main/network/routes.ts"
+      ],
+      "baran_target": "native/VpnBinding.cs;native/ProxyTunnel.cs",
+      "status": "planned",
+      "acceptance_fa": "دو مسیر اینترنت مستقل؛ socket binding واقعی روی ویندوز ۱۰؛ بدون تغییر مسیر سیستم؛ هر اتصال با IP درست"
+    },
+    {
+      "id": "E05",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "فعال/غیرفعال کردن زندهٔ مسیرها، نام و رنگ، آمار سرعت/بایت/ETA",
+      "source": "Plexo",
+      "reference_paths": [
+        "src/main/download/httpTransfer.ts",
+        "src/shared/networkPreferences.ts"
+      ],
+      "baran_target": "new NetworkProfile;renderer",
+      "status": "planned",
+      "acceptance_fa": "قطع اتصال بدون از دست دادن بلوک؛ سریع‌تر کار بیشتر بگیرد؛ مجموع بایت‌ها صحیح"
+    },
+    {
+      "id": "E06",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "IPv4/IPv6، Happy Eyeballs و DNS اختصاصی هر adapter",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/network/routes.ts",
+        "M:crates/engine/src/dns.rs"
+      ],
+      "baran_target": "native/VpnBinding.cs",
+      "status": "planned",
+      "acceptance_fa": "DNS/IPv6 leak fixtures، IPv6 تنها، آدرس خراب، اتصال مجدد و عدم fallback در VPN"
+    },
+    {
+      "id": "E07",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "Kill switch واقعی برای HTTP/FTP/رسانه/Torrent و ترافیک کنترل",
+      "source": "MDM",
+      "reference_paths": [
+        "docs/connections-and-speed.md",
+        "docs/torrent-security.md"
+      ],
+      "baran_target": "native/VpnBinding.cs;native/Torrents.cs;native/Media.cs",
+      "status": "partial",
+      "acceptance_fa": "ترافیک DNS/peer/DHT/trackers/updates روی مسیر مجاز یا مسدود؛ بدون ادعای system-wide"
+    },
+    {
+      "id": "E08",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "بازیابی خودکار پس از sleep و قطع و وصل اینترنت؛ stall watchdog",
+      "source": "Both",
+      "reference_paths": [
+        "P:e2e/recovery.spec.ts",
+        "P:e2e/integrity.spec.ts",
+        "M:crates/app/src/netwatch.rs"
+      ],
+      "baran_target": "native/Core.cs;native/Network.cs",
+      "status": "partial",
+      "acceptance_fa": "body stall، شبکه رفت و برگشت، cancel سریع، retry تفکیک خطای شبکه/HTTP"
+    },
+    {
+      "id": "E09",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "Mirror چند سرور با هویت و نمونه و هش مستقل",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/engine/src/mirrors.rs",
+        "crates/engine/tests/mirrors.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs",
+      "status": "planned",
+      "acceptance_fa": "آینهٔ متفاوت با اندازه برابر رد، drop آینه خراب، هیچ credential مبدأ ارسال نشود؛ نمونه به‌تنهایی تضمین کامل نیست"
+    },
+    {
+      "id": "E10",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "محدودیت سرعت سراسری/هر فایل/هر شبکه و Slow mode",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/network/limits.ts",
+        "M:crates/engine/src/limiter.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs;native/Torrents.cs",
+      "status": "partial",
+      "acceptance_fa": "تعویض زنده، cap مشترک، عدم بدهی retry لغوشده، سرعت تورنت/رسانه در محدوده"
+    },
+    {
+      "id": "E11",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "سهمیه روزانه/هفتگی/ماهانه و شبکهٔ metered",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/network/limits.ts",
+        "M:crates/app/src/metered.rs",
+        "M:crates/app/src/quota.rs"
+      ],
+      "baran_target": "new DataBudget",
+      "status": "planned",
+      "acceptance_fa": "حسابداری wire bytes نه فقط مفید؛ reset timezone، pause at cap، hotspot هزینه‌دار"
+    },
+    {
+      "id": "E12",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "قوانین per-site برای user-agent، header، proxy و connections",
+      "source": "MDM",
+      "reference_paths": [
+        "docs/connections-and-speed.md",
+        "crates/ipc/src/siterules.rs"
+      ],
+      "baran_target": "native/Network.cs;native/Settings.cs",
+      "status": "planned",
+      "acceptance_fa": "host boundary، header injection رد، TLS trust، تنظیم scope، عدم downgrade VPN"
+    },
+    {
+      "id": "E13",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "HTTP resume با Last-Modified معتبر و digest، نسخه‌های CDN",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/fileVersion.ts",
+        "M:crates/engine/src/state.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs",
+      "status": "planned",
+      "acceptance_fa": "ETag ضعیف و متفاوت معادل فرض نشود؛ validator origin scoped، تداخل نسخه، fallback whole stream"
+    },
+    {
+      "id": "E14",
+      "milestone": "2.2.0",
+      "priority": "P1",
+      "feature_fa": "تشخیص موقعیت سرور و latency محلی",
+      "source": "MDM",
+      "reference_paths": [
+        "docs/connections-and-speed.md",
+        "crates/geo/Cargo.toml"
+      ],
+      "baran_target": "new Diagnostics",
+      "status": "planned",
+      "acceptance_fa": "مکان IP تقریبی CDN/proxy؛ بدون درخواست ارسال IP به سرویس ثالث؛ attribution دیتاست"
+    },
+    {
+      "id": "B01",
+      "milestone": "2.3.0",
+      "priority": "P1",
+      "feature_fa": "نشست مجاز مرورگر با Cookie domain/path/secure و اعتبارنامه رمزگذاری‌شده",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/browserContext.ts",
+        "M:crates/engine/src/cookies.rs"
+      ],
+      "baran_target": "browser-extension;native/BrowserPipe.cs;native/Connected.cs",
+      "status": "partial",
+      "acceptance_fa": "opt-in site، عدم capture خصوصی پیش‌فرض، cookie redirect و پاک‌سازی، عدم persist plaintext، re-sign Firefox"
+    },
+    {
+      "id": "B02",
+      "milestone": "2.3.0",
+      "priority": "P1",
+      "feature_fa": "قواعد فایل/سایت/حجم کوچک/مرورگر و مرورگرهای بیشتر",
+      "source": "Both",
+      "reference_paths": [
+        "M:crates/ipc/src/capture.rs",
+        "P:extension/src/settings.ts"
+      ],
+      "baran_target": "browser-extension;native/BrowserRegistration.cs",
+      "status": "partial",
+      "acceptance_fa": "Chrome/Edge/Brave/Opera/Vivaldi و Firefox، skip small/exclusions، شکست handoff مرورگر ادامه دهد"
+    },
+    {
+      "id": "B03",
+      "milestone": "2.3.0",
+      "priority": "P1",
+      "feature_fa": "بازیابی خودکار لینک منقضی با browser recapture",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/freshlink.rs"
+      ],
+      "baran_target": "native/HttpDownload.cs;native/BrowserPipe.cs",
+      "status": "partial",
+      "acceptance_fa": "ربط به وظیفه صحیح؛ عدم ساخت duplicate، عدم ترکیب نسخه‌ها، درخواست کاربر"
+    },
+    {
+      "id": "B04",
+      "milestone": "2.3.0",
+      "priority": "P1",
+      "feature_fa": "فرم و دانلود یکبارمصرف با روش مجاز و امن",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/engine/tests/post.rs",
+        "docs/browser-integration.md"
+      ],
+      "baran_target": "native/BrowserSessionPolicy.cs;browser-extension",
+      "status": "planned",
+      "acceptance_fa": "عدم تکرار POST، داده فرم فقط با رضایت و عمر محدود، blob/DRM unsupported fallback، no CAPTCHA bypass"
+    },
+    {
+      "id": "B05",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "ویدیو overlay، رسانه و تصاویر صفحه، recent downloads در افزونه",
+      "source": "MDM",
+      "reference_paths": [
+        "extension/video.js",
+        "extension/popup-downloads.js",
+        "docs/browser-integration.md"
+      ],
+      "baran_target": "browser-extension",
+      "status": "partial",
+      "acceptance_fa": "permission واضح، صفحه SPA، HLS/DASH بدون DRM، آگاهانه، fallback در سایت ناسازگار"
+    },
+    {
+      "id": "Q01",
+      "milestone": "2.3.0",
+      "priority": "P1",
+      "feature_fa": "صف مستقل، reorder، priority، start/stop، bulk، synchronization queue",
+      "source": "Both",
+      "reference_paths": [
+        "P:e2e/moveInQueue.spec.ts",
+        "M:crates/app/src/queue.rs"
+      ],
+      "baran_target": "native/Core.cs;renderer",
+      "status": "partial",
+      "acceptance_fa": "صف‌های مستقل، محدودیت مشترک، retry انتهای صف، تورنت بدون peer صف را مسدود نکند"
+    },
+    {
+      "id": "Q02",
+      "milestone": "2.3.0",
+      "priority": "P1",
+      "feature_fa": "زمان‌بندی روزها/بازه‌ها، WakeToRun، پایان صف و سهمیه",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/shared/downloadSchedule.ts",
+        "M:crates/app/src/scheduler.rs",
+        "docs/queues-and-scheduler.md"
+      ],
+      "baran_target": "native/Connected.cs;native/Core.cs",
+      "status": "partial",
+      "acceptance_fa": "timezone و DST، restart، پایان دانلودها و verification قبل از Sleep/Hibernate/Shutdown با opt-in"
+    },
+    {
+      "id": "Q03",
+      "milestone": "2.3.0",
+      "priority": "P1",
+      "feature_fa": "اعلان گروهی، Snooze، fullscreen quiet، tray panel، taskbar progress",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/shared/taskbarProgress.ts",
+        "M:crates/app/src/finish.rs",
+        "M:crates/app/src/traypanel.rs"
+      ],
+      "baran_target": "native/Program.cs;native/ProgressWindow.cs",
+      "status": "partial",
+      "acceptance_fa": "یک اعلان گروهی شامل موفق/خطا؛ quiet، عدم پنجره مزاحم؛ قابل دسترسی"
+    },
+    {
+      "id": "Q04",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "دسته‌بندی سفارشی و مسیر بر اساس سایت/پسوند، rename/move امن",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/categories.rs",
+        "crates/app/src/mover.rs",
+        "docs/options.md"
+      ],
+      "baran_target": "native/Core.cs;native/Settings.cs",
+      "status": "partial",
+      "acceptance_fa": "عدم overwrite، pause/move/restart، نام ویندوز رزرو، سیاست پوشه"
+    },
+    {
+      "id": "Q05",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "فیلتر، جست‌وجو، ستون سفارشی، مرتب‌سازی، زمان فعال/سرعت متوسط",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/shared/downloadSearch.ts",
+        "M:docs/download-list.md"
+      ],
+      "baran_target": "src/renderer/src/components/DownloadList.tsx",
+      "status": "partial",
+      "acceptance_fa": "لیست بزرگ، keyboard، RTL، ذخیره تنظیم ستون، سرعت بدون زمان pause"
+    },
+    {
+      "id": "L01",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "بسته‌های هوشمند، لینک‌گیر، واردکردن TXT/IDM EF2 و Export",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/grabber.rs",
+        "docs/link-grabber.md"
+      ],
+      "baran_target": "native/Links.cs",
+      "status": "partial",
+      "acceptance_fa": "بدون تکرار، credential امن، metadata و گروه، فقط لینک مجاز"
+    },
+    {
+      "id": "L02",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "ساختار پوشه FTP/HTTP و استخراج انتخابی GitHub/HF/Drive",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/engine/src/folder.rs",
+        "crates/engine/src/hub.rs"
+      ],
+      "baran_target": "native/Links.cs;src/main/github.ts",
+      "status": "partial",
+      "acceptance_fa": "عمق/تعداد/اندازه محدود، manifest مسیر امن، SHA ناشر، private with permission"
+    },
+    {
+      "id": "L03",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "Click'n'Load و بسته DLC/فرمت‌های لینک در صورت پشتیبانی مجاز",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/cnl/src/lib.rs",
+        "docs/link-grabber.md"
+      ],
+      "baran_target": "new PackageImport",
+      "status": "planned",
+      "acceptance_fa": "loopback opt-in، ورودی نامطمئن و parser limits، عدم اجرای JS arbitrary"
+    },
+    {
+      "id": "L04",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "Remote ZIP directory و دانلود انتخابی اعضا",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/engine/src/remotezip.rs",
+        "crates/engine/tests/remotezip.rs"
+      ],
+      "baran_target": "new RemoteArchive",
+      "status": "planned",
+      "acceptance_fa": "Zip64، range، CRC، محدودیت entry/metadata، traversal و overlaps"
+    },
+    {
+      "id": "L05",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "استخراج امن، رمز کاربر، preview آرشیو، archive passwords",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/extract/src/safe.rs",
+        "crates/extract/src/volumes.rs"
+      ],
+      "baran_target": "new ArchiveExtraction",
+      "status": "planned",
+      "acceptance_fa": "staging sandbox، no symlink/ADS/traversal، bomb limits، prompt password، no delete unless explicit"
+    },
+    {
+      "id": "L06",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "FTP/FTPS با resume و explicit/implicit TLS",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/engine/src/ftp.rs",
+        "crates/engine/tests/ftp.rs"
+      ],
+      "baran_target": "new FtpTransport",
+      "status": "planned",
+      "acceptance_fa": "anonymous یا credential vault، TLS trust، REST، directory، proxy/binding"
+    },
+    {
+      "id": "M01",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "ویدیو/صوت چند کیفیت، playlist، subtitle و chapter",
+      "source": "MDM",
+      "reference_paths": [
+        "docs/video.md",
+        "crates/tools/src/streams.rs"
+      ],
+      "baran_target": "native/Media.cs",
+      "status": "partial",
+      "acceptance_fa": "yt-dlp استخراج، ادغام واقعی، زیرنویس، فصل، pause/retry و FFmpeg"
+    },
+    {
+      "id": "M02",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "دانلود مستقیم stream با موتور مشترک و HLS/DASH VOD",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/tools/src/streams.rs",
+        "crates/tools/src/manifest.rs"
+      ],
+      "baran_target": "native/Media.cs;native/HttpDownload.cs",
+      "status": "planned",
+      "acceptance_fa": "بدون DRM، fallback مجاز، signed URL، mux، بایت و زمان درست"
+    },
+    {
+      "id": "M03",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "پیش‌نمایش ویدیو/صوت و دانلود بازه انتخابی",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/preview.rs",
+        "crates/tools/src/part.rs"
+      ],
+      "baran_target": "native/Media.cs;renderer",
+      "status": "planned",
+      "acceptance_fa": "فقط contiguous verified bytes، جلوگیری از اجرای محتوا، بازه مجاز، no DRM"
+    },
+    {
+      "id": "M04",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "گالری عمومی و دریافت عکس‌های جدید",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/tools/src/gallery.rs",
+        "docs/galleries.md"
+      ],
+      "baran_target": "native/Media.cs",
+      "status": "partial",
+      "acceptance_fa": "preview/select، dedup، نرخ متناسب میزبان، مسیر امن، مجوز محتوا"
+    },
+    {
+      "id": "M05",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "مدیریت ابزارها، امضای checksum، به‌روزرسانی atomic و rollback",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/tools/src/autoupdate.rs",
+        "crates/tools/src/openpgp.rs"
+      ],
+      "baran_target": "native/ToolInstaller.cs",
+      "status": "partial",
+      "acceptance_fa": "نسخه قبلی باقی، انتظار پایان process فعال، امضای ناشر، no downgrade، helper واقعی"
+    },
+    {
+      "id": "M06",
+      "milestone": "2.3.0",
+      "priority": "P2",
+      "feature_fa": "Debrid تکمیلی، Mega-Debrid، OAuth و cloud torrent",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/debrid/src/megadebrid.rs",
+        "crates/debrid/src/torrents.rs",
+        "docs/debrid.md"
+      ],
+      "baran_target": "native/DebridProviders.cs",
+      "status": "partial",
+      "acceptance_fa": "اختیاری و حساب مجاز، quota/charge notice، DPAPI، job recovery؛ قرارداد واقعی هر provider"
+    },
+    {
+      "id": "T01",
+      "milestone": "2.4.0",
+      "priority": "P2",
+      "feature_fa": "BitTorrent چند شبکه، انتخاب فایل، tracker/peer، seed rules",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/download/torrent/peers.ts",
+        "M:crates/torrent/src/lib.rs"
+      ],
+      "baran_target": "native/Torrents.cs",
+      "status": "partial",
+      "acceptance_fa": "private swarm، قطعه معتبر، peer binding، no leak، aria2 limitations → transport redesign"
+    },
+    {
+      "id": "T02",
+      "milestone": "2.4.0",
+      "priority": "P2",
+      "feature_fa": "RSS/Atom و قواعد خودکار تورنت، tracker و blocklist",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/rss.rs",
+        "crates/torrent/src/blocklist.rs"
+      ],
+      "baran_target": "native/Torrents.cs",
+      "status": "planned",
+      "acceptance_fa": "opt-in feeds، dedup، regex bounded، tracker privacy، user rules"
+    },
+    {
+      "id": "T03",
+      "milestone": "2.4.0",
+      "priority": "P2",
+      "feature_fa": "ذخیره/جابجایی تورنت و watch folder",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/torrent/src/watch.rs",
+        "crates/app/src/torrent_ownership.rs"
+      ],
+      "baran_target": "native/Torrents.cs",
+      "status": "partial",
+      "acceptance_fa": "فقط فایل متعلق به وظیفه حذف شود، file selection، مسیر نامطمئن، recheck"
+    },
+    {
+      "id": "N01",
+      "milestone": "2.4.0",
+      "priority": "P2",
+      "feature_fa": "Telegram MTProto با نشست مجاز و مدیریت flood-wait",
+      "source": "Plexo",
+      "reference_paths": [
+        "src/main/download/telegramTransfer.ts",
+        "src/main/telegram/service.ts"
+      ],
+      "baran_target": "new TelegramTransport",
+      "status": "planned",
+      "acceptance_fa": "ورود صریح و 2FA در UI، secure local session، API terms، فقط فایل مجاز، لغو/renew reference"
+    },
+    {
+      "id": "N02",
+      "milestone": "2.4.0",
+      "priority": "P2",
+      "feature_fa": "Usenet NZB/NNTP TLS، yEnc و مقاله‌های مفقود",
+      "source": "Plexo",
+      "reference_paths": [
+        "src/main/download/nzb/nzbTransfer.ts",
+        "src/main/download/nzb/yenc.ts"
+      ],
+      "baran_target": "new NzbTransport",
+      "status": "planned",
+      "acceptance_fa": "provider حساب مجاز؛ CRC yEnc؛ reconnect، quota، missing articles صریح"
+    },
+    {
+      "id": "N03",
+      "milestone": "2.4.0",
+      "priority": "P2",
+      "feature_fa": "PAR2 repair و استخراج امن NZB",
+      "source": "Plexo",
+      "reference_paths": [
+        "src/main/download/nzb/postProcess.ts",
+        "e2e/postProcess.spec.ts"
+      ],
+      "baran_target": "new NzbPostProcessing",
+      "status": "planned",
+      "acceptance_fa": "ابزار pin/verified، فایل‌های فقط متعلق به job، recovery block کافی، no unrelated deletion"
+    },
+    {
+      "id": "R01",
+      "milestone": "2.4.0",
+      "priority": "P1",
+      "feature_fa": "Remote HTTPS محلی، pairing expiring/revoke و چند دستگاه",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/remote/src/pairing.rs",
+        "crates/remote/src/tls.rs"
+      ],
+      "baran_target": "native/MobileControl.cs",
+      "status": "partial",
+      "acceptance_fa": "certificate fingerprint، device scoped tokens، rate limit، private interface، off by default"
+    },
+    {
+      "id": "R02",
+      "milestone": "2.4.0",
+      "priority": "P2",
+      "feature_fa": "ارسال دانلود/فایل بین موبایل و کامپیوتر و ادامه انتقال با SHA-256",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/remote/src/files.rs",
+        "docs/remote-control.md"
+      ],
+      "baran_target": "native/MobileControl.cs",
+      "status": "planned",
+      "acceptance_fa": "pairing consent، resume، path containment، no credentials unless explicit scope"
+    },
+    {
+      "id": "R03",
+      "milestone": "2.4.0",
+      "priority": "P2",
+      "feature_fa": "CLI و Automation API محلی، named pipe و MCP server",
+      "source": "MDM",
+      "reference_paths": [
+        "docs/command-line.md",
+        "crates/mcp/src/main.rs"
+      ],
+      "baran_target": "native/Core.cs;native/BrowserPipe.cs",
+      "status": "planned",
+      "acceptance_fa": "process same core، token ACL، allowlist، delete requires explicit permission، no AI model/telemetry needed"
+    },
+    {
+      "id": "R04",
+      "milestone": "2.4.0",
+      "priority": "P2",
+      "feature_fa": "aria2 RPC سازگار برای همه وظایف، WebSocket optional",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/aria2.rs",
+        "docs/aria2-rpc.md"
+      ],
+      "baran_target": "native/Torrents.cs;new RpcAdapter",
+      "status": "planned",
+      "acceptance_fa": "loopback default، secret، no CORS by default، stable GID، supported method matrix"
+    },
+    {
+      "id": "R05",
+      "milestone": "2.5.0",
+      "priority": "P3",
+      "feature_fa": "headless سرویس و NAS/Docker، reusable core",
+      "source": "MDM",
+      "reference_paths": [
+        "crates/app/src/headless.rs",
+        "docs/server.md"
+      ],
+      "baran_target": "native/Core.cs",
+      "status": "planned",
+      "acceptance_fa": "هسته بدون UI، packaging جدا، graceful shutdown، auth/recovery؛ Linux نیازمند port"
+    },
+    {
+      "id": "D01",
+      "milestone": "2.5.0",
+      "priority": "P2",
+      "feature_fa": "Portable profile export/import امن و self-check",
+      "source": "MDM",
+      "reference_paths": [
+        "docs/portable.md",
+        "crates/app/src/selfcheck.rs"
+      ],
+      "baran_target": "native/Settings.cs",
+      "status": "partial",
+      "acceptance_fa": "نسخه portable واقعی اختیاری، migration، secrets excluded، diagnostic redaction"
+    },
+    {
+      "id": "D02",
+      "milestone": "2.5.0",
+      "priority": "P2",
+      "feature_fa": "به‌روزرسان خود برنامه، امضای واقعی ویندوز، فروشگاه افزونه",
+      "source": "Both",
+      "reference_paths": [
+        "P:src/main/updater.ts",
+        "M:crates/tools/src/update.rs",
+        "docs/browser-integration.md"
+      ],
+      "baran_target": "native/sign.ps1;browser-extension",
+      "status": "partial",
+      "acceptance_fa": "manifest signed، digest، rollback، حساب/امضای معتبر جداگانه، Firefox genuine signature"
+    },
+    {
+      "id": "D03",
+      "milestone": "2.5.0",
+      "priority": "P2",
+      "feature_fa": "تست امنیت parser/fuzz، mock lab، عملکرد دیسک/RAM و GPU",
+      "source": "Both",
+      "reference_paths": [
+        "P:e2e/chaos.spec.ts",
+        "M:fuzz/fuzz_targets/archive.rs",
+        "M:crates/engine/tests/memory.rs"
+      ],
+      "baran_target": "tests;CI",
+      "status": "partial",
+      "acceptance_fa": "قابل بازتولید، یک build native در gate، تست‌های سبک قبل از آن، no crash telemetry default"
+    },
+    {
+      "id": "D04",
+      "milestone": "2.5.0",
+      "priority": "P2",
+      "feature_fa": "Accessibility، keyboard، theme schema، RTL واقعی و DPI",
+      "source": "MDM",
+      "reference_paths": [
+        "docs/ARCHITECTURE.md",
+        "docs/themes.md"
+      ],
+      "baran_target": "src/renderer;native/WindowPresentation.cs",
+      "status": "partial",
+      "acceptance_fa": "فارسی خوانا با کد LTR، screen reader، contrast، high DPI و چند مانیتور؛ نه کپی pixel"
+    },
+    {
+      "id": "D05",
+      "milestone": "3.x",
+      "priority": "P3",
+      "feature_fa": "Linux/macOS/ARM64 و Android companion/native platform",
+      "source": "MDM",
+      "reference_paths": [
+        "docs/server.md",
+        "docs/android-browser.md",
+        "Cargo.toml"
+      ],
+      "baran_target": "native/Core.cs",
+      "status": "planned",
+      "acceptance_fa": "فاز مستقل؛ اول Windows x64، separate packaging and real-platform acceptance"
+    }
+  ],
+  "policy": {
+    "preserve": "native C# Windows x64, shared WebView2, blue Baran identity, Persian RTL, no forced additional AI model, no automatic telemetry; no release or main merge in this change",
+    "reference": "Functional adaptation, not a copy of upstream engine, UI or assets. Review actual license and dependencies before importing code.",
+    "acceptance": "A row is complete only with evidence from applicable tests, and genuine installed acceptance for Windows/browser/network workflows."
+  }
+}

@@ -13,17 +13,68 @@ const nativePipeName = `baran-native-integration-${Date.now()}-${process.pid}`
 const downloads = join(profile, 'downloads')
 await mkdir(downloads, { recursive: true })
 const fixtureDirectory = join(profile, 'bin'); await mkdir(fixtureDirectory, { recursive: true })
+const archiveFixture = join(fixtureDirectory, '7z.exe')
+const archiveCompiled = spawnSync(process.env.WINDIR + '\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo','/target:exe','/out:'+archiveFixture,resolve('tests/ArchiveToolFixture.cs')], {encoding:'utf8'})
+assert.equal(archiveCompiled.status,0,archiveCompiled.stdout+archiveCompiled.stderr)
 const mediaFixture = join(fixtureDirectory, 'yt-dlp.exe')
 const compiled = spawnSync(`${process.env.WINDIR}\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe`, ['/nologo', '/target:exe', `/out:${mediaFixture}`, resolve('tests/NativeMediaFixture.cs')], { encoding: 'utf8' })
 assert.equal(compiled.status, 0, compiled.stdout + compiled.stderr)
 await writeFile(join(fixtureDirectory, 'gallery-dl.exe'), await readFile(mediaFixture))
 const payload = Buffer.alloc(256 * 1024)
-const multiPayload = Buffer.alloc(2 * 1024 * 1024, 91)
+const multiPayload = Buffer.alloc(2 * 1024 * 1024)
+let seeded = 0x125ad73b; for(let i=0;i<multiPayload.length;i++){seeded ^= seeded<<13;seeded ^= seeded>>>17;seeded ^= seeded<<5;multiPayload[i]=seeded&255}
 for (let i = 0; i < payload.length; i++) payload[i] = (i * 31 + i % 251) % 256
+const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
+const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
 const requests = []
-let remoteTorrentMetadata
+let remoteTorrentMetadata, origin, redirectReceived = [], budgetActive=0, budgetPeak=0, refusedAt=0, retriedAt=0;
+const redirectTarget=createServer((req,res)=>{redirectReceived.push(req.headers);res.writeHead(200,{'Content-Length':payload.length,'Content-Type':'application/octet-stream'});res.end(payload)})
+await new Promise(done=>redirectTarget.listen(0,'127.0.0.1',done))
+const otherOrigin=`http://127.0.0.1:${redirectTarget.address().port}`;
+const rateServer=createServer((req,res)=>{
+  const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||"");
+  const start=match?+match[1]:0,end=match?+match[2]:multiPayload.length-1;
+  if(end!==0&&!refusedAt){refusedAt=Date.now();res.writeHead(429,{"Retry-After":"1"});res.end();return}
+  if(end!==0&&!retriedAt)retriedAt=Date.now();
+  const headers={ETag:'"rate-only-fixture"',"Content-Length":end-start+1};if(match)headers["Content-Range"]="bytes "+start+"-"+end+"/"+multiPayload.length;
+  res.writeHead(match?206:200,headers);res.end(multiPayload.subarray(start,end+1));
+});
+await new Promise(done=>rateServer.listen(0,"127.0.0.1",done));
+const rateOrigin=`http://127.0.0.1:${rateServer.address().port}`;
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'] })
+  if(url.pathname.startsWith('/real-rar/')){
+    const name=decodeURIComponent(url.pathname.slice('/real-rar/'.length));const body=rarBodies.get(name);
+    if(!body){res.writeHead(404);res.end();return}
+    res.writeHead(200,{'Content-Length':body.length,'Content-Type':'application/octet-stream'});res.end(body);return
+  }
+  if(url.pathname==='/redirect-private'){res.writeHead(302,{Location:otherOrigin+'/file'});res.end();return}
+  if(url.pathname.startsWith('/budget-')){
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:multiPayload.length-1;
+    if(url.pathname==='/budget-rate'&&end!==0&&!refusedAt){refusedAt=Date.now();res.writeHead(429,{'Retry-After':'1'});res.end();return}
+    if(url.pathname==='/budget-rate'&&end!==0&&!retriedAt)retriedAt=Date.now();
+    const headers={ETag:'"budget-fixture"','Content-Length':end-start+1};
+    if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+multiPayload.length;
+    budgetActive++;budgetPeak=Math.max(budgetPeak,budgetActive);
+    let counted=true;const release=()=>{if(counted){counted=false;budgetActive--}};
+    res.on('finish',release);res.on('close',release);
+    res.writeHead(match?206:200,headers);setTimeout(()=>res.end(multiPayload.subarray(start,end+1)),120);return
+  }
+  if(url.pathname.startsWith('/server-digest-')){
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:payload.length-1;
+    const hash=createHash('sha256').update(url.pathname.endsWith('bad')?Buffer.from('different'):payload).digest('base64');
+    const headers={ETag:'"digest-fixture"','Content-Length':end-start+1};
+    if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+payload.length;
+    if(url.pathname.endsWith('range-only'))headers['Content-Digest']='sha-256=:'+createHash('sha256').update(payload.subarray(start,end+1)).digest('base64')+':';
+    else headers['Repr-Digest']='sha-256=:'+hash+':';
+    res.writeHead(match?206:200,headers);res.end(payload.subarray(start,end+1));return
+  }
+  if (url.pathname === '/opaque-verification-download') {
+    const text = 'google-site-verification: google-fixture.html';
+    res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Disposition': 'attachment; filename="google-fixture.html"', 'Content-Length': Buffer.byteLength(text) }); res.end(text); return;
+  }
   if (url.pathname==='/html-disguised.zip' || url.pathname==='/allowed.html') { const html='<html><body>Authorized page fixture</body></html>';res.writeHead(200,{'Content-Type':'text/html','Content-Length':Buffer.byteLength(html)});res.end(html);return }
   if (url.pathname === '/stall-body') {
     const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '')
@@ -33,9 +84,38 @@ const server = createServer((req, res) => {
     else { res.flushHeaders(); res.write(payload.subarray(start,start+1)) }
     return
   }
+  if (url.pathname === '/no-validator' || url.pathname === '/missing-validator') {
+    const match = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
+    const start = match ? +match[1] : 0, end = match ? +match[2] : multiPayload.length-1;
+    const headers = {'Content-Type':'application/octet-stream', 'Content-Length':end-start+1};
+    if (match) headers['Content-Range'] = `bytes ${start}-${end}/${multiPayload.length}`;
+    if (url.pathname === '/missing-validator' && start === 0 && end === 0) headers.ETag = '"probe-only"';
+    res.writeHead(match ? 206 : 200, headers); res.end(multiPayload.subarray(start,end+1)); return;
+  }
+  if (url.pathname.startsWith('/queue-')) {
+    const match = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
+    const start = match ? +match[1] : 0, end = match ? +match[2] : payload.length-1;
+    const headers = {ETag:'"queue-fixture"', 'Content-Length':end-start+1};
+    if (match) headers['Content-Range'] = `bytes ${start}-${end}/${payload.length}`;
+    res.writeHead(match ? 206 : 200, headers);
+    if (start === 0 && end === 0) res.end(payload.subarray(0,1)); else setTimeout(()=>res.end(payload.subarray(start,end+1)),1200);
+    return;
+  }
   if (url.pathname === '/expired') { res.writeHead(403); res.end(); return }
   if (url.pathname === '/fresh' && req.headers['x-baran-test'] !== 'keep') { res.writeHead(401); res.end(); return }
   if (url.pathname === '/metadata.torrent' && remoteTorrentMetadata) { res.writeHead(200, { 'Content-Type': 'application/x-bittorrent', 'Content-Length': remoteTorrentMetadata.length }); res.end(remoteTorrentMetadata); return }
+  if (url.pathname === '/unknown-confirmed' || url.pathname === '/unknown-short') {
+    const tag='"unknown-size-fixture"';
+    if (req.headers.range === 'bytes=0-0') { res.writeHead(206,{'Content-Range':'bytes 0-0/*','Content-Length':1,ETag:tag}); res.end(payload.subarray(0,1)); return }
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    if(match){const start=+match[1], end=Math.min(+match[2],payload.length-1);res.writeHead(206,{'Content-Range':'bytes '+start+'-'+end+'/'+payload.length,'Content-Length':end-start+1,ETag:tag});res.end(payload.subarray(start,end+1));return}
+    const got=url.pathname==='/unknown-short'?payload.length-4096:payload.length;
+    res.writeHead(200,{'Content-Type':'application/octet-stream',ETag:tag});res.write(payload.subarray(0,got));res.end();return
+  }
+  if (url.pathname.startsWith('/archive-fixture-')) {
+    const body=Buffer.from('BARAN-ARCHIVE-'+url.pathname.slice('/archive-fixture-'.length));
+    res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':body.length});res.end(body);return
+  }
   if (url.pathname === '/unknown') {
     if (req.headers.range) { res.writeHead(206, { 'Content-Range': 'bytes 0-0/*', 'Content-Length': 1 }); res.end(payload.subarray(0, 1)) }
     else { res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); res.write(payload.subarray(0, 100)); res.end(payload.subarray(100)) }
@@ -54,7 +134,7 @@ const server = createServer((req, res) => {
   res.end(body.subarray(start, end + 1))
 })
 await new Promise(done => server.listen(0, '127.0.0.1', done))
-const origin = `http://127.0.0.1:${server.address().port}`
+origin = `http://127.0.0.1:${server.address().port}`
 let proxied = 0
 const proxy = createServer((req, res) => {
   proxied++
@@ -144,6 +224,12 @@ try {
   return JSON.parse(reply.subarray(4).toString())
   }
   const ping = await sendBrowser({ action: 'ping' }); assert.equal(ping.ok, true); assert.equal(ping.downloadPrompt, true)
+  const verificationUrl = 'https://search.google.com/u/2/search-console/verification-download?resource_id=https%3A%2F%2Fexample.com%2F';
+  const beforeVerification = (await invoke('linksList')).length;
+  const verificationReply = await sendBrowser({ action: 'import', intent: 'download', urls: [verificationUrl] });
+  assert.equal(verificationReply.ok, false);
+  assert.match(verificationReply.error, /browser session/);
+  assert.equal((await invoke('linksList')).length, beforeVerification, 'session-bound file must not enter Inbox or acknowledge capture');
   assert.equal(ping.version, JSON.parse(await readFile('package.json', 'utf8')).version, 'browser handshake must identify the packaged desktop version')
   assert.deepEqual(await sendBrowser({ action: 'import', urls: ['https://example.com/native-host-test.zip'] }), { ok: true, count: 1 })
   assert.equal(browserPrompts.length, 0, 'collecting links must not open a download prompt')
@@ -190,6 +276,26 @@ try {
   const plain = await invoke('addDownload', { url: `${origin}/no-range`, kind: 'http', fileName: 'plain.bin' })
   const plainDone = await waitTask(plain.id); assert.deepEqual(await readFile(plainDone.filePath), payload)
   console.log('PASS native: servers without Range complete via a single stream')
+  const noValidator = await invoke('addDownload',{url:`${origin}/no-validator`,kind:'http',fileName:'no-validator.bin',connections:8});
+  const noValidatorDone = await waitTask(noValidator.id); assert.deepEqual(await readFile(noValidatorDone.filePath),multiPayload);
+  assert.ok(requests.filter(r=>r.path==='/no-validator'&&r.range).every(r=>r.range==='bytes=0-0'),'unvalidated server uses only one full-body request');
+  const missingValidator = await invoke('addDownload',{url:`${origin}/missing-validator`,kind:'http',fileName:'missing-validator.bin',connections:4});
+  const missingDone = await waitTask(missingValidator.id,'error'); assert.match(missingDone.error,/validator/); await assert.rejects(stat(missingDone.filePath),{code:'ENOENT'});
+  console.log('PASS native: unvalidated parallel ranges are blocked, full-stream bytes preserved');
+  await invoke('updateSettings',{maxConcurrent:3});
+  const batch=[]; for(let i=0;i<5;i++) batch.push(await invoke('addDownload',{url:`${origin}/queue-${i}`,kind:'http',fileName:`queue-${i}.bin`}));
+  const ids=new Set(batch.map(t=>t.id)); const queued=(await invoke('snapshot')).tasks.filter(t=>ids.has(t.id));
+  assert.equal(queued.filter(t=>['connecting','downloading','verifying'].includes(t.status)).length,3); assert.equal(queued.filter(t=>t.status==='queued').length,2);
+  for(const item of batch) assert.deepEqual(await readFile((await waitTask(item.id,'completed',20000)).filePath),payload);
+  await invoke('updateSettings',{maxConcurrent:2});
+  console.log('PASS native: five downloads with three active slots queue and complete byte-for-byte');
+  const verificationProbe = await invoke('probe', `${origin}/opaque-verification-download`);
+  assert.equal(verificationProbe.fileName, 'google-fixture.html');
+  const verification = await invoke('addDownload', { url: `${origin}/opaque-verification-download`, kind: 'http', fileName: 'opaque-verification-download', dir: downloads });
+  const verificationDone = await waitTask(verification.id);
+  assert.equal(verificationDone.fileName, 'google-fixture.html');
+  assert.equal(await readFile(verificationDone.filePath, 'utf8'), 'google-site-verification: google-fixture.html');
+  console.log('PASS verification download: server attachment filename and exact HTML payload are preserved');
   const pageAsFile=await invoke('addDownload',{url:`${origin}/html-disguised.zip`,kind:'http',fileName:'archive.zip'})
   assert.match((await waitTask(pageAsFile.id,'error')).error,/HTML page/)
   const page=await invoke('addDownload',{url:`${origin}/allowed.html`,kind:'http',fileName:'page.html'})
@@ -202,7 +308,64 @@ try {
   assert.equal((await waitTask(freshName.id)).fileName,'unchanged.bin')
   console.log('PASS MDM regressions #701/#597/#1143: HTML is not saved as an archive; explicit HTML is allowed; collisions preserve old files and unchanged destinations keep their name')
   const unknown = await invoke('addDownload', { url: `${origin}/unknown`, kind: 'http', fileName: 'unknown.bin' })
-  const unknownDone = await waitTask(unknown.id); assert.deepEqual(await readFile(unknownDone.filePath), payload)
+  const unknownDone = await waitTask(unknown.id); assert.deepEqual(await readFile(unknownDone.filePath), payload); assert.equal(unknownDone.sizeVerified,false)
+  const confirmed=await invoke('addDownload',{url:origin+'/unknown-confirmed',kind:'http',fileName:'unknown-confirmed.bin'})
+  const confirmedDone=await waitTask(confirmed.id); assert.equal(confirmedDone.sizeVerified,true);assert.deepEqual(await readFile(confirmedDone.filePath),payload)
+  const short=await invoke('addDownload',{url:origin+'/unknown-short',kind:'http',fileName:'unknown-short.bin'})
+  const shortError=await waitTask(short.id,'error');assert.match(shortError.error,/confirmed size/);await assert.rejects(stat(shortError.filePath),{code:'ENOENT'});assert.equal((await stat(shortError.filePath+'.pulse-part')).size,payload.length-4096)
+  console.log('PASS native: unknown-size exact EOF confirmed, short body preserved, unconfirmed size visible')
+  await invoke('updateSettings',{archiveToolPath:archiveFixture})
+  for(const [suffix,verdict,status] of [['ok','verified','completed'],['bad','damaged','error'],['locked','unverified_password','completed'],['other','unverified_tool_error','completed']]){
+    const added=await invoke('addDownload',{url:origin+'/archive-fixture-'+suffix,kind:'http',fileName:'fixture-'+suffix+'.rar'})
+    const done=await waitTask(added.id,status);assert.equal(done.archiveVerification,verdict)
+    if(status==='error'){await assert.rejects(stat(done.filePath),{code:'ENOENT'});assert.ok((await stat(done.filePath+'.pulse-part')).size>0)}
+  }
+  const volume=await invoke('addDownload',{url:origin+'/archive-fixture-bad',kind:'http',fileName:'fixture.part1.rar'})
+  assert.equal((await waitTask(volume.id)).archiveVerification,'unverified_multipart')
+  await invoke('updateSettings',{archiveToolPath:join(fixtureDirectory,'missing','7z.exe')})
+  const noTool=await invoke('addDownload',{url:origin+'/archive-fixture-ok',kind:'http',fileName:'unchecked.rar'})
+  assert.equal((await waitTask(noTool.id)).archiveVerification,'unverified_missing_tool')
+  await invoke('updateSettings',{archiveToolPath:''})
+  console.log('PASS native: archive-verdict process fixture, damaged staging preserved, missing tool/password/multipart explicit')
+  const real7z=join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe')
+  const have7z=await stat(real7z).then(s=>s.isFile(),()=>false);
+  if(have7z){
+    await invoke('updateSettings',{archiveToolPath:real7z});
+    const names=['Multi.Release.part1.rar','Multi.Release.part2.rar','Multi.Release.part3.rar'];
+    const added=[]; for(const name of names)added.push(await invoke('addDownload',{url:origin+'/real-rar/'+encodeURIComponent(name),kind:'http',fileName:name}));
+    for(const row of added) await waitTask(row.id,'completed',20000);
+    let verifiedSet=false;const until=Date.now()+20000;
+    while(Date.now()<until){const s=await invoke('snapshot');const members=s.tasks.filter(t=>added.some(a=>a.id===t.id));if(members.length===added.length&&members.every(t=>t.archiveVerification==='group_verified')){verifiedSet=true;break}await new Promise(done=>setTimeout(done,150))}
+    assert.ok(verifiedSet,'real multipart codec must verify '+names[0]);
+    await invoke('updateSettings',{archiveToolPath:''});
+    console.log('PASS native: actual 7-Zip verifies pinned multipart RAR set');
+  }else{
+    console.log('SKIP native: real 7-Zip unavailable; real RAR codec acceptance remains open');
+  }
+  const redirected=await invoke('addDownload',{url:origin+'/redirect-private',kind:'http',fileName:'redirect-safe.bin',headers:{'X-Fixture-Secret':'local-test-only','Cookie':'fixture=private','Authorization':'Bearer fixture-only','Referer':origin+'/private'}});
+  assert.deepEqual(await readFile((await waitTask(redirected.id)).filePath),payload);
+  assert.ok(redirectReceived.length>=2);
+  assert.ok(redirectReceived.every(h=>!h['x-fixture-secret']&&!h.cookie&&!h.authorization&&!h.referer),'cross-origin probe and body must not leak headers');
+  console.log('PASS native: redirect origin scoping strips sensitive/custom headers for probe and transfer')
+  await invoke('updateSettings',{hostMaxConnections:2,maxConcurrent:5});
+  const bounded=[]; for(let i=0;i<5;i++)bounded.push(await invoke('addDownload',{url:origin+'/budget-'+i,kind:'http',fileName:'budget-'+i+'.bin',connections:4}));
+  for(const item of bounded)assert.deepEqual(await readFile((await waitTask(item.id,'completed',25000)).filePath),multiPayload)
+  assert.ok(budgetPeak<=2,'shared host connection budget, including probes, must not be exceeded: '+budgetPeak)
+  const rate=await invoke('addDownload',{url:rateOrigin+'/budget-rate',kind:'http',fileName:'budget-rate.bin',connections:1})
+  assert.deepEqual(await readFile((await waitTask(rate.id,'completed',25000)).filePath),multiPayload)
+  assert.ok(refusedAt>0&&retriedAt-refusedAt>=950,'Retry-After must be respected')
+  await invoke('updateSettings',{hostMaxConnections:16,maxConcurrent:2})
+  console.log('PASS native: five jobs share the host budget; 429 backoff preserves exact bytes')
+  // Each hash is computed independently from the expected fixture bytes.
+  const announced=await invoke('addDownload',{url:origin+'/server-digest-good',kind:'http',fileName:'server-digest-good.bin'})
+  const announcedDone=await waitTask(announced.id);assert.equal(announcedDone.sourceChecksumVerified,true);assert.equal(announcedDone.sourceSha256,createHash('sha256').update(payload).digest('hex'))
+  assert.ok(['marked','policy_disabled','unavailable'].includes(announcedDone.webMarkStatus))
+  if(announcedDone.webMarkStatus==='marked')assert.match(await readFile(announcedDone.filePath+':Zone.Identifier','utf8'),/ZoneId=3/)
+  const badDigest=await invoke('addDownload',{url:origin+'/server-digest-bad',kind:'http',fileName:'server-digest-bad.bin'})
+  const badDigestDone=await waitTask(badDigest.id,'error');assert.match(badDigestDone.error,/Server SHA-256 mismatch/);assert.equal(badDigestDone.sourceChecksumVerified,false);await assert.rejects(stat(badDigestDone.filePath),{code:'ENOENT'});
+  const onlyRange=await invoke('addDownload',{url:origin+'/server-digest-range-only',kind:'http',fileName:'range-digest.bin'})
+  const onlyRangeDone=await waitTask(onlyRange.id);assert.equal(onlyRangeDone.sourceChecksumVerified,undefined);assert.deepEqual(await readFile(onlyRangeDone.filePath),payload)
+  console.log('PASS native: whole representation digest, mismatch retained, range-only digest not promoted, Windows provenance outcome')
   await invoke('updateSettings', { proxyMode: 'manual', proxy: `http://127.0.0.1:${proxy.address().port}` })
   const proxyProbe = await invoke('probe', `http://baran-proxy-test.invalid:${server.address().port}/proxy`)
   assert.equal(proxyProbe.size, payload.length); assert.ok(proxied > 0, 'manual proxy must receive the request')
@@ -320,6 +483,8 @@ try {
   console.log('PASS native: scheduled HTTP torrent metadata respects time and web proxy before the local torrent engine starts')
 } finally {
   child.stdin.end(); const code = await Promise.race([exited, new Promise(done => setTimeout(() => { child.kill(); done(-1) }, 10000).unref())])
+  rateServer.closeAllConnections(); await new Promise(done=>rateServer.close(done));
+  redirectTarget.closeAllConnections(); await new Promise(done=>redirectTarget.close(done));
   server.closeAllConnections(); await new Promise(done => server.close(done))
   proxy.closeAllConnections(); await new Promise(done => proxy.close(done))
   for (const socket of socksSockets) socket.destroy(); await new Promise(done => socks.close(done))

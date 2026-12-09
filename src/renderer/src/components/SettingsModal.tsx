@@ -212,6 +212,9 @@ export function SettingsModal(): React.JSX.Element {
                 </Group>
               </div>
 
+              {window.pulse.connected && system?.platform === 'win32' && <Group title={fa ? 'سقف مشترک اتصال‌های هر سرور' : 'Shared HTTP connections per server'} hint={fa ? 'بین همه دانلودهای مستقیم مشترک؛ هنگام خطای 429/503 خودکار کاهش می‌یابد.' : 'Shared across direct HTTP downloads; automatically reduced on 429/503.'}>
+                <Stepper value={merged.hostMaxConnections ?? 16} min={1} max={64} onChange={v=>set('hostMaxConnections',v)} />
+              </Group>}
               <div className="divide-y divide-line/60 overflow-hidden rounded-xl border border-line">
                 {window.pulse.openProgressWindow && <ToggleRow title={fa ? 'پنجرهٔ مستقل هنگام شروع دانلود' : 'Open a window when a download starts'} hint={fa ? 'بستن پنجره دانلود را متوقف نمی‌کند؛ با دوبارکلیک روی ردیف دانلود دوباره باز می‌شود.' : 'Closing it keeps the download running. Double-click a download row to reopen it.'} checked={merged.showProgressWindow !== false} onChange={value => set('showProgressWindow', value)} />}
                 <ToggleRow title={fa ? 'منو همیشه باز بماند' : 'Keep navigation menu open'} hint={fa ? 'در حالت خاموش، منو با آیکون سه‌خط باز می‌شود و پس از ۱۵ ثانیه حضور نداشتن نشانگر یا فوکوس در آن بسته می‌شود.' : 'Otherwise, open it with the menu icon; it closes after 15 seconds without the pointer or keyboard focus inside.'} checked={merged.sidebarAlwaysOpen} onChange={value => set('sidebarAlwaysOpen', value)} />
@@ -444,6 +447,13 @@ export function SettingsModal(): React.JSX.Element {
 
           {tab === 'tools' ? (
             <div className="space-y-3">
+              {window.pulse.connected && system?.platform === 'win32' && <section className="space-y-3 rounded-xl border border-line bg-panel/50 p-4">
+                <h3 className="text-sm font-semibold">{fa ? 'بررسی سلامت آرشیو' : 'Archive integrity'}</h3>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={merged.archiveTestEnabled !== false} onChange={e => set('archiveTestEnabled', e.target.checked)} />{fa ? 'تست آرشیو تک‌فایلی قبل از تکمیل دانلود' : 'Test single-file archives before completion'}</label>
+                <label className="block text-xs">{fa ? 'حداکثر حجم بررسی (MiB)' : 'Maximum test size (MiB)'}<input type="number" min={1} max={65536} value={merged.archiveTestMaxMiB ?? 4096} onChange={e => set('archiveTestMaxMiB', Number(e.target.value))} dir="ltr" className="field mt-1 w-full px-3 py-2" /></label>
+                <label className="block text-xs">{fa ? 'مسیر اختیاری فایل اجرایی 7-Zip' : 'Optional absolute 7-Zip executable path'}<input dir="ltr" className="field mt-1 w-full px-3 py-2" placeholder="C:\Program Files\7-Zip\7z.exe" value={merged.archiveToolPath ?? ''} onChange={e => set('archiveToolPath', e.target.value)} /></label>
+                <p className="text-xs leading-6 text-muted">{fa ? 'اگر مسیر خالی باشد، باران 7-Zip نصب‌شده در Program Files را پیدا می‌کند. فایل رمزدار، چندپارته، بزرگ‌تر از سقف یا بدون ابزار، به‌عنوان بررسی‌نشده علامت می‌خورد. تست فایل را استخراج نمی‌کند.' : 'Leave the path empty to use 7-Zip in Program Files. Encrypted, multipart, oversized or unavailable-tool archives are marked unchecked. Testing does not extract files.'}</p>
+              </section>}
               {window.pulse.connected && <section className="space-y-3 rounded-xl border border-line bg-panel/50 p-4">
                 <h3 className="text-sm font-semibold">{fa ? 'نصب و به‌روزرسانی ابزارهای رسانه' : 'Install and update media tools'}</h3>
                 <p className="text-xs leading-6 text-muted">{fa ? 'ابزارها فقط با انتخاب شما از مخزن سازنده دانلود و با SHA-256 بررسی می‌شوند؛ داخل نصاب سبک باران نیستند. FFmpeg از ساخت BtbN معرفی‌شده در سایت FFmpeg و gallery-dl از ساخت شبانهٔ رسمی gdl-org دریافت می‌شود. مسیر سفارشیِ تنظیم‌شده همچنان اولویت دارد.' : 'Tools are downloaded on request from their maintainers and checked against SHA-256; they are separate from Baran’s small installer. FFmpeg uses the BtbN build linked by FFmpeg; gallery-dl uses official gdl-org nightly builds. A configured custom path still takes priority.'}</p>
