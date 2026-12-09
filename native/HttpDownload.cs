@@ -15,6 +15,7 @@ namespace Baran {
     public Task Work;
     public bool Refreshing;
     public long LastEmit;
+    public readonly TransferMetrics Metrics=new TransferMetrics();
     public readonly RateLimiter Limiter = new RateLimiter();
     public DownloadRecord(Dictionary<string, object> data) { Data = data; }
   }

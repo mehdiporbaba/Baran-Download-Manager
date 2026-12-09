@@ -1,5 +1,9 @@
 # Baran project memory
 
+## Roadmap execution — active metrics and grouped notifications (2026-12-09)
+
+27cc64bc native 48300463352 and source validation 48300463024 and security 48300463188 succeeded. Q04/L01/D01 candidates passed their fixtures, not full scope acceptance. New candidate Q03 grouped count-only tray outcomes, Windows quiet notification state, session snooze/resume; Q05 native direct active-transfer duration and useful-byte average, label/status filters. Portable language/theme validation matches four supported languages and two themes. Deterministic fixtures added; new CI pending. Actual desktop quiet/tray, Taskbar, large lists, columns and all remaining ledger criteria remain open. See docs/ROADMAP-TRANSFER-PRESENTATION.md. Main and release unchanged.
+
 ## Roadmap execution — portable preferences, packages and destination rules (2026-12-09)
 
 5ddb7b8b native 48296221100, validation 48296221162 and Gitleaks 48296221335 passed. Logs explicitly verify RPC auth/origin/rotation, bounded hedge and tail split, production headless, ZIP repair. Q04/L01/D01 candidates now add explicit opt-in destination rules/custom labels, bounded review-only JSON link packages, and allowlisted portable preference export/preview/confirmed apply. Query/header-bearing links excluded from portable export; plaintext URLs and filenames remain sensitive. No full profile backup, existing file move/rename, EF2/DLC, or installed acceptance claimed. See docs/ROADMAP-PORTABLE-PREFERENCES-LINKS.md. New CI pending. Main b2ffa057 and release v2.1.4 unchanged.

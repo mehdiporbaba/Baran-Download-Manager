@@ -77,6 +77,7 @@ export interface Settings {
   theme: Theme
   clipboardWatch: boolean
   notifyOnComplete: boolean
+  quietNotifications?: boolean
   ytDlpPath: string
   ffmpegPath: string
   torrentPort: number
@@ -217,6 +218,9 @@ export interface DownloadTask {
   headers?: Record<string, string>
   thumbnail?: string
   category?: string
+  activeTransferMs?: number
+  activeTransferBytes?: number
+  averageTransferSpeed?: number
   categoryLabel?: string
   destinationRuleId?: string
   youtube?: YoutubeMeta

@@ -127,7 +127,7 @@ namespace Baran {
     public string[] ActiveTaskIds() { lock (gate) return records.Values.Where(row => new [] { "connecting", "downloading", "verifying" }.Contains(J.Str(row.Data, "status"))).Select(row => J.Str(row.Data, "id")).ToArray(); }
     public void Patch(DownloadRecord record, Dictionary<string, object> values) {
       Dictionary<string, object> data;
-      lock (gate) { data = new Dictionary<string, object>(record.Data); foreach (var item in values) data[item.Key] = item.Value; data["updatedAt"] = J.Now(); record.Data = data; dirty = true; }
+      lock (gate) { data = new Dictionary<string, object>(record.Data); foreach (var item in values) data[item.Key] = item.Value; record.Metrics.Update(record.Data,data,TransferMetrics.Clock); data["updatedAt"] = J.Now(); record.Data = data; dirty = true; }
       if (values.ContainsKey("status") || values.ContainsKey("error") || J.Now() - record.LastEmit >= 120) { record.LastEmit = J.Now(); Emit(J.Obj("type", "task:update", "task", data)); }
     }
     void Save() { lock (gate) { Store.Tasks = records.Values.Select(row => row.Data).ToList(); Store.Save(); dirty = false; saved = J.Now(); SyncWake(); } }
@@ -263,7 +263,8 @@ namespace Baran {
         string archive=J.Str(row.Data,"archiveVerification");
         bool uncheckedFile = !J.Bool(row.Data,"sizeVerified",true) || archive.StartsWith("unverified",StringComparison.Ordinal) || archive=="group_damaged";
         Emit(J.Obj("type", "toast", "level", uncheckedFile ? "info" : "success", "message", (uncheckedFile ? "Downloaded (verification incomplete): " : "Completed: ") + J.Str(row.Data, "name")));
-      }
+        Emit(J.Obj("type","download:finished","id",J.Str(row.Data,"id"),"outcome",uncheckedFile?"unchecked":"complete"));
+      }else if(J.Str(row.Data,"status")=="error")Emit(J.Obj("type","download:finished","id",J.Str(row.Data,"id"),"outcome","error"));
     }
     void MarkPaused(DownloadRecord row) {
       var update = J.Obj("status", J.Get(row.Data, "completedAt") != null && J.Num(row.Data, "size") > 0 && J.Num(row.Data, "downloaded") >= J.Num(row.Data, "size") ? "completed" : "paused", "speed", 0, "eta", 0, "connections", 0);

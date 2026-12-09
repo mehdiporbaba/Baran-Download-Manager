@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import type { DownloadTask } from '@shared/types'
 import { useApp, type SortId, type ViewId } from '../state'
-import { cn, formatBytes, formatEta, formatSpeed, hostOf, percentOf, isActive } from '../lib/format'
+import { cn, formatBytes, formatDuration, formatEta, formatSpeed, hostOf, percentOf, isActive } from '../lib/format'
 import { EmptyArt, KindIcon, ProgressBar, StatusPill } from './primitives'
 import { integrityNotices } from '../lib/integrity'
 import { Modal } from './Modal'
@@ -56,16 +56,20 @@ export function DownloadList(): React.JSX.Element {
   const [deleteFile, setDeleteFile] = useState(false)
   const [scheduleTarget, setScheduleTarget] = useState<DownloadTask | null>(null)
   const [replaceTarget, setReplaceTarget] = useState<DownloadTask | null>(null)
+  const [categoryFilter,setCategoryFilter]=useState('')
+  const [statusFilter,setStatusFilter]=useState('')
+  const customLabels=useMemo(()=>[...new Set(tasks.map(task=>task.categoryLabel).filter((label):label is string=>!!label))].sort(),[tasks])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    let list = tasks.filter((task) => matchesView(task, view))
+    let list = tasks.filter((task) => matchesView(task, view)&&(!statusFilter||task.status===statusFilter)&&(!categoryFilter||task.categoryLabel===categoryFilter))
     if (q) {
       list = list.filter(
         (task) =>
           task.name.toLowerCase().includes(q) ||
           task.url.toLowerCase().includes(q) ||
           (task.fileName || '').toLowerCase().includes(q) ||
+          (task.categoryLabel || '').toLowerCase().includes(q) ||
           hostOf(task.url).toLowerCase().includes(q)
       )
     }
@@ -90,7 +94,7 @@ export function DownloadList(): React.JSX.Element {
         break
     }
     return sorted
-  }, [tasks, view, query, sort])
+  }, [tasks, view, query, sort,statusFilter,categoryFilter])
 
   const remove = async (): Promise<void> => {
     if (!removeTarget) return
@@ -120,7 +124,9 @@ export function DownloadList(): React.JSX.Element {
           ) : null}
         </div>
 
-        <div className="ms-auto flex items-center gap-1.5">
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          <select className="field max-w-32 px-1.5 py-1 text-[10px]" aria-label={lang==='fa'?'فیلتر وضعیت':'Status filter'} value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">{lang==='fa'?'همه وضعیت‌ها':'All statuses'}</option>{(['queued','connecting','downloading','paused','verifying','completed','error','canceled'] as const).map(s=><option key={s} value={s}>{t.status[s]}</option>)}</select>
+          {customLabels.length>0&&<select className="field max-w-32 px-1.5 py-1 text-[10px]" aria-label={lang==='fa'?'فیلتر برچسب':'Label filter'} value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="">{lang==='fa'?'همه برچسب‌ها':'All labels'}</option>{customLabels.map(label=><option key={label} value={label}>{label}</option>)}</select>}
           {sort === 'newest' ? (
             <ArrowDownUp size={13} className="text-faint" />
           ) : (
@@ -308,6 +314,7 @@ function TaskRow({
 
   const metaParts: string[] = []
   if(task.categoryLabel)metaParts.push(task.categoryLabel)
+  if(task.activeTransferMs!==undefined&&task.activeTransferMs>0)metaParts.push(`${lang==='fa'?'زمان فعال':'Active'} ${formatDuration(task.activeTransferMs/1000)} · ${lang==='fa'?'میانگین':'Avg'} ${formatSpeed(task.averageTransferSpeed??0)}`)
   if (task.kind === 'youtube') {
     if (task.youtube?.quality) metaParts.push(task.youtube.quality)
     if (task.youtube?.duration) metaParts.push(`${Math.floor(task.youtube.duration / 60)}:${String(Math.floor(task.youtube.duration % 60)).padStart(2, '0')}`)

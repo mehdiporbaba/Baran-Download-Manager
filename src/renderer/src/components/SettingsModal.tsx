@@ -242,6 +242,7 @@ export function SettingsModal(): React.JSX.Element {
                   checked={merged.notifyOnComplete}
                   onChange={(v) => set('notifyOnComplete', v)}
                 />
+                {window.pulse.connected&&system?.platform==='win32'&&<ToggleRow title={fa?'اعلان گروهی بدون مزاحمت':'Quiet grouped notifications'} hint={fa?'اعلان‌های Tray هنگام وضعیت مزاحم ویندوز، از جمله تمام‌صفحه، نگه داشته می‌شوند. از منوی Tray می‌توانید آن‌ها را ۳۰ دقیقه عقب بیندازید.':'Hold grouped tray summaries during Windows quiet/fullscreen states; snooze for 30 minutes from the tray menu.'} checked={merged.quietNotifications!==false} onChange={v=>set('quietNotifications',v)}/>}
                 <ToggleRow
                   title={settings.language === 'fa' ? 'بستن پنجره و ادامه در Tray' : 'Close to system tray'}
                   hint={settings.language === 'fa' ? 'با بستن پنجره، دانلودها و زمان‌بندی در پس‌زمینه ادامه می‌یابند.' : 'Closing the window keeps downloads and scheduled jobs running in the background.'}

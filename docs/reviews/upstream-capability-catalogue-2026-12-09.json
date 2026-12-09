@@ -699,8 +699,9 @@
         "M:crates/app/src/traypanel.rs"
       ],
       "baran_target": "native/Program.cs;native/ProgressWindow.cs",
-      "status": "partial",
-      "acceptance_fa": "یک اعلان گروهی شامل موفق/خطا؛ quiet، عدم پنجره مزاحم؛ قابل دسترسی"
+      "status": "candidate-source",
+      "acceptance_fa": "یک اعلان گروهی شامل موفق/خطا؛ quiet، عدم پنجره مزاحم؛ قابل دسترسی",
+      "evidence": " Native tray terminal-outcome coalescer (complete/unchecked/error), 2-second window, Windows notification-state quiet gate, session 30-minute snooze/resume and privacy-preserving count-only summary. In-app messages and existing progress window behavior retained. Actual fullscreen/tray interaction, taskbar progress and installed acceptance remain open. CI pending."
     },
     {
       "id": "Q04",
@@ -714,9 +715,9 @@
         "docs/options.md"
       ],
       "baran_target": "native/Core.cs;native/Settings.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "عدم overwrite، pause/move/restart، نام ویندوز رزرو، سیاست پوشه",
-      "evidence": " Explicit per-task opt-in first-match exact hostname/extension destination rules and custom label, no manual path override without opt-in, local absolute non-reparse folder. Existing file move/rename and custom category navigation remain open; CI pending."
+      "evidence": " Explicit per-task opt-in first-match exact hostname/extension destination rules and custom label, no manual path override without opt-in, local absolute non-reparse folder. Existing file move/rename and custom category navigation remain open; CI pending. 27cc64bc native CI 48300463352 passed portable preference, link package and destination fixtures; scope limitations unchanged. D01 language/theme compatibility corrected in follow-up."
     },
     {
       "id": "Q05",
@@ -729,8 +730,9 @@
         "M:docs/download-list.md"
       ],
       "baran_target": "src/renderer/src/components/DownloadList.tsx",
-      "status": "partial",
-      "acceptance_fa": "لیست بزرگ، keyboard، RTL، ذخیره تنظیم ستون، سرعت بدون زمان pause"
+      "status": "candidate-source",
+      "acceptance_fa": "لیست بزرگ، keyboard، RTL، ذخیره تنظیم ستون، سرعت بدون زمان pause",
+      "evidence": " Monotonic direct HTTP/FTP active transfer time and useful-byte average persisted in task updates, excludes queued/paused/connecting/verifying intervals, legacy unmeasured bytes omitted. Status/custom label filters and label search in native/shared list. Real large-list accessibility, configurable columns and other engines' metrics remain open. CI pending."
     },
     {
       "id": "L01",
@@ -743,9 +745,9 @@
         "docs/link-grabber.md"
       ],
       "baran_target": "native/Links.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "بدون تکرار، credential امن، metadata و گروه، فقط لینک مجاز",
-      "evidence": " Bounded versioned JSON link packages, named grouping and filter, review-only import with dedup and atomic save, allowlisted export without query-bearing links or header-bearing rows. URLs/filenames remain readable; EF2/DLC and full provider imports not included. CI pending."
+      "evidence": " Bounded versioned JSON link packages, named grouping and filter, review-only import with dedup and atomic save, allowlisted export without query-bearing links or header-bearing rows. URLs/filenames remain readable; EF2/DLC and full provider imports not included. CI pending. 27cc64bc native CI 48300463352 passed portable preference, link package and destination fixtures; scope limitations unchanged. D01 language/theme compatibility corrected in follow-up."
     },
     {
       "id": "L02",
@@ -1075,9 +1077,9 @@
         "crates/app/src/selfcheck.rs"
       ],
       "baran_target": "native/Settings.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "نسخه portable واقعی اختیاری، migration، secrets excluded، diagnostic redaction",
-      "evidence": " Portable allowlisted preferences JSON export, strict validation, preview and explicit apply; no tasks, paths, tokens, accounts, routing rules or sensitive fields. Not full profile/partial migration, self-check or portable service package; CI pending."
+      "evidence": " Portable allowlisted preferences JSON export, strict validation, preview and explicit apply; no tasks, paths, tokens, accounts, routing rules or sensitive fields. Not full profile/partial migration, self-check or portable service package; CI pending. 27cc64bc native CI 48300463352 passed portable preference, link package and destination fixtures; scope limitations unchanged. D01 language/theme compatibility corrected in follow-up."
     },
     {
       "id": "D02",

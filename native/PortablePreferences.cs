@@ -7,7 +7,7 @@ namespace Baran {
   // A deliberately narrow portable preferences format, not a profile backup.
   // Never deserialize a full state document or replay jobs from this format.
   public static class PortablePreferences {
-    static readonly string[] Flags={"adaptiveBlocks","adaptiveTailSplit","hedgedPrefix","minimizeToTray","sidebarAlwaysOpen","showProgressWindow","notifyOnComplete","archiveTestEnabled"};
+    static readonly string[] Flags={"adaptiveBlocks","adaptiveTailSplit","hedgedPrefix","minimizeToTray","sidebarAlwaysOpen","showProgressWindow","notifyOnComplete","quietNotifications","archiveTestEnabled"};
     static readonly Dictionary<string,long[]> Ranges=new Dictionary<string,long[]> {
       {"maxConcurrent",new long[]{1,10}},{"connections",new long[]{1,32}},{"hostMaxConnections",new long[]{1,64}},
       {"bodyIdleSeconds",new long[]{2,180}},{"archiveTestMaxMiB",new long[]{1,65536}},
@@ -34,7 +34,7 @@ namespace Baran {
           decimal n=Convert.ToDecimal(p.Value);if(n!=Decimal.Truncate(n)||n<range[0]||n>range[1])throw new InvalidDataException("Preference outside allowed range: "+p.Key);result[p.Key]=(long)n;
         }else if(p.Key=="language"||p.Key=="theme"){
           string value=p.Value as string;
-          if(!(p.Key=="language"?new[]{"en","fa"}:new[]{"dark","light","system"}).Contains(value))throw new InvalidDataException("Invalid language or theme");
+          if(!(p.Key=="language"?new[]{"en","fa","ja","ru"}:new[]{"dark","light"}).Contains(value))throw new InvalidDataException("Invalid language or theme");
           result[p.Key]=value;
         }else throw new InvalidDataException("Nonportable or unknown preference: "+p.Key);
       }

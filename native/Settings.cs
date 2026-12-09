@@ -67,7 +67,7 @@ namespace Baran {
       return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0, "fusionRoutes", new object[0], "adaptiveBlocks", true,"adaptiveTailSplit",false,"hedgedPrefix",false, "bodyIdleSeconds", 30, "quotaDailyBytes",0L,"quotaWeeklyBytes",0L,"quotaMonthlyBytes",0L,"siteRules",new object[0],"destinationRules",new object[0], "queueRules",new object[0],"feedRules",new object[0],"torrentWatch",J.Obj("folder","","queueId","main","enabled",false),"slowMode",false,"slowModeLimit",262144,
         "torrentDownloadLimit", 0, "torrentUploadLimit", 0, "proxyMode", "direct", "minimizeToTray", true,
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
-        "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
+        "notifyOnComplete", true,"quietNotifications",true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
         "seedAfterComplete", false, "proxy", "", "userAgent", "Baran Download Manager/2.0",
         "autoResume", true, "launchAtStartup", true, "automationEnabled", false, "rpcEnabled",false,"rpcPort",6800,"archiveTestEnabled", true, "archiveTestMaxMiB", 4096, "archiveToolPath", "", "cookiesBrowser", "", "cookiesFile", "", "githubToken", "", "vpnInterfaceId", "", "wakeToRun", false);
     }

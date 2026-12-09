@@ -411,6 +411,8 @@ try {
   await assert.rejects(invoke('connected','portablePreferencesImport',{document:prefDoc}),/Confirm/)
   await assert.rejects(invoke('connected','portablePreferencesPreview',{document:{...prefDoc,settings:{githubToken:'fixture-secret'}}}),/Nonportable/)
   await assert.rejects(invoke('connected','portablePreferencesPreview',{document:{...prefDoc,settings:{connections:33}}}),/range/)
+  await assert.rejects(invoke('connected','portablePreferencesPreview',{document:{...prefDoc,settings:{theme:"system"}}}),/Invalid language or theme/)
+  assert.deepEqual(await invoke('connected','portablePreferencesPreview',{document:{...prefDoc,settings:{language:"ja",theme:"dark"}}}),{language:"ja",theme:"dark"})
   const previousPrefs=(await invoke('snapshot')).settings
   await invoke('connected','portablePreferencesImport',{document:prefDoc,confirmed:true})
   const afterPrefs=(await invoke('snapshot')).settings

@@ -65,9 +65,12 @@ namespace Baran {
     CoreWebView2Environment webEnvironment;
     readonly WebView2 web = new WebView2(); readonly string root; readonly bool testing, backgroundStart;
     readonly Core core; readonly NotifyIcon tray = new NotifyIcon(); readonly System.Windows.Forms.Timer clipboardTimer = new System.Windows.Forms.Timer();
+    readonly CompletionBatch completionBatch=new CompletionBatch();
+    readonly System.Windows.Forms.Timer notificationTimer=new System.Windows.Forms.Timer();
     readonly WindowPlacement placement;
     readonly System.Windows.Forms.Timer placementTimer = new System.Windows.Forms.Timer();
     BrowserPipe browserPipe; bool quitting, stopping; string lastClipboard = "";
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wparam, IntPtr lparam);
     protected override CreateParams CreateParams {
@@ -96,7 +99,11 @@ namespace Baran {
       tray.Icon = Icon; tray.Text = "Baran Download Manager"; tray.Visible = true;
       var menu = new ContextMenuStrip(); menu.Items.Add("Open Baran", null, (s, e) => Reveal());
       menu.Items.Add("Downloads in progress", null, (s, e) => { foreach (string id in core.ActiveTaskIds()) { try { OpenProgress(id); } catch (Exception error) { core.Toast("error", "Download window could not open: " + error.Message); } } });
+      var snoozeItem=menu.Items.Add("Snooze notifications (30 min)",null,(s,e)=>completionBatch.Snooze(TransferMetrics.Clock));
+      var resumeItem=menu.Items.Add("Resume notifications",null,(s,e)=>{completionBatch.Resume();FlushNotifications();});
+      menu.Opening+=(s,e)=>{bool fa=J.Str(core.Store.Settings,"language")=="fa";snoozeItem.Text=fa?"تعویق اعلان‌ها (۳۰ دقیقه)":"Snooze notifications (30 min)";resumeItem.Text=fa?"ازسرگیری اعلان‌ها":"Resume notifications";};
       menu.Items.Add("Quit", null, (s, e) => { quitting = true; Close(); }); tray.ContextMenuStrip = menu;
+      notificationTimer.Interval=1000;notificationTimer.Tick+=(s,e)=>FlushNotifications();if(!testing)notificationTimer.Start();
       tray.DoubleClick += (s, e) => Reveal();
       // WinForms shows its main form once to initialize WebView2. Keep that first
       // paint transparent for a background launch and hide before awaiting setup.
@@ -111,7 +118,7 @@ namespace Baran {
         SavePlacement();
         if (!quitting && J.Bool(core.Store.Settings, "minimizeToTray")) { e.Cancel = true; Hide(); return; }
         if (!stopping) {
-          e.Cancel = true; stopping = true; Hide(); clipboardTimer.Stop(); if (browserPipe != null) browserPipe.Dispose();
+          e.Cancel = true; stopping = true; Hide(); clipboardTimer.Stop(); notificationTimer.Stop();notificationTimer.Dispose(); if (browserPipe != null) browserPipe.Dispose();
           foreach (var progress in progressWindows.Values.ToArray()) progress.Close();
           try { await core.Stop(); } catch (Exception error) { File.AppendAllText(Path.Combine(profile, "shutdown-error.log"), error.ToString()); }
           placementTimer.Stop(); placementTimer.Dispose(); tray.Visible = false; tray.Dispose(); web.Dispose(); BeginInvoke(new Action(Close));
@@ -167,8 +174,21 @@ namespace Baran {
           }
         }
         if (web.CoreWebView2 != null && !web.IsDisposed) web.CoreWebView2.PostWebMessageAsJson(json);
-        if (!testing && J.Bool(core.Store.Settings, "notifyOnComplete") && J.Str(value, "type") == "toast" && J.Str(value, "level") == "success" && J.Str(value, "message").StartsWith("Completed:")) tray.ShowBalloonTip(5000, "Baran Download Manager", J.Str(value, "message"), ToolTipIcon.Info);
+        if (!testing && J.Bool(core.Store.Settings,"notifyOnComplete")&&J.Str(value,"type")=="download:finished")completionBatch.Add(J.Str(value,"id"),J.Str(value,"outcome"),TransferMetrics.Clock);
       }));
+    }
+    void FlushNotifications(){
+      if(stopping||testing)return;
+      bool quiet=false;
+      if(J.Bool(core.Store.Settings,"quietNotifications",true)){
+        int state;try{quiet=SHQueryUserNotificationState(out state)==0&&state!=5;}catch{quiet=false;}
+      }
+      var result=completionBatch.Drain(TransferMetrics.Clock,quiet,J.Bool(core.Store.Settings,"notifyOnComplete"));
+      if(result==null)return;
+      long complete=J.Num(result,"complete"),uncheckedCount=J.Num(result,"unchecked"),errors=J.Num(result,"error");
+      bool fa=J.Str(core.Store.Settings,"language")=="fa";
+      string message=fa?complete+" تکمیل‌شده · "+uncheckedCount+" بررسی ناقص · "+errors+" خطا":complete+" completed · "+uncheckedCount+" verification incomplete · "+errors+" failed";
+      tray.ShowBalloonTip(5000,"Baran Download Manager",message,errors>0?ToolTipIcon.Warning:ToolTipIcon.Info);
     }
     static void External(string url) { try { J.Url(url); Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { } }
     void OpenProgress(string id) {
