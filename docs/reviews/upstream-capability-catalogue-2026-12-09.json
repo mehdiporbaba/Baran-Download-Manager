@@ -115,7 +115,7 @@
     ]
   },
   "status_legend": {
-    "candidate-ci-passed": "prior candidate commit aa470833 passed CI, installed acceptance open",
+    "candidate-ci-passed": "Source candidate passed recorded CI; full installed acceptance and any explicitly listed feature gaps may remain open.",
     "candidate-source": "New implementation or partial implementation evidence; completion criteria remain open until CI and applicable installed tests.",
     "partial": "existing capability with gaps",
     "planned": "backlog, not implemented"
@@ -217,9 +217,9 @@
         "M:crates/extract/src/volumes.rs"
       ],
       "baran_target": "new ArchiveCoordinator",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "RAR قدیمی و partN، ZIP spanned، 7z.001، نام همسان در پوشه/مبدأ دیگر؛ عدم اعلام خرابی برای مجموعه ناقص",
-      "evidence": "Coordinator verifies contiguous completed task-owned multipart sets in separate lane, origin/folder/name scope, file stamps, one result per generation; pinned MIT multipart RAR fixture tested if real 7-Zip installed. Atomic group pre-publication and other format acceptance remain open."
+      "evidence": "Coordinator verifies contiguous completed task-owned multipart sets in separate lane, origin/folder/name scope, file stamps, one result per generation; pinned MIT multipart RAR fixture tested if real 7-Zip installed. Atomic group pre-publication and other format acceptance remain open. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I05",
@@ -232,9 +232,9 @@
         "crates/engine/src/hub.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "هش معتبر ناشر الزام‌آور؛ هش سرور با منشأ مشخص؛ MD5 فقط بررسی تصادفی؛ هش پاسخ Range به کل فایل تعمیم داده نشود",
-      "evidence": "Whole SHA-256 Repr-Digest, full 200 Content-Digest/legacy Digest; range payload digest is not treated as full-file; other algorithms and published checksum discovery pending."
+      "evidence": "Whole SHA-256 Repr-Digest, full 200 Content-Digest/legacy Digest; range payload digest is not treated as full-file; other algorithms and published checksum discovery pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I06",
@@ -248,9 +248,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Json.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "flush پایدار پیش از ثبت offset، قطع هنگام write/save/rename، خراب شدن metadata، از دست رفتن staging، سازگاری .pulse-part",
-      "evidence": "File data flush precedes durable offset checkpoint; atomic JSON temp flush. Sudden power-cut and legacy checkpoint migration acceptance pending."
+      "evidence": "File data flush precedes durable offset checkpoint; atomic JSON temp flush. Sudden power-cut and legacy checkpoint migration acceptance pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I07",
@@ -263,9 +263,9 @@
         "changes/665-a-save-cut-short-by-a-crash-or.md"
       ],
       "baran_target": "native/Settings.cs;native/Json.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "بازیابی نسل پشتیبان، هیچ فایل ناشناس حذف نشود، migration و rollback",
-      "evidence": "One rolling valid prior generation, preserved corrupted primary and pause on recovery; additional generations and recovery UX pending."
+      "evidence": "One rolling valid prior generation, preserved corrupted primary and pause on recovery; additional generations and recovery UX pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I08",
@@ -278,9 +278,9 @@
         "M:crates/engine/src/hosts.rs"
       ],
       "baran_target": "native/Network.cs;native/Core.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "429/503 و 403 فقط وقتی برخی درخواست‌ها سالم‌اند؛ سهمیهٔ سراسری همه وظایف، host cap decay، حد retry",
-      "evidence": "FIFO per-origin admission across direct downloads/probes, adaptive cap on explicit 429/503, Retry-After; cross-route/mirror and transport-wide limits pending."
+      "evidence": "FIFO per-origin admission across direct downloads/probes, adaptive cap on explicit 429/503, Retry-After; cross-route/mirror and transport-wide limits pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I09",
@@ -293,9 +293,9 @@
         "M:crates/engine/src/disk.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "دیسک پر، دو دانلود هم‌نام، دسترسی denied، دیسک جداشده، عدم overwrite",
-      "evidence": "Destination space precheck and stale-sidecar collision preservation; simultaneous reservations and disk-full fixture pending."
+      "evidence": "Destination space precheck and stale-sidecar collision preservation; simultaneous reservations and disk-full fixture pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I10",
@@ -308,8 +308,9 @@
         "changes/610-the-download-windows-no-longer-freeze-while-a.md"
       ],
       "baran_target": "native/Program.cs;native/Core.cs",
-      "status": "planned",
-      "acceptance_fa": "شبیه‌سازی HDD/USB/UNC کند، X در حال بررسی، عدم قفل thread رابط"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "شبیه‌سازی HDD/USB/UNC کند، X در حال بررسی، عدم قفل thread رابط",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: C#5 Task.Run overload fixed; shell operations and shutdown run off the UI thread; progress windows receive a snapshot; placement writes use a bounded latest-write worker; slow drive checks no longer run inside the task snapshot lock. Automated evidence: ClosureFixture background blocking/coalescing/drain tests; existing window/startup fixtures. Remaining acceptance / limit: Installed slow USB/UNC and real WinForms responsiveness remain acceptance checks. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "I11",
@@ -323,9 +324,9 @@
         "M:crates/engine/tests/fault.rs"
       ],
       "baran_target": "tests/native.integration.mjs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "قطع، مکث، crash، overlap، چند worker، محتوای خراب با طول درست؛ oracle هش نهایی",
-      "evidence": "Nonrepeating deterministic payload and focused queue/digest/redirect tests; comprehensive chaos harness pending."
+      "evidence": "Nonrepeating deterministic payload and focused queue/digest/redirect tests; comprehensive chaos harness pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I12",
@@ -339,9 +340,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/Network.cs;native/Settings.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "Cookie/Authorization هرگز به origin دیگر، DPAPI برای دادهٔ حساس، URL امضاشده در لاگ redact، مرور state قدیمی",
-      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending."
+      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain. Keep original link in Add modal so origin-scoped redirect logic sees original source; mirrors send no origin headers. DPAPI migration and complete log audit still pending. Added scope-bound current-user DPAPI encoding for new task/settings/inbox/HTTP sidecar snapshots, legacy input migration on write; legacy backups and older tools' storage/logs still require separate review. New CI pending. d671d8ee native CI 48268106763 passed DPAPI and same-account CLI/MCP fixtures; installed and full acceptance gaps retained."
     },
     {
       "id": "I13",
@@ -353,9 +354,9 @@
         "crates/app/src/webmark.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Media.cs;native/Torrents.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "Zone.Identifier در NTFS، بدون credential/URL token، عدم ادعای آنتی‌ویروس، احترام Group Policy",
-      "evidence": "Direct HTTP Mark of the Web; no signed URLs in ADS, honors attachment policy; media/torrent/extraction coverage pending."
+      "evidence": "Direct HTTP Mark of the Web; no signed URLs in ADS, honors attachment policy; media/torrent/extraction coverage pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I14",
@@ -368,8 +369,9 @@
         "crates/extract/src/check.rs"
       ],
       "baran_target": "new ZipRepair",
-      "status": "planned",
-      "acceptance_fa": "فقط ZIP تک‌فایل با offset قابل اثبات؛ هویت نسخه و overlap؛ آزمون مجدد؛ RAR/7z solid دانلود مجدد"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "فقط ZIP تک‌فایل با offset قابل اثبات؛ هویت نسخه و overlap؛ آزمون مجدد؛ RAR/7z solid دانلود مجدد",
+      "evidence": "Bounded classic single ZIP repair for completed or full failed local data; exact central+EOCD hash and strong-ETag source, disjoint offsets/local headers, CRC scan, damaged compressed ranges only, independent trusted whole SHA-256 before separate publication; never overwrites original. Native fixture pending; ZIP64/split/descriptor/encrypted/unsupported layouts excluded. b3337f39 native CI 48292498629 passed selective repair fixture; existing scope limits remain."
     },
     {
       "id": "E01",
@@ -382,8 +384,9 @@
         "M:crates/engine/src/planner.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "planned",
-      "acceptance_fa": "plan خالص، پوشش بدون شکاف/تداخل، بلوک bounded، مهاجرت segment قدیمی"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "plan خالص، پوشش بدون شکاف/تداخل، بلوک bounded، مهاجرت segment قدیمی",
+      "evidence": "Bounded shared block queue; one exclusive writer per block, fixed worker cap, old segment layout kept. Dynamic in-flight splits/hedging not implemented. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E02",
@@ -396,8 +399,9 @@
         "e2e/hedge.spec.ts"
       ],
       "baran_target": "new HttpBlockScheduler",
-      "status": "planned",
-      "acceptance_fa": "برنده واحد یا frontier کنترل‌شده؛ loser cancel؛ عدم دوباره‌شماری، هزینهٔ ترافیک اضافی محدود"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "برنده واحد یا frontier کنترل‌شده؛ loser cancel؛ عدم دوباره‌شماری، هزینهٔ ترافیک اضافی محدود",
+      "evidence": "Optional cooperative adaptive tail split at a stopped response/write frontier, idle workers request disjoint ranges, durable sorted plan before assignment, 32 split cap. Separate one-time 128 KiB prefix hedge with strong ETag and full SHA-256, bounded two requests and private buffers, body budget and route limits account both, loser canceled/drained before commit. No mirrors combined with these controls, no arbitrary in-flight block duplication; CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI. 5ddb7b8b native 48296221100 passed bounded hedge/tail split, authenticated RPC rotation and production headless CLI/singleton/stop fixtures; full acceptance remains open."
     },
     {
       "id": "E03",
@@ -411,8 +415,9 @@
         "M:crates/engine/src/ram.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Network.cs",
-      "status": "planned",
-      "acceptance_fa": "HDD کند، RAM محدود، بودجه مشترک buffer، رفع افت سرعت بدون ادعای معیار upstream"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "HDD کند، RAM محدود، بودجه مشترک buffer، رفع افت سرعت بدون ادعای معیار upstream",
+      "evidence": "Bounded worker buffers and throttled snapshot construction; existing host adaptive budget. Disk-aware active concurrency adjustment still pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E04",
@@ -425,8 +430,9 @@
         "src/main/network/routes.ts"
       ],
       "baran_target": "native/VpnBinding.cs;native/ProxyTunnel.cs",
-      "status": "planned",
-      "acceptance_fa": "دو مسیر اینترنت مستقل؛ socket binding واقعی روی ویندوز ۱۰؛ بدون تغییر مسیر سیستم؛ هر اتصال با IP درست"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "دو مسیر اینترنت مستقل؛ socket binding واقعی روی ویندوز ۱۰؛ بدون تغییر مسیر سیستم؛ هر اتصال با IP درست",
+      "evidence": "Opt-in native IPv4 adapter profiles and per-block HTTP/DNS binding; same-file range/tag/sample gate; test one real adapter. Two independent real uplinks acceptance pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E05",
@@ -439,8 +445,9 @@
         "src/shared/networkPreferences.ts"
       ],
       "baran_target": "new NetworkProfile;renderer",
-      "status": "planned",
-      "acceptance_fa": "قطع اتصال بدون از دست دادن بلوک؛ سریع‌تر کار بیشتر بگیرد؛ مجموع بایت‌ها صحیح"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "قطع اتصال بدون از دست دادن بلوک؛ سریع‌تر کار بیشتر بگیرد؛ مجموع بایت‌ها صحیح",
+      "evidence": "Selectable adapter profiles with name/color/cap, per-session received body bytes/sampled speed; changing profiles pauses tasks. Live toggling in-flight and task-specific history pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E06",
@@ -453,8 +460,9 @@
         "M:crates/engine/src/dns.rs"
       ],
       "baran_target": "native/VpnBinding.cs",
-      "status": "planned",
-      "acceptance_fa": "DNS/IPv6 leak fixtures، IPv6 تنها، آدرس خراب، اتصال مجدد و عدم fallback در VPN"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "DNS/IPv6 leak fixtures، IPv6 تنها، آدرس خراب، اتصال مجدد و عدم fallback در VPN",
+      "evidence": "Each explicit route uses existing bound IPv4 DNS and TCP, no default fallback; IPv6/Happy Eyeballs/encrypted DNS pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E07",
@@ -467,8 +475,9 @@
         "docs/torrent-security.md"
       ],
       "baran_target": "native/VpnBinding.cs;native/Torrents.cs;native/Media.cs",
-      "status": "partial",
-      "acceptance_fa": "ترافیک DNS/peer/DHT/trackers/updates روی مسیر مجاز یا مسدود؛ بدون ادعای system-wide"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "ترافیک DNS/peer/DHT/trackers/updates روی مسیر مجاز یا مسدود؛ بدون ادعای system-wide",
+      "evidence": "Exclusive VPN cannot combine with fusion; media/torrent blocked in fusion, previously queued unsupported work held; system-wide and torrent confinement not claimed. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E08",
@@ -482,8 +491,9 @@
         "M:crates/app/src/netwatch.rs"
       ],
       "baran_target": "native/Core.cs;native/Network.cs",
-      "status": "partial",
-      "acceptance_fa": "body stall، شبکه رفت و برگشت، cancel سریع، retry تفکیک خطای شبکه/HTTP"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "body stall، شبکه رفت و برگشت، cancel سریع، retry تفکیک خطای شبکه/HTTP",
+      "evidence": "Cancellable body idle watchdog and bounded retry across accepted routes; no automatic indefinite recovery across restart or sleep. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E09",
@@ -496,8 +506,9 @@
         "crates/engine/tests/mirrors.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "planned",
-      "acceptance_fa": "آینهٔ متفاوت با اندازه برابر رد، drop آینه خراب، هیچ credential مبدأ ارسال نشود؛ نمونه به‌تنهایی تضمین کامل نیست"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "آینهٔ متفاوت با اندازه برابر رد، drop آینه خراب، هیچ credential مبدأ ارسال نشود؛ نمونه به‌تنهایی تضمین کامل نیست",
+      "evidence": " Explicit mirrors with independent trusted SHA-256, three sample locations, independent ETag per origin, no source credentials, bounded source selection and rollback of failed mirror attempt. Fusion+mirrors simultaneous not delivered. 3394a2d2 Windows native CI 48265805309 passed mirror integrity, queue gating/resume and slow cap tests; remaining acceptance gaps still open."
     },
     {
       "id": "E10",
@@ -510,8 +521,9 @@
         "M:crates/engine/src/limiter.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Torrents.cs",
-      "status": "partial",
-      "acceptance_fa": "تعویض زنده، cap مشترک، عدم بدهی retry لغوشده، سرعت تورنت/رسانه در محدوده"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "تعویض زنده، cap مشترک، عدم بدهی retry لغوشده، سرعت تورنت/رسانه در محدوده",
+      "evidence": "Per-route HTTP response body rate caps plus existing per-file/global limits. Slow mode and media/torrent/per-network full coverage pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture. Live temporary HTTP slow cap independent of normal cap, existing per-file and per-route limits. Media/torrent full coverage pending. 3394a2d2 Windows native CI 48265805309 passed mirror integrity, queue gating/resume and slow cap tests; remaining acceptance gaps still open."
     },
     {
       "id": "E11",
@@ -525,8 +537,9 @@
         "M:crates/app/src/quota.rs"
       ],
       "baran_target": "new DataBudget",
-      "status": "planned",
-      "acceptance_fa": "حسابداری wire bytes نه فقط مفید؛ reset timezone، pause at cap، hotspot هزینه‌دار"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "حسابداری wire bytes نه فقط مفید؛ reset timezone، pause at cap، hotspot هزینه‌دار",
+      "evidence": "Persisted daily/weekly/monthly direct HTTP body-byte budget, atomic counters, shared read reservation, hold/resume of safe resumable jobs. Excludes TCP/TLS overhead, probes, external engines; crash may lose up to last buffered accounting interval, per-interface metered policies pending. dd2042ca Windows native CI 48287144059 passed quota hold/resume and exact-origin headers; limits retained."
     },
     {
       "id": "E12",
@@ -539,8 +552,9 @@
         "crates/ipc/src/siterules.rs"
       ],
       "baran_target": "native/Network.cs;native/Settings.cs",
-      "status": "planned",
-      "acceptance_fa": "host boundary، header injection رد، TLS trust، تنظیم scope، عدم downgrade VPN"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "host boundary، header injection رد، TLS trust، تنظیم scope، عدم downgrade VPN",
+      "evidence": "Exact HTTP(S) origin settings for user agent, accept, language, referer, optional proxy and host cap. No VPN/fusion override, no arbitrary authentication headers; rules persisted using DPAPI. CI pending. dd2042ca Windows native CI 48287144059 passed quota hold/resume and exact-origin headers; limits retained."
     },
     {
       "id": "E13",
@@ -553,8 +567,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "planned",
-      "acceptance_fa": "ETag ضعیف و متفاوت معادل فرض نشود؛ validator origin scoped، تداخل نسخه، fallback whole stream"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "ETag ضعیف و متفاوت معادل فرض نشود؛ validator origin scoped، تداخل نسخه، fallback whole stream",
+      "evidence": "HTTP range admission with valid Last-Modified and pre-pinned trusted expected or server whole-representation SHA-256, exact If-Range/date match, final hash gate; no-date/no-hash servers still single whole-file; mirrors and cross-source replacement remain strong-ETag-only. Test candidate pending. Native 48290186060 passed pinned date validator, date-change refusal, no-hash fallback and probe elapsed time. Cross-source date mode / geo and RTT remain open."
     },
     {
       "id": "E14",
@@ -567,8 +582,9 @@
         "crates/geo/Cargo.toml"
       ],
       "baran_target": "new Diagnostics",
-      "status": "planned",
-      "acceptance_fa": "مکان IP تقریبی CDN/proxy؛ بدون درخواست ارسال IP به سرویس ثالث؛ attribution دیتاست"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "مکان IP تقریبی CDN/proxy؛ بدون درخواست ارسال IP به سرویس ثالث؛ attribution دیتاست",
+      "evidence": "Native HTTP probe elapsed time (includes queue/redirects) exposed in link dialog, no third-party service or DNS leakage. IP geolocation and network RTT not implemented; CI pending. Native 48290186060 passed pinned date validator, date-change refusal, no-hash fallback and probe elapsed time. Cross-source date mode / geo and RTT remain open."
     },
     {
       "id": "B01",
@@ -581,8 +597,9 @@
         "M:crates/engine/src/cookies.rs"
       ],
       "baran_target": "browser-extension;native/BrowserPipe.cs;native/Connected.cs",
-      "status": "partial",
-      "acceptance_fa": "opt-in site، عدم capture خصوصی پیش‌فرض، cookie redirect و پاک‌سازی، عدم persist plaintext، re-sign Firefox"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "opt-in site، عدم capture خصوصی پیش‌فرض، cookie redirect و پاک‌سازی، عدم persist plaintext، re-sign Firefox",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Exact-origin, one-link session import; popup sender authorization; cookie prefix/store/path/expiry rules; DPAPI request state; expiry actively removes credentials on tick and load/save; public snapshots omit headers. Automated evidence: 22 browser behavior tests; BrowserSessionFixture and ClosureFixture DPAPI/expiry/scope/tamper checks. Remaining acceptance / limit: Genuine Firefox 1.0.4 signing and installed browser permission acceptance require external signing/installation. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "B02",
@@ -595,8 +612,9 @@
         "P:extension/src/settings.ts"
       ],
       "baran_target": "browser-extension;native/BrowserRegistration.cs",
-      "status": "partial",
-      "acceptance_fa": "Chrome/Edge/Brave/Opera/Vivaldi و Firefox، skip small/exclusions، شکست handoff مرورگر ادامه دهد"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "Chrome/Edge/Brave/Opera/Vivaldi و Firefox، skip small/exclusions، شکست handoff مرورگر ادامه دهد",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Filename and encoded Content-Disposition exclusions, explicit host/type/size rules, private/extension-owned recheck after pause, acknowledged handoff with browser fallback; Chromium-family registration retained. Automated evidence: Browser capture/fallback/private-request tests and native cold-start fixture. Remaining acceptance / limit: Installed Chrome/Edge/Brave/Opera/Vivaldi/Firefox interoperability remains a release acceptance check. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "B03",
@@ -608,8 +626,9 @@
         "crates/app/src/freshlink.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/BrowserPipe.cs",
-      "status": "partial",
-      "acceptance_fa": "ربط به وظیفه صحیح؛ عدم ساخت duplicate، عدم ترکیب نسخه‌ها، درخواست کاربر"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "ربط به وظیفه صحیح؛ عدم ساخت duplicate، عدم ترکیب نسخه‌ها، درخواست کاربر",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Five-minute single-use origin-scoped recapture tickets; explicit arm-next-capture UI; same-task replacement validates ETag/ranges/size/local sample before changing state; mismatch resumes browser download. Automated evidence: Browser no-duplicate/replay tests plus actual NativeHost/Core.Replace private HTTP fixture with preserved partial data and final byte equality. Remaining acceptance / limit: Real expiring third-party signed URLs remain provider acceptance, without importing owner credentials into tests. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "B04",
@@ -637,8 +656,9 @@
         "docs/browser-integration.md"
       ],
       "baran_target": "browser-extension",
-      "status": "partial",
-      "acceptance_fa": "permission واضح، صفحه SPA، HLS/DASH بدون DRM، آگاهانه، fallback در سایت ناسازگار"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "permission واضح، صفحه SPA، HLS/DASH بدون DRM، آگاهانه، fallback در سایت ناسازگار",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Opt-in on-page video/audio overlay, SPA mutation updates and cleanup, recent downloads popup, visible HLS/DASH preview; rejects hidden/DRM/blob/private sources and revalidates transfer URL. Automated evidence: Browser overlay lifecycle, encrypted-media exclusion, forged sender, SPA and HLS/DASH selection fixtures. Remaining acceptance / limit: New source extension is unsigned; installed site/browser acceptance remains separate. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "Q01",
@@ -651,8 +671,9 @@
         "M:crates/app/src/queue.rs"
       ],
       "baran_target": "native/Core.cs;renderer",
-      "status": "partial",
-      "acceptance_fa": "صف‌های مستقل، محدودیت مشترک، retry انتهای صف، تورنت بدون peer صف را مسدود نکند"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "صف‌های مستقل، محدودیت مشترک، retry انتهای صف، تورنت بدون peer صف را مسدود نکند",
+      "evidence": " Named queues, shared global cap, priority, start/stop and batch assignment; queue-held transfers resume only when eligible. Synchronization queue and retry/peer bypass policies pending. 3394a2d2 Windows native CI 48265805309 passed mirror integrity, queue gating/resume and slow cap tests; remaining acceptance gaps still open."
     },
     {
       "id": "Q02",
@@ -666,8 +687,9 @@
         "docs/queues-and-scheduler.md"
       ],
       "baran_target": "native/Connected.cs;native/Core.cs",
-      "status": "partial",
-      "acceptance_fa": "timezone و DST، restart، پایان دانلودها و verification قبل از Sleep/Hibernate/Shutdown با opt-in"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "timezone و DST، restart، پایان دانلودها و verification قبل از Sleep/Hibernate/Shutdown با opt-in",
+      "evidence": " Recurring weekday/overnight windows in local Windows timezone, paused-by-queue state, next opening via UTC minute walk, existing opt-in WakeToRun. End-of-queue power actions and quota policies pending. 3394a2d2 Windows native CI 48265805309 passed mirror integrity, queue gating/resume and slow cap tests; remaining acceptance gaps still open."
     },
     {
       "id": "Q03",
@@ -681,8 +703,9 @@
         "M:crates/app/src/traypanel.rs"
       ],
       "baran_target": "native/Program.cs;native/ProgressWindow.cs",
-      "status": "partial",
-      "acceptance_fa": "یک اعلان گروهی شامل موفق/خطا؛ quiet، عدم پنجره مزاحم؛ قابل دسترسی"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "یک اعلان گروهی شامل موفق/خطا؛ quiet، عدم پنجره مزاحم؛ قابل دسترسی",
+      "evidence": " Native tray terminal-outcome coalescer (complete/unchecked/error), 2-second window, Windows notification-state quiet gate, session 30-minute snooze/resume and privacy-preserving count-only summary. In-app messages and existing progress window behavior retained. Actual fullscreen/tray interaction, taskbar progress and installed acceptance remain open. CI pending. Native CI 48301431067 succeeded at 3d6b3b05, alongside validation 48301430996 and Gitleaks 48301431102; installed acceptance remains open."
     },
     {
       "id": "Q04",
@@ -696,8 +719,9 @@
         "docs/options.md"
       ],
       "baran_target": "native/Core.cs;native/Settings.cs",
-      "status": "partial",
-      "acceptance_fa": "عدم overwrite، pause/move/restart، نام ویندوز رزرو، سیاست پوشه"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "عدم overwrite، pause/move/restart، نام ویندوز رزرو، سیاست پوشه",
+      "evidence": " Explicit per-task opt-in first-match exact hostname/extension destination rules and custom label, no manual path override without opt-in, local absolute non-reparse folder. Existing file move/rename and custom category navigation remain open; CI pending. 27cc64bc native CI 48300463352 passed portable preference, link package and destination fixtures; scope limitations unchanged. D01 language/theme compatibility corrected in follow-up."
     },
     {
       "id": "Q05",
@@ -710,8 +734,9 @@
         "M:docs/download-list.md"
       ],
       "baran_target": "src/renderer/src/components/DownloadList.tsx",
-      "status": "partial",
-      "acceptance_fa": "لیست بزرگ، keyboard، RTL، ذخیره تنظیم ستون، سرعت بدون زمان pause"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "لیست بزرگ، keyboard، RTL، ذخیره تنظیم ستون، سرعت بدون زمان pause",
+      "evidence": " Monotonic direct HTTP/FTP active transfer time and useful-byte average persisted in task updates, excludes queued/paused/connecting/verifying intervals, legacy unmeasured bytes omitted. Status/custom label filters and label search in native/shared list. Real large-list accessibility, configurable columns and other engines' metrics remain open. CI pending. Native CI 48301431067 succeeded at 3d6b3b05, alongside validation 48301430996 and Gitleaks 48301431102; installed acceptance remains open."
     },
     {
       "id": "L01",
@@ -724,8 +749,9 @@
         "docs/link-grabber.md"
       ],
       "baran_target": "native/Links.cs",
-      "status": "partial",
-      "acceptance_fa": "بدون تکرار، credential امن، metadata و گروه، فقط لینک مجاز"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "بدون تکرار، credential امن، metadata و گروه، فقط لینک مجاز",
+      "evidence": " Bounded versioned JSON link packages, named grouping and filter, review-only import with dedup and atomic save, allowlisted export without query-bearing links or header-bearing rows. URLs/filenames remain readable; EF2/DLC and full provider imports not included. CI pending. 27cc64bc native CI 48300463352 passed portable preference, link package and destination fixtures; scope limitations unchanged. D01 language/theme compatibility corrected in follow-up."
     },
     {
       "id": "L02",
@@ -738,8 +764,9 @@
         "crates/engine/src/hub.rs"
       ],
       "baran_target": "native/Links.cs;src/main/github.ts",
-      "status": "partial",
-      "acceptance_fa": "عمق/تعداد/اندازه محدود، manifest مسیر امن، SHA ناشر، private with permission"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "عمق/تعداد/اندازه محدود، manifest مسیر امن، SHA ناشر، private with permission",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Pinned GitHub/Hugging Face trees with authorized private access, bounded truncated-tree recovery/pagination, HTTP/FTP/FTPS and authorized Drive binary folders; safe selected paths, encrypted credentials, preview expiry and duplicate queue protection; UI exposes all providers. Automated evidence: NativeTransportFixture parser boundaries plus real loopback HTTP/passive FTP preview and selected byte-for-byte transfers. Remaining acceptance / limit: Real authorized private/cloud accounts and FTPS servers remain provider acceptance. Google Docs/shortcuts are deliberately refused rather than silently exported. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "L03",
@@ -766,8 +793,9 @@
         "crates/engine/tests/remotezip.rs"
       ],
       "baran_target": "new RemoteArchive",
-      "status": "planned",
-      "acceptance_fa": "Zip64، range، CRC، محدودیت entry/metadata، traversal و overlaps"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "Zip64، range، CRC، محدودیت entry/metadata، traversal و overlaps",
+      "evidence": "Bounded classic-ZIP central directory preview from strong-ETag HTTP ranges, selected members only, version fingerprint, per-range length/validator and CRC checks. ZIP64, split and encrypted ZIP unsupported; UI and integration fixture added. 36abbf97 Windows native CI 48288012887 passed real HTTP ZIP range selection, local extraction, ETag/CRC and path rejection."
     },
     {
       "id": "L05",
@@ -780,8 +808,9 @@
         "crates/extract/src/volumes.rs"
       ],
       "baran_target": "new ArchiveExtraction",
-      "status": "planned",
-      "acceptance_fa": "staging sandbox، no symlink/ADS/traversal، bomb limits، prompt password، no delete unless explicit"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "staging sandbox، no symlink/ADS/traversal، bomb limits، prompt password، no delete unless explicit",
+      "evidence": "Local completed ZIP preview and selected regular-file extraction in unique staging folder, CRC32/size/path validation, rejects device names, duplicates, links and reparse destinations, Mark of Web. No passwords, RAR/7z extraction, bomb limit beyond bounded classic-ZIP selection; CI pending. 36abbf97 Windows native CI 48288012887 passed real HTTP ZIP range selection, local extraction, ETag/CRC and path rejection."
     },
     {
       "id": "L06",
@@ -794,8 +823,9 @@
         "crates/engine/tests/ftp.rs"
       ],
       "baran_target": "new FtpTransport",
-      "status": "planned",
-      "acceptance_fa": "anonymous یا credential vault، TLS trust، REST، directory، proxy/binding"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "anonymous یا credential vault، TLS trust، REST، directory، proxy/binding",
+      "evidence": "Passive binary direct FTP (anonymous-only plaintext) and explicit FTPS using platform TLS validation, SIZE/MDTM evidence, SHA-256-gated REST resume, DPAPI credential fields, existing queues/rate/integrity. Real passive TCP fixture pending CI; actual trusted FTPS success, implicit FTPS, directory navigation and bound/proxied FTP remain open. 7e72b834 native CI 48289396063 passed actual passive FTP TCP fixture, REST+SHA-256 and failed explicit TLS with no plaintext credentials. Trusted FTPS live success remains open."
     },
     {
       "id": "M01",
@@ -808,8 +838,9 @@
         "crates/tools/src/streams.rs"
       ],
       "baran_target": "native/Media.cs",
-      "status": "partial",
-      "acceptance_fa": "yt-dlp استخراج، ادغام واقعی، زیرنویس، فصل، pause/retry و FFmpeg"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "yt-dlp استخراج، ادغام واقعی، زیرنویس، فصل، pause/retry و FFmpeg",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Task-owned media staging; collision-safe final media/subtitles; pause retains partial files; literal subtitle languages and chapters; postprocessing lifecycle; output containment and bounded helper interaction. The main Core add/scheduler now accepts supported media through the exclusive selected-adapter proxy; Fusion media remains refused. Automated evidence: Advanced fixtures, the actual Core add-to-completion VPN-media path, and the real-media runner using actual yt-dlp, FFmpeg and ffprobe on generated loopback video/audio/subtitles/chapters. Remaining acceptance / limit: The synthetic fixture exercises actual processing, not authenticated extractor acceptance on every public service. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "M02",
@@ -850,8 +881,9 @@
         "docs/galleries.md"
       ],
       "baran_target": "native/Media.cs",
-      "status": "partial",
-      "acceptance_fa": "preview/select، dedup، نرخ متناسب میزبان، مسیر امن، مجوز محتوا"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "preview/select، dedup، نرخ متناسب میزبان، مسیر امن، مجوز محتوا",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Opt-in encrypted recurring public-gallery watches, bounded identities and stable dedup; new items enter the review inbox; pause/remove/run controls and restart persistence. Automated evidence: AdvancedFixture scheduling, same-batch/repeat dedup, encrypted persistence/reload, error/retry and cancellation checks. Remaining acceptance / limit: Live provider extractor changes and real recurring public gallery acceptance remain external. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "M05",
@@ -864,8 +896,9 @@
         "crates/tools/src/openpgp.rs"
       ],
       "baran_target": "native/ToolInstaller.cs",
-      "status": "partial",
-      "acceptance_fa": "نسخه قبلی باقی، انتظار پایان process فعال، امضای ناشر، no downgrade، helper واقعی"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "نسخه قبلی باقی، انتظار پایان process فعال، امضای ناشر، no downgrade، helper واقعی",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Immutable hashed helper generations, verification before execution, active/previous rollback including damaged-current recovery; bounded owned-generation cleanup; optional mandatory Authenticode with invalid-signature refusal. Automated evidence: Advanced fixture interruption/tamper/rollback/cleanup checks; real-media gate downloads missing upstream helpers through the production managed installer. Remaining acceptance / limit: Unsigned upstream builds remain labelled unsigned. Baran does not invent a publisher signature or silently trust an invalid one. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "M06",
@@ -879,8 +912,9 @@
         "docs/debrid.md"
       ],
       "baran_target": "native/DebridProviders.cs",
-      "status": "partial",
-      "acceptance_fa": "اختیاری و حساب مجاز، quota/charge notice، DPAPI، job recovery؛ قرارداد واقعی هر provider"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "اختیاری و حساب مجاز، quota/charge notice، DPAPI، job recovery؛ قرارداد واقعی هر provider",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Mega-Debrid documented token/getLink flow; Real-Debrid public-client device OAuth, DPAPI refresh and device-login UI; existing authorized cloud magnet/select/collect flow remains explicit. Automated evidence: Mock provider contract, credential separation, pending/expiry/retry and OAuth refresh fixtures. Remaining acceptance / limit: Live paid accounts are not purchased or accessed by tests; actual account authorization remains user-controlled. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "T01",
@@ -893,8 +927,9 @@
         "M:crates/torrent/src/lib.rs"
       ],
       "baran_target": "native/Torrents.cs",
-      "status": "partial",
-      "acceptance_fa": "private swarm، قطعه معتبر، peer binding، no leak، aria2 limitations → transport redesign"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "private swarm، قطعه معتبر، peer binding، no leak، aria2 limitations → transport redesign",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Selected-file accounting, metadata/path/ownership validation, peer/tracker details and consent, paused file/seed controls and stop-seeding UI. Pinned aria2 1.37.0 overlay preserves one piece scheduler/store, distributes peer/tracker TCP across 1–8 selected IPv4 routes, binds DNS before connect, and binds UDP/DHT/listeners to the first route. Compile-time artifact pins, active-policy/count RPC checks and adapter monitoring gate use of the engine. Automated evidence: Real private multi-file selection/collision tests; 44 route-parser checks; real Winsock options and bound DNS/TCP/UDP/DHT/listeners; two byte-exact 1 MiB swarms; six invalid-policy refusals; strict TLS rejection with no AIA/CDP retrieval; 46 application route-policy assertions including the actual pinned engine and owned-child shutdown. All passed in the integrated Windows gate. Remaining acceptance / limit: Two physical uplinks, public swarm/DHT and real adapter loss under load require installed acceptance. IPv4 only; no DHT aggregation or guaranteed speed increase. HTTP per-route caps/metrics do not apply to torrents. HTTPS requires valid cached Windows chain/name/EKU/time/revocation evidence; missing material fails without issuer/root/CRL/OCSP retrieval. See the [transport contract](../native/aria2/README.md). Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "T02",
@@ -907,8 +942,9 @@
         "crates/torrent/src/blocklist.rs"
       ],
       "baran_target": "native/Torrents.cs",
-      "status": "planned",
-      "acceptance_fa": "opt-in feeds، dedup، regex bounded، tracker privacy، user rules"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "opt-in feeds، dedup، regex bounded، tracker privacy، user rules",
+      "evidence": "Native RSS/Atom XML preview (no DTD, bounded, no redirect, same-origin .torrent or btih magnet); explicitly enabled literal include/exclude rule, named queue and interval; persistent infohash dedup. Tracker/blocklist policy and installed acceptance remain. Native 48291714516 passed local RSS/Atom, DTD refusal, filters, held queue and watch infohash dedup; remaining acceptance unchanged."
     },
     {
       "id": "T03",
@@ -921,8 +957,9 @@
         "crates/app/src/torrent_ownership.rs"
       ],
       "baran_target": "native/Torrents.cs",
-      "status": "partial",
-      "acceptance_fa": "فقط فایل متعلق به وظیفه حذف شود، file selection، مسیر نامطمئن، recheck"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "فقط فایل متعلق به وظیفه حذف شود، file selection، مسیر نامطمئن، recheck",
+      "evidence": "Opt-in nonrecursive local .torrent folder, stable files, structural bencode/size checks, durable infohash dedup, no source deletion. Torrent move/storage UI and installed acceptance remain. Native 48291714516 passed local RSS/Atom, DTD refusal, filters, held queue and watch infohash dedup; remaining acceptance unchanged."
     },
     {
       "id": "N01",
@@ -977,8 +1014,9 @@
         "crates/remote/src/tls.rs"
       ],
       "baran_target": "native/MobileControl.cs",
-      "status": "partial",
-      "acceptance_fa": "certificate fingerprint، device scoped tokens، rate limit، private interface، off by default"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "certificate fingerprint، device scoped tokens، rate limit، private interface، off by default",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: TLS 1.2 mobile server with certificate fingerprint, scoped expiring paired devices, revoke/re-authentication after body receive, bounded framing/UTF-8/rate/clients and scope-aware mobile UI. Automated evidence: Real TLS fixture with isolated temporary certificate: encrypted requests, scope/revoke, race, rate, client/device caps and actual one-minute expiry. Remaining acceptance / limit: A real phone must trust the matching certificate/hostname. Tests never install a system trust bypass. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "R02",
@@ -1005,8 +1043,9 @@
         "crates/mcp/src/main.rs"
       ],
       "baran_target": "native/Core.cs;native/BrowserPipe.cs",
-      "status": "planned",
-      "acceptance_fa": "process same core، token ACL، allowlist، delete requires explicit permission، no AI model/telemetry needed"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "process same core، token ACL، allowlist، delete requires explicit permission، no AI model/telemetry needed",
+      "evidence": "Opt-in SID-scoped local named pipe (NETWORK deny), five allowlisted actions, native CLI and stdio MCP tools. No file deletion, remote listener, model or telemetry. Shared live Core; integration fixture pending. Requires running Baran, explicit setting; not a headless server. d671d8ee native CI 48268106763 passed DPAPI and same-account CLI/MCP fixtures; installed and full acceptance gaps retained."
     },
     {
       "id": "R04",
@@ -1019,8 +1058,9 @@
         "docs/aria2-rpc.md"
       ],
       "baran_target": "native/Torrents.cs;new RpcAdapter",
-      "status": "planned",
-      "acceptance_fa": "loopback default، secret، no CORS by default، stable GID، supported method matrix"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "loopback default، secret، no CORS by default، stable GID، supported method matrix",
+      "evidence": "Opt-in localhost-only JSON-RPC POST, DPAPI separate random secret, exact Host and no Origin/CORS, bounded requests/concurrency, stable deterministic GID, status/list/global stats, single HTTP add and bounded torrent metainfo add, pause/resume and bounded authenticated multicall. No arbitrary options, delete, WebSocket, arbitrary engine RPC, full compatibility or external-client acceptance. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI. 5ddb7b8b native 48296221100 passed bounded hedge/tail split, authenticated RPC rotation and production headless CLI/singleton/stop fixtures; full acceptance remains open."
     },
     {
       "id": "R05",
@@ -1033,8 +1073,9 @@
         "docs/server.md"
       ],
       "baran_target": "native/Core.cs",
-      "status": "planned",
-      "acceptance_fa": "هسته بدون UI، packaging جدا، graceful shutdown، auth/recovery؛ Linux نیازمند port"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "هسته بدون UI، packaging جدا، graceful shutdown، auth/recovery؛ Linux نیازمند port",
+      "evidence": "Windows production --headless entry reuses same Core, application singleton and persisted opt-in CLI/RPC; no WebView initialization or browser capture; same-user ACL stop event and graceful Core.Stop. Windows service/NAS/Docker/Linux packaging and long-run acceptance remain open. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI. 5ddb7b8b native 48296221100 passed bounded hedge/tail split, authenticated RPC rotation and production headless CLI/singleton/stop fixtures; full acceptance remains open."
     },
     {
       "id": "D01",
@@ -1047,8 +1088,9 @@
         "crates/app/src/selfcheck.rs"
       ],
       "baran_target": "native/Settings.cs",
-      "status": "partial",
-      "acceptance_fa": "نسخه portable واقعی اختیاری، migration، secrets excluded، diagnostic redaction"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "نسخه portable واقعی اختیاری، migration، secrets excluded، diagnostic redaction",
+      "evidence": " Portable allowlisted preferences JSON export, strict validation, preview and explicit apply; no tasks, paths, tokens, accounts, routing rules or sensitive fields. Not full profile/partial migration, self-check or portable service package; CI pending. 27cc64bc native CI 48300463352 passed portable preference, link package and destination fixtures; scope limitations unchanged. D01 language/theme compatibility corrected in follow-up."
     },
     {
       "id": "D02",
@@ -1062,8 +1104,9 @@
         "docs/browser-integration.md"
       ],
       "baran_target": "native/sign.ps1;browser-extension",
-      "status": "partial",
-      "acceptance_fa": "manifest signed، digest، rollback، حساب/امضای معتبر جداگانه، Firefox genuine signature"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "manifest signed، digest، rollback، حساب/امضای معتبر جداگانه، Firefox genuine signature",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Reviewed official version/hash queue; bounded attached CMS manifest plus same-publisher Authenticode validation; staged installer and helper locked through process launch; helper runs outside the install directory; fixed update destination; bounded hash-checked application backup and journalled rollback on failed installation/verification; explicit confirmation, no downgrade, new signed-manifest build script. Automated evidence: ClosureFixture strict metadata/content/unsigned-anchor rejection, bounded manifest reads and parser mutations; UpdateRollbackFixture Windows file-lock interruption/retry, tamper, junction, collision and unknown-file preservation. Remaining acceptance / limit: Production signing certificate, new Mozilla signature and signed future release are external prerequisites. A publisher-trusted installed upgrade/rollback on the owner's machine remains release acceptance. Existing published assets remain unchanged. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "D03",
@@ -1077,8 +1120,9 @@
         "M:crates/engine/tests/memory.rs"
       ],
       "baran_target": "tests;CI",
-      "status": "partial",
-      "acceptance_fa": "قابل بازتولید، یک build native در gate، تست‌های سبک قبل از آن، no crash telemetry default"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "قابل بازتولید، یک build native در gate، تست‌های سبک قبل از آن، no crash telemetry default",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Grouped source/JS gates before one native app build; bounded parser mutations, actual HTTP/FTP/TLS/torrent/media fixtures, CI disk/RAM measurement and real headless DOM checks. A bounded WebGL2 render/readback baseline records renderer identity, software-renderer status, fixture heap and median/p95 timings, or explicitly records WebGL unavailability. The route-engine build uses an exact source/toolchain cache and always reruns socket acceptance. Automated evidence: All 36 Windows unit tests passed; 2,247 closure assertions included bounded parser/CMS mutations and a verified 16 MiB file baseline. Edge completed 160 synchronized WebGL2 clear/readback iterations through SwiftShader and explicitly reported software rendering. Exact-source engine cache reuse was verified. Remaining acceptance / limit: These are isolated CI process, file and synchronized-render measurements. They do not establish app FPS, owner hardware performance, two-uplink speed or an exhaustive security audit. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "D04",
@@ -1091,8 +1135,9 @@
         "docs/themes.md"
       ],
       "baran_target": "src/renderer;native/WindowPresentation.cs",
-      "status": "partial",
-      "acceptance_fa": "فارسی خوانا با کد LTR، screen reader، contrast، high DPI و چند مانیتور؛ نه کپی pixel"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "فارسی خوانا با کد LTR، screen reader، contrast، high DPI و چند مانیتور؛ نه کپی pixel",
+      "evidence": "Verified implementation 3594151229bdbafba513c70f58f6fecefb070fdb: native Windows 48392939024, source validation 48392939248 and Gitleaks 48392938923 all succeeded. Implementation: Native modal semantics with background inertness, nested Escape isolation and focus restore; accessible names/progress values, higher dark-theme text contrast; Persian RTL with LTR technical fields, reduced motion retained. Automated evidence: Headless Edge tests real Modal and production CSS: keyboard, inertness, nested focus, RTL/LTR, reduced motion and 2x scale. Remaining acceptance / limit: Screen reader and physical mixed-DPI/multiple-monitor acceptance remain installed desktop checks. Exact proof, artifact hashes and prior checkpoints: docs/ROADMAP-15-PARTIAL-CLOSURE.md. This status records source and automated acceptance, not all installed hardware/account/signing acceptance."
     },
     {
       "id": "D05",

@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
 
-function extension(options: { enabled?: boolean; offline?: boolean; pauseFails?: boolean; allowed?: boolean; firefox?: boolean; oldDesktop?: boolean; url?: string } = {}) {
+function extension(options: { enabled?: boolean; offline?: boolean; pauseFails?: boolean; allowed?: boolean; firefox?: boolean; oldDesktop?: boolean; url?: string; rules?: Record<string,unknown> } = {}) {
   const calls: string[] = []
   const event = { addListener() {} }
   const api = {
     runtime: { onInstalled: event, onMessage: event, async sendNativeMessage(_host: string, input: unknown) { calls.push('send'); assert.deepEqual(JSON.parse(JSON.stringify(input)), { action: 'import', urls: [options.url || 'https://example.com/file'], intent: 'download' }); if (options.offline) throw new Error('offline'); return { ok: true, count: 1, downloadPrompt: !options.oldDesktop } } },
     contextMenus: { onClicked: event },
     action: { async setBadgeText() {}, async setTitle() {} },
-    storage: { local: { async get() { return { captureDownloads: options.enabled !== false } }, async set() {} } },
+    storage: { local: { async get() { return { captureDownloads: options.enabled !== false,...options.rules } }, async set() {} } },
     permissions: { onAdded: event, async contains() { return options.allowed !== false } },
     downloads: {
       onCreated: event,
@@ -22,7 +22,7 @@ function extension(options: { enabled?: boolean; offline?: boolean; pauseFails?:
   }
   const scope: any = { URL, TextEncoder, ...(options.firefox ? { browser: api } : { chrome: api }) }
   runInNewContext(readFileSync('browser-extension/background.js', 'utf8'), scope)
-  return { calls, capture: scope.captureDownload as (item: object) => Promise<void>, attachment: scope.captureAttachment as (details: object) => Promise<object> }
+  return { calls, capture: scope.captureDownload as (item: object) => Promise<void>, attachment: scope.captureAttachment as (details: object) => Promise<object>, cookieHeader: scope.cookieHeader as (cookies:object[],url:URL)=>string }
 }
 const item = { id: 1, state: 'in_progress', url: 'https://example.com/file' }
 
@@ -84,4 +84,16 @@ test('a ZIP-looking HTML challenge or redirect is never canceled as a binary res
   }
   const failed = extension({ firefox: true, offline: true, url })
   assert.deepEqual(JSON.parse(JSON.stringify(await failed.attachment({ ...attachment, url, responseHeaders: [{ name: 'Content-Type', value: 'application/zip' }] }))), {})
+})
+
+test('literal browser exclusions and minimum known size keep downloads in the browser',async()=>{
+  for(const [rules,patch] of [[{excludedHosts:['example.com']},{}],[{excludedExtensions:['.zip']},{filename:'C:/downloads/file.zip'}],[{minimumBytes:4096},{totalBytes:100}],[{minimumBytes:4096},{}]] as const){
+    const ext=extension({rules});await ext.capture({...item,...patch});assert.deepEqual(ext.calls,[])
+  }
+})
+test('authorized session cookie selection checks exact domain, path, expiry and partition state',()=>{
+  const ext=extension()
+  const base={name:'session',value:'fixture',domain:'.example.com',path:'/files',secure:true,hostOnly:false}
+  const header=ext.cookieHeader([base,{...base,name:'wrong',domain:'.evil-example.com'},{...base,name:'path',path:'/file'},{...base,name:'private',partitionKey:{topLevelSite:'https://example.com'}},{...base,name:'expired',expirationDate:1},{...base,name:'inject',value:'x;y'}],new URL('https://cdn.example.com/files/archive.zip'))
+  assert.equal(header,'session=fixture')
 })

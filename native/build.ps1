@@ -1,4 +1,4 @@
-param([switch]$SkipFrontend, [switch]$SkipInstaller, [string]$CertificateThumbprint = $env:BARAN_SIGNING_THUMBPRINT)
+param([switch]$SkipFrontend, [switch]$SkipInstaller, [string]$CertificateThumbprint = $env:BARAN_SIGNING_THUMBPRINT, [string]$RouteBundleDirectory = $env:BARAN_ARIA2_ROUTE_BUNDLE, [string]$RouteManifestSha256 = $env:BARAN_ARIA2_ROUTE_MANIFEST_SHA256)
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path -Parent $PSScriptRoot
 $version = (Get-Content -LiteralPath (Join-Path $repository 'package.json') -Raw | ConvertFrom-Json).version
@@ -49,11 +49,24 @@ foreach ($folder in @($webview, $html)) {
 }
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $sources = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | ForEach-Object FullName
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$(Join-Path $repository 'resources/icon.ico')" "/out:$destination/Baran Download Manager.exe" /r:System.Web.Extensions.dll /r:System.Core.dll /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.CSharp.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$destination/HtmlAgilityPack.dll" "/r:$destination/Microsoft.Web.WebView2.Core.dll" "/r:$destination/Microsoft.Web.WebView2.WinForms.dll" $sources
+$routeCompilerOptions=@()
+if ($RouteBundleDirectory -or $RouteManifestSha256) {
+    if (-not $RouteBundleDirectory -or -not $RouteManifestSha256) { throw 'Both the validated route artifact directory and its successful manifest digest are required' }
+    $route = & (Join-Path $PSScriptRoot 'aria2-package.ps1') -CandidateDirectory $RouteBundleDirectory -ExpectedManifestSha256 $RouteManifestSha256 -Destination $destination
+    $sources += $route.PinSource
+    $routeCompilerOptions=@('/define:BARAN_ARIA2_ROUTE')
+    $inventory.bundled += [pscustomobject]@{ name='Baran route-bound aria2'; version='1.37.0'; license='GPL-2.0-or-later'; source=('https://github.com/aria2/aria2/tree/'+$route.SourceCommit); protocol='BARAN-ARIA2-IPV4-V1'; patchSha256=$route.PatchSha256; manifestSha256=$route.ManifestSha256; correspondingSource='licenses/aria2-baran/aria2-baran-source.tar.xz' }
+    $inventory | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $destination 'runtime-components.json') -Encoding UTF8
+}
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ @routeCompilerOptions "/win32icon:$(Join-Path $repository 'resources/icon.ico')" "/out:$destination/Baran Download Manager.exe" /r:System.Web.Extensions.dll /r:System.Core.dll /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.CSharp.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$destination/HtmlAgilityPack.dll" "/r:$destination/Microsoft.Web.WebView2.Core.dll" "/r:$destination/Microsoft.Web.WebView2.WinForms.dll" $sources
 if ($LASTEXITCODE -ne 0) { throw 'Native application compilation failed' }
 & $compiler /nologo /target:exe "/out:$destination/native-host/BaranNativeHost.exe" (Join-Path $repository 'browser-extension/native-host/NativeHost.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Native messaging host compilation failed' }
-if ($CertificateThumbprint) { & (Join-Path $PSScriptRoot 'sign.ps1') -Files @((Join-Path $destination 'Baran Download Manager.exe'), (Join-Path $destination 'native-host/BaranNativeHost.exe')) -CertificateThumbprint $CertificateThumbprint }
+& $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$destination/baran-cli.exe" /r:System.Web.Extensions.dll /r:System.Core.dll (Join-Path $PSScriptRoot 'cli/BaranCli.cs') (Join-Path $PSScriptRoot 'Json.cs') (Join-Path $PSScriptRoot 'AutomationContract.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Native CLI compilation failed' }
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$destination/baran-update.exe" /r:System.Web.Extensions.dll /r:System.Core.dll /r:System.Security.dll (Join-Path $PSScriptRoot 'update/BaranUpdate.cs') (Join-Path $PSScriptRoot 'Json.cs') (Join-Path $PSScriptRoot 'ToolTrust.cs') (Join-Path $PSScriptRoot 'UpdatePackage.cs') (Join-Path $PSScriptRoot 'UpdateRollback.cs') (Join-Path $PSScriptRoot 'AssemblyInfo.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Verified update helper compilation failed' }
+if ($CertificateThumbprint) { & (Join-Path $PSScriptRoot 'sign.ps1') -Files @((Join-Path $destination 'Baran Download Manager.exe'), (Join-Path $destination 'native-host/BaranNativeHost.exe'), (Join-Path $destination 'baran-cli.exe'), (Join-Path $destination 'baran-update.exe')) -CertificateThumbprint $CertificateThumbprint }
 $archive = Join-Path $repository "dist/Baran-Download-Manager-Native-Portable-$version-x64.zip"
 Compress-Archive -Path (Join-Path $destination '*') -DestinationPath $archive -Force
 Write-Output $archive
@@ -74,5 +87,9 @@ if (-not $SkipInstaller) {
     }
     & $nsis.FullName "/DAPP_VERSION=$version" "/DAPP_SOURCE=$destination" "/DOUTPUT=$(Join-Path $repository "dist/Baran-Download-Manager-Native-Setup-$version-x64.exe")" (Join-Path $PSScriptRoot 'installer.nsi')
     if ($LASTEXITCODE -ne 0) { throw 'Native installer compilation failed' }
-    if ($CertificateThumbprint) { & (Join-Path $PSScriptRoot 'sign.ps1') -Files @((Join-Path $repository "dist/Baran-Download-Manager-Native-Setup-$version-x64.exe")) -CertificateThumbprint $CertificateThumbprint }
+    if ($CertificateThumbprint) {
+        $installer = Join-Path $repository "dist/Baran-Download-Manager-Native-Setup-$version-x64.exe"
+        & (Join-Path $PSScriptRoot 'sign.ps1') -Files @($installer) -CertificateThumbprint $CertificateThumbprint
+        & (Join-Path $PSScriptRoot 'sign-update.ps1') -Installer $installer -Version $version -CertificateThumbprint $CertificateThumbprint
+    }
 }

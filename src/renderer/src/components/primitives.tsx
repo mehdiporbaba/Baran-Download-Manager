@@ -153,7 +153,7 @@ export function ProgressBar({
   const paused = task.status === 'paused' || task.status === 'queued'
   const error = task.status === 'error'
   return (
-    <div className="progress-track w-full" style={{ height }}>
+    <div className="progress-track w-full" style={{ height }} role="progressbar" aria-label={task.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={indeterminate ? undefined : Math.round(percent)}>
       {indeterminate ? (
         <div className="indeterminate h-full rounded-full" />
       ) : (

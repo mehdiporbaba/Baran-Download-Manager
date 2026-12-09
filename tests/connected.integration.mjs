@@ -32,6 +32,17 @@ try {
   assert.ok(!(await readFile(join(profile, 'connected-secrets.bin'))).includes(Buffer.from('fixture-token-private')))
   const mobile = await invoke('connected', 'mobileStart', { address: '127.0.0.1' })
   const headers = { Authorization: `Bearer ${mobile.token}` }
+  assert.equal(mobile.tls,false)
+  const readonly = await invoke('connected','mobileDeviceAdd',{name:'Read fixture',scope:'read',minutes:1})
+  assert.ok(readonly.expiresAt>Date.now())
+  const readonlyHeaders={Authorization:'Bearer '+readonly.token,'Content-Type':'application/json'}
+  assert.equal((await fetch(mobile.url+'api/status',{headers:readonlyHeaders})).status,200)
+  assert.equal((await fetch(mobile.url+'api/command',{method:'POST',headers:readonlyHeaders,body:JSON.stringify({action:'collect',url:'https://example.com/not-authorized'})})).status,403)
+  await invoke('connected','mobileDeviceRevoke',{id:readonly.id})
+  assert.equal((await fetch(mobile.url+'api/status',{headers:readonlyHeaders})).status,401)
+  await assert.rejects(invoke('connected','mobileDeviceAdd',{name:'Invalid',scope:'read',minutes:0}))
+  const review = await invoke('connected','mobileDeviceAdd',{name:'Review fixture',scope:'review',minutes:2})
+  assert.equal((await fetch(mobile.url+'api/command',{method:'POST',headers:{Authorization:'Bearer '+review.token,'Content-Type':'application/json'},body:JSON.stringify({action:'collect',url:'https://example.com/authorized-review'})})).status,200)
   assert.equal((await fetch(mobile.url + 'api/status')).status, 401)
   assert.equal((await fetch(mobile.url + 'api/status', { headers: { ...headers, Origin: 'https://attacker.invalid' } })).status, 403)
   for (let i = 0; i < 12; i++) assert.equal((await fetch(mobile.url + 'api/status', { headers: { Authorization: 'Bearer wrong' } })).status, 401, 'Rejected requests must release connection slots')

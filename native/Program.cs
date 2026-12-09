@@ -26,17 +26,20 @@ namespace Baran {
       string profile = profileAt >= 0 && args.Length > profileAt + 1 ? Path.GetFullPath(args[profileAt + 1]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Baran");
       if (args.Contains("--repair-browser-hosts")) { try { BrowserRegistration.RepairInstalled(root, profile, Application.ExecutablePath); return 0; } catch { return 1; } }
       if (args.Contains("--test-driver")) return Driver(profile, root).GetAwaiter().GetResult();
+      if(args.Contains("--headless-stop"))return HeadlessHost.Stop();
+      bool headless=args.Contains("--headless");
       bool backgroundStart = ViewStartup.IsBackgroundLaunch(args);
       try {
         bool owner; using (var mutex = new Mutex(true, "Local\\BaranNative-" + Environment.UserName, out owner)) {
-          if (!owner) { if (backgroundStart) return 0; var window = FindWindow(null, "Baran Download Manager"); if (window != IntPtr.Zero) { ShowWindow(window, 9); SetForegroundWindow(window); } return 0; }
+          if (!owner) { if(headless)return 1; if (backgroundStart) return 0; var window = FindWindow(null, "Baran Download Manager"); if (window != IntPtr.Zero) { ShowWindow(window, 9); SetForegroundWindow(window); } return 0; }
           if (profileAt < 0) foreach (var other in Process.GetProcessesByName("Baran Download Manager")) {
             try { if (other.Id != Process.GetCurrentProcess().Id && File.Exists(Path.Combine(Path.GetDirectoryName(other.MainModule.FileName), "resources", "app.asar"))) { MessageBox.Show("Close the previous Electron version of Baran before starting the native version. Your settings and partial files will be preserved.", "Baran Download Manager"); return 1; } } catch { }
           }
+          if(headless)return HeadlessHost.Run(profile,root);
           SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
           Application.Run(new Shell(root, profile, profileAt >= 0, backgroundStart)); return 0;
         }
-      } catch (Exception error) { MessageBox.Show(error.Message, "Baran Download Manager", MessageBoxButtons.OK, MessageBoxIcon.Error); return 1; }
+      } catch (Exception error) { if(!headless)MessageBox.Show(error.Message, "Baran Download Manager", MessageBoxButtons.OK, MessageBoxIcon.Error); return 1; }
     }
     static async Task<int> Driver(string profile, string root) {
       object output = new object();
@@ -62,9 +65,13 @@ namespace Baran {
     CoreWebView2Environment webEnvironment;
     readonly WebView2 web = new WebView2(); readonly string root; readonly bool testing, backgroundStart;
     readonly Core core; readonly NotifyIcon tray = new NotifyIcon(); readonly System.Windows.Forms.Timer clipboardTimer = new System.Windows.Forms.Timer();
+    readonly CompletionBatch completionBatch=new CompletionBatch();
+    readonly System.Windows.Forms.Timer notificationTimer=new System.Windows.Forms.Timer();
     readonly WindowPlacement placement;
+    readonly LatestBackgroundWork placementWrites=new LatestBackgroundWork();
     readonly System.Windows.Forms.Timer placementTimer = new System.Windows.Forms.Timer();
-    BrowserPipe browserPipe; bool quitting, stopping; string lastClipboard = "";
+    BrowserPipe browserPipe; bool quitting, stopping, stopped; string lastClipboard = "";
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wparam, IntPtr lparam);
     protected override CreateParams CreateParams {
@@ -76,6 +83,7 @@ namespace Baran {
       }
     }
     public Shell(string directory, string profile, bool test, bool background) {
+      AccessibleName="Baran Download Manager"; web.AccessibleName="Baran download list and controls";
       root = directory; testing = test; backgroundStart = background;
       placement = new WindowPlacement(profile);
       Text = "Baran Download Manager"; FormBorderStyle = FormBorderStyle.None; BackColor = Color.FromArgb(15, 23, 42);
@@ -92,8 +100,12 @@ namespace Baran {
       if (placement.Maximized) { WindowState = FormWindowState.Maximized; Padding = new Padding(0); }
       tray.Icon = Icon; tray.Text = "Baran Download Manager"; tray.Visible = true;
       var menu = new ContextMenuStrip(); menu.Items.Add("Open Baran", null, (s, e) => Reveal());
-      menu.Items.Add("Downloads in progress", null, (s, e) => { foreach (string id in core.ActiveTaskIds()) { try { OpenProgress(id); } catch (Exception error) { core.Toast("error", "Download window could not open: " + error.Message); } } });
+      menu.Items.Add("Downloads in progress", null, async (s, e) => { foreach (string id in await Task.Run(()=>core.ActiveTaskIds())) { try { await OpenProgress(id); } catch (Exception error) { core.Toast("error", "Download window could not open: " + error.Message); } } });
+      var snoozeItem=menu.Items.Add("Snooze notifications (30 min)",null,(s,e)=>completionBatch.Snooze(TransferMetrics.Clock));
+      var resumeItem=menu.Items.Add("Resume notifications",null,(s,e)=>{completionBatch.Resume();FlushNotifications();});
+      menu.Opening+=(s,e)=>{bool fa=J.Str(core.Store.Settings,"language")=="fa";snoozeItem.Text=fa?"تعویق اعلان‌ها (۳۰ دقیقه)":"Snooze notifications (30 min)";resumeItem.Text=fa?"ازسرگیری اعلان‌ها":"Resume notifications";};
       menu.Items.Add("Quit", null, (s, e) => { quitting = true; Close(); }); tray.ContextMenuStrip = menu;
+      notificationTimer.Interval=1000;notificationTimer.Tick+=(s,e)=>FlushNotifications();if(!testing)notificationTimer.Start();
       tray.DoubleClick += (s, e) => Reveal();
       // WinForms shows its main form once to initialize WebView2. Keep that first
       // paint transparent for a background launch and hide before awaiting setup.
@@ -105,13 +117,17 @@ namespace Baran {
         if (WindowState == FormWindowState.Minimized && J.Bool(core.Store.Settings, "minimizeToTray")) Hide(); Post(J.Obj("type", "window:state", "maximized", WindowState == FormWindowState.Maximized));
       };
       FormClosing += async (s, e) => {
+        if(stopping){e.Cancel=!stopped;return;}
         SavePlacement();
         if (!quitting && J.Bool(core.Store.Settings, "minimizeToTray")) { e.Cancel = true; Hide(); return; }
         if (!stopping) {
-          e.Cancel = true; stopping = true; Hide(); clipboardTimer.Stop(); if (browserPipe != null) browserPipe.Dispose();
+          e.Cancel = true; stopping = true; Hide(); clipboardTimer.Stop(); placementTimer.Stop(); notificationTimer.Stop();notificationTimer.Dispose(); if (browserPipe != null) browserPipe.Dispose();
           foreach (var progress in progressWindows.Values.ToArray()) progress.Close();
-          try { await core.Stop(); } catch (Exception error) { File.AppendAllText(Path.Combine(profile, "shutdown-error.log"), error.ToString()); }
-          placementTimer.Stop(); placementTimer.Dispose(); tray.Visible = false; tray.Dispose(); web.Dispose(); BeginInvoke(new Action(Close));
+          try { await Task.Run(()=>core.Stop()); await placementWrites.Drain(); } catch (Exception) {
+            // Do not write raw request errors or perform slow profile I/O on
+            // the closing UI thread. The state writer preserves its backup.
+          }
+          placementTimer.Stop(); placementTimer.Dispose(); tray.Visible = false; tray.Dispose(); web.Dispose(); stopped=true;BeginInvoke(new Action(Close));
         }
       };
       clipboardTimer.Interval = 1200;
@@ -160,20 +176,37 @@ namespace Baran {
         if (!testing && (!backgroundStart || Visible) && webEnvironment != null && J.Bool(core.Store.Settings, "showProgressWindow", true) && J.Str(value, "type") == "task:update") {
           var task = J.Get(value, "task"); string id = J.Str(task, "id");
           if (new [] { "connecting", "downloading" }.Contains(J.Str(task, "status")) && !progressShown.Contains(id)) {
-            try { OpenProgress(id); } catch (Exception error) { progressShown.Add(id); core.Toast("error", "Download window could not open: " + error.Message); }
+            try { OpenProgressWithTask(id,task); } catch (Exception error) { progressShown.Add(id); core.Toast("error", "Download window could not open: " + error.Message); }
           }
         }
         if (web.CoreWebView2 != null && !web.IsDisposed) web.CoreWebView2.PostWebMessageAsJson(json);
-        if (!testing && J.Bool(core.Store.Settings, "notifyOnComplete") && J.Str(value, "type") == "toast" && J.Str(value, "level") == "success" && J.Str(value, "message").StartsWith("Completed:")) tray.ShowBalloonTip(5000, "Baran Download Manager", J.Str(value, "message"), ToolTipIcon.Info);
+        if (!testing && J.Bool(core.Store.Settings,"notifyOnComplete")&&J.Str(value,"type")=="download:finished")completionBatch.Add(J.Str(value,"id"),J.Str(value,"outcome"),TransferMetrics.Clock);
       }));
     }
+    void FlushNotifications(){
+      if(stopping||testing)return;
+      bool quiet=false;
+      if(J.Bool(core.Store.Settings,"quietNotifications",true)){
+        int state;try{quiet=SHQueryUserNotificationState(out state)==0&&state!=5;}catch{quiet=false;}
+      }
+      var result=completionBatch.Drain(TransferMetrics.Clock,quiet,J.Bool(core.Store.Settings,"notifyOnComplete"));
+      if(result==null)return;
+      long complete=J.Num(result,"complete"),uncheckedCount=J.Num(result,"unchecked"),errors=J.Num(result,"error");
+      bool fa=J.Str(core.Store.Settings,"language")=="fa";
+      string message=fa?complete+" تکمیل‌شده · "+uncheckedCount+" بررسی ناقص · "+errors+" خطا":complete+" completed · "+uncheckedCount+" verification incomplete · "+errors+" failed";
+      tray.ShowBalloonTip(5000,"Baran Download Manager",message,errors>0?ToolTipIcon.Warning:ToolTipIcon.Info);
+    }
     static void External(string url) { try { J.Url(url); Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { } }
-    void OpenProgress(string id) {
-      core.Find(id);
+    async Task OpenProgress(string id) {
+      var task=await Task.Run(()=>core.Find(id).Data);
+      OpenProgressWithTask(id,task);
+    }
+    void OpenProgressWithTask(string id,object task) {
+      if(IsDisposed||stopping)return;
       ProgressWindow progress;
       if (progressWindows.TryGetValue(id, out progress) && !progress.IsDisposed) { progress.Reveal(); return; }
       if (webEnvironment == null) throw new Exception("Wait for the main window to finish loading");
-      progress = new ProgressWindow(core, root, webEnvironment, id, Icon, Screen.FromControl(this).WorkingArea);
+      progress = new ProgressWindow(core, root, webEnvironment, id, task, Icon, Screen.FromControl(this).WorkingArea);
       progressWindows[id] = progress; progressShown.Add(id);
       progress.FormClosed += (s, e) => { ProgressWindow current; if (progressWindows.TryGetValue(id, out current) && Object.ReferenceEquals(current, progress)) progressWindows.Remove(id); }; progress.Show();
     }
@@ -185,24 +218,30 @@ namespace Baran {
       }
     }
     Task<object> Ui(string method, object[] args) {
+      if(method=="installVerifiedUpdate")return InstallVerifiedUpdate(args[0]);
+      // Shell I/O can hang on an unplugged disk, UNC share or slow volume.
+      // Keep filesystem probes and shell process launch outside the UI thread.
+      if(method=="openTask"||method=="revealTask"||method=="revealDir"||method=="openExternal"){
+        return Task.Run(new Func<object>(()=>{string first=args.Length>0?Convert.ToString(args[0]):"";
+          if(method=="openExternal"){External(first);return null;}
+          if(method=="revealDir"){if(Directory.Exists(first))Process.Start(new ProcessStartInfo(first){UseShellExecute=true});return null;}
+          var task=core.Find(first).Data;string file=J.Str(task,"filePath"),dir=J.Str(task,"dir");
+          if(method=="openTask"&&File.Exists(file))Process.Start(new ProcessStartInfo(file){UseShellExecute=true});
+          else if(File.Exists(file))Process.Start("explorer.exe","/select,"+J.Quote(file));
+          else if(Directory.Exists(dir))Process.Start(new ProcessStartInfo(dir){UseShellExecute=true});
+          return null;
+        }));
+      }
       var result = new TaskCompletionSource<object>();
-      BeginInvoke(new Action(() => {
+      BeginInvoke(new Action(async () => {
         try {
           object value = null; string first = args.Length > 0 ? Convert.ToString(args[0]) : "";
           switch (method) {
-            case "openProgressWindow": OpenProgress(first); break;
+            case "openProgressWindow": await OpenProgress(first); break;
             case "dragWindow": ReleaseCapture(); SendMessage(Handle, 0xA1, new IntPtr(2), IntPtr.Zero); break;
             case "applySettings": ApplySettings(); break;
             case "windowControl": if (first == "close") Close(); else if (first == "hide") Hide(); else if (first == "minimize") WindowState = FormWindowState.Minimized; else if (first == "maximize") WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; break;
-            case "openExternal": External(first); break;
             case "readClipboard": value = Clipboard.ContainsText() ? Clipboard.GetText() : ""; break;
-            case "revealDir": if (Directory.Exists(first)) Process.Start(new ProcessStartInfo(first) { UseShellExecute = true }); break;
-            case "openTask": case "revealTask": {
-              var task = core.Find(first).Data; string file = J.Str(task, "filePath"), dir = J.Str(task, "dir");
-              if (method == "openTask" && File.Exists(file)) Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
-              else if (File.Exists(file)) Process.Start("explorer.exe", "/select," + J.Quote(file));
-              else if (Directory.Exists(dir)) Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true }); break;
-            }
             case "chooseDir": using (var dialog = new FolderBrowserDialog { SelectedPath = first, Description = "Choose download folder" }) { if (dialog.ShowDialog(this) == DialogResult.OK) value = dialog.SelectedPath; } break;
             case "chooseTorrentFile": case "chooseCookiesFile": using (var dialog = new OpenFileDialog { Filter = method == "chooseTorrentFile" ? "Torrent files|*.torrent" : "Cookies text|*.txt|All files|*.*" }) {
               if (dialog.ShowDialog(this) == DialogResult.OK) value = dialog.FileName;
@@ -226,10 +265,35 @@ namespace Baran {
       }));
       return result.Task;
     }
+    async Task<object> InstallVerifiedUpdate(object plan){
+      string helper=Path.Combine(root,"baran-update.exe"),app=Application.ExecutablePath;
+      await Task.Run(()=>{
+        using(var locked=new FileStream(helper,FileMode.Open,FileAccess.Read,FileShare.Read)){
+        var result=UpdatePackage.Verify(J.Str(plan,"installer"),UpdatePackage.ReadManifest(J.Str(plan,"manifest")),app,core.Version);
+        if(J.Str(ToolTrust.Inspect(helper,true),"certificateSha256")!=J.Str(result,"certificateSha256"))throw new System.Security.Cryptography.CryptographicException("Update helper publisher differs from the app");
+        if(core.ActiveTaskIds().Length>0)throw new InvalidOperationException("Pause active downloads before installing the update");
+        // Run outside the installation directory so Setup can replace the
+        // packaged helper after the app exits. The copied bytes retain their
+        // publisher signature and stay locked through process creation.
+        string stagedHelper=Path.Combine(Path.GetDirectoryName(J.Str(plan,"installer")),"baran-update.exe");
+        UpdatePackage.OrdinaryPath(Path.GetDirectoryName(stagedHelper));
+        if(locked.Length>8*1024*1024)throw new InvalidDataException("Update helper exceeds its size limit");
+        using(var output=new FileStream(stagedHelper,FileMode.CreateNew,FileAccess.Write,FileShare.None)){locked.CopyTo(output);output.Flush(true);}
+        string arguments=Process.GetCurrentProcess().Id+" "+J.Quote(J.Str(plan,"installer"))+" "+J.Quote(J.Str(plan,"manifest"))+" "+J.Quote(app);
+        using(var stagedLock=new FileStream(stagedHelper,FileMode.Open,FileAccess.Read,FileShare.Read)){
+          if(J.Str(ToolTrust.Inspect(stagedHelper,true),"certificateSha256")!=J.Str(result,"certificateSha256"))throw new System.Security.Cryptography.CryptographicException("Staged update helper publisher differs from the app");
+          Process.Start(new ProcessStartInfo(stagedHelper,arguments){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(stagedHelper)});
+        }
+        }
+      }).ConfigureAwait(false);
+      BeginInvoke(new Action(()=>{quitting=true;Close();}));return J.Obj("closing",true);
+    }
     void RegisterBrowser(string browser, string extension) { BrowserRegistration.Register(root, core.Store.Root, Application.ExecutablePath, browser, extension); }
     void SavePlacement() {
-      if (WindowState == FormWindowState.Minimized || IsDisposed) return;
-      try { placement.Save(WindowState == FormWindowState.Normal ? Bounds : RestoreBounds, WindowState == FormWindowState.Maximized); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+      if (WindowState == FormWindowState.Minimized || IsDisposed || stopping) return;
+      var normal=WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+      bool maximized=WindowState == FormWindowState.Maximized;
+      placementWrites.Post(()=>{try{placement.Save(normal,maximized);}catch(IOException){}catch(UnauthorizedAccessException){}});
     }
     protected override void WndProc(ref Message message) {
       const int HitTest = 0x84; base.WndProc(ref message);

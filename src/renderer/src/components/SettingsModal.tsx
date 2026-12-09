@@ -40,9 +40,10 @@ export function SettingsModal(): React.JSX.Element {
   const [installing, setInstalling] = useState(false)
   const [managedTool, setManagedTool] = useState('')
   const [customLimit, setCustomLimit] = useState('')
-  const [browser, setBrowser] = useState<'firefox' | 'chrome' | 'edge'>('firefox')
+  const [browser, setBrowser] = useState<'firefox' | 'chrome' | 'edge' | 'brave' | 'vivaldi' | 'opera'>('firefox')
   const [extensionId, setExtensionId] = useState('')
   const [connectingBrowser, setConnectingBrowser] = useState(false)
+  const [requirePublisherSignature, setRequirePublisherSignature] = useState(false)
   const fa = settings.language === 'fa'
 
   useEffect(() => {
@@ -145,7 +146,7 @@ export function SettingsModal(): React.JSX.Element {
               <Group title={fa ? 'نصب و اتصال افزونه' : 'Install and connect the extension'} hint={fa ? 'فایرفاکس: فایل امضاشده همراه باران است؛ دکمهٔ نصب اتصال را هم ثبت می‌کند. تأیید نهایی نصب در خود مرورگر انجام می‌شود.' : 'Firefox: the signed extension is bundled with Baran. Install also registers the connection; confirm the final Add prompt in Firefox.'}>
                 <div className="flex flex-wrap gap-2">
                   <select aria-label={fa ? 'مرورگر' : 'Browser'} className="field px-3 py-2" value={browser} onChange={e => setBrowser(e.target.value as typeof browser)}>
-                    <option value="firefox">Firefox</option><option value="chrome">Chrome</option><option value="edge">Edge</option>
+                    <option value="firefox">Firefox</option><option value="chrome">Chrome</option><option value="edge">Edge</option>{window.pulse.connected&&<><option value="brave">Brave</option><option value="vivaldi">Vivaldi</option><option value="opera">Opera</option></>}
                   </select>
                   {browser === 'firefox' && <button type="button" className="btn btn-primary" disabled={connectingBrowser || !window.pulse.installFirefoxExtension || system?.platform !== 'win32'} onClick={() => {
                     setConnectingBrowser(true)
@@ -212,6 +213,8 @@ export function SettingsModal(): React.JSX.Element {
                 </Group>
               </div>
 
+              {window.pulse.connected && system?.platform === 'win32' && <ToggleRow title={fa?'CLI و MCP محلی (اختیاری)':'Local CLI / MCP (opt-in)'} hint={fa?'فقط برنامه‌های همان حساب ویندوز می‌توانند دانلود اضافه، مشاهده، توقف و ادامه دهند. حذف فایل و پورت شبکه مجاز نیست.':'Programs running as this Windows user can list, add, pause and resume downloads. No file deletion or network listener.'} checked={merged.automationEnabled??false} onChange={value=>set('automationEnabled',value)}/>}
+              {window.pulse.connected && system?.platform === 'win32' && <><ToggleRow title={fa?'تقسیم تطبیقی انتهای فایل':'Adaptive tail splitting'} hint={fa?'کارگر آزاد بخش باقیماندهٔ قابل اعتبارسنجی را پس از توقف درخواست قبلی تقسیم می‌کند؛ بدون نوشتن همپوشان.':'An idle worker can take a verified remaining range after the prior response closes; no overlapping writes.'} checked={merged.adaptiveTailSplit??false} onChange={value=>set('adaptiveTailSplit',value)}/><ToggleRow title={fa?'رقابت محدود درخواست کند':'Bounded hedged prefix'} hint={fa?'اختیاری: فقط یک محدودهٔ ۱۲۸ KiB با ETag قوی و SHA-256 معتبر، با حداکثر دو درخواست؛ ممکن است ترافیک اضافی مصرف کند.':'Optional: one 128 KiB slice with strong ETag and whole SHA-256, at most two requests; may consume extra traffic.'} checked={merged.hedgedPrefix??false} onChange={value=>set('hedgedPrefix',value)}/></>}
               {window.pulse.connected && system?.platform === 'win32' && <Group title={fa ? 'سقف مشترک اتصال‌های هر سرور' : 'Shared HTTP connections per server'} hint={fa ? 'بین همه دانلودهای مستقیم مشترک؛ هنگام خطای 429/503 خودکار کاهش می‌یابد.' : 'Shared across direct HTTP downloads; automatically reduced on 429/503.'}>
                 <Stepper value={merged.hostMaxConnections ?? 16} min={1} max={64} onChange={v=>set('hostMaxConnections',v)} />
               </Group>}
@@ -240,6 +243,7 @@ export function SettingsModal(): React.JSX.Element {
                   checked={merged.notifyOnComplete}
                   onChange={(v) => set('notifyOnComplete', v)}
                 />
+                {window.pulse.connected&&system?.platform==='win32'&&<ToggleRow title={fa?'اعلان گروهی بدون مزاحمت':'Quiet grouped notifications'} hint={fa?'اعلان‌های Tray هنگام وضعیت مزاحم ویندوز، از جمله تمام‌صفحه، نگه داشته می‌شوند. از منوی Tray می‌توانید آن‌ها را ۳۰ دقیقه عقب بیندازید.':'Hold grouped tray summaries during Windows quiet/fullscreen states; snooze for 30 minutes from the tray menu.'} checked={merged.quietNotifications!==false} onChange={v=>set('quietNotifications',v)}/>}
                 <ToggleRow
                   title={settings.language === 'fa' ? 'بستن پنجره و ادامه در Tray' : 'Close to system tray'}
                   hint={settings.language === 'fa' ? 'با بستن پنجره، دانلودها و زمان‌بندی در پس‌زمینه ادامه می‌یابند.' : 'Closing the window keeps downloads and scheduled jobs running in the background.'}
@@ -263,6 +267,8 @@ export function SettingsModal(): React.JSX.Element {
 
           {tab === 'speed' ? (
             <div className="space-y-5">
+              {window.pulse.connected&&system?.platform==='win32'&&<section className="space-y-2 rounded-xl border border-line p-3"><h3 className="font-semibold">{fa?'سهمیه دریافت مستقیم HTTP':'Direct HTTP data budgets'}</h3><p className="text-xs text-muted">{fa?'مقدار صفر یعنی نامحدود. سهمیه برحسب MiB دادهٔ بدنهٔ دانلود است؛ ترافیک سایر برنامه‌ها، تورنت، رسانه و سربار شبکه را اندازه نمی‌گیرد. دانلود قابل ادامه با رسیدن به سقف متوقف و پس از بازشدن سهمیه دوباره صف‌بندی می‌شود.':'Zero means unlimited. Counts direct HTTP download body MiB, not network overhead, other applications, torrent or media. Resumable jobs are held at the limit and queued again when budget is available.'}</p>{(['quotaDailyBytes','quotaWeeklyBytes','quotaMonthlyBytes'] as const).map((key,i)=><label key={key} className="flex items-center justify-between gap-2 text-xs"><span>{(fa?['روزانه','هفتگی','ماهانه']:['Daily','Weekly','Monthly'])[i]} (MiB)</span><input type="number" min={0} step={1} value={(merged[key]??0)/1048576} className="field px-2 py-1 w-32" dir="ltr" onChange={e=>set(key,Math.max(0,Math.floor(Number(e.target.value)||0))*1048576)}/></label>)}</section>}
+              {window.pulse.connected&&system?.platform==='win32'&&<section className="space-y-2 rounded-xl border border-line p-3"><ToggleRow title={fa?'حالت کم‌مصرف سرعت (Slow mode)':'Slow mode'} hint={fa?'سقف موقت HTTP برای تماس و پخش آنلاین؛ سقف عادی حفظ می‌شود.':'Temporary HTTP cap for calls and streaming; the normal cap is preserved.'} checked={merged.slowMode??false} onChange={value=>set('slowMode',value)}/><label className="flex items-center gap-2 text-xs">{fa?'سقف موقت KiB/s':'Temporary cap KiB/s'}<input type="number" min={1} step={1} value={(merged.slowModeLimit??262144)/1024} onChange={e=>set('slowModeLimit',Math.max(1,Math.floor(Number(e.target.value)||1))*1024)} className="field px-2 py-1 w-32" dir="ltr"/></label></section>}
               <p className="text-[11px] text-muted">{settings.language === 'fa' ? 'سقف HTTP و ویدیو از سقف‌های تورنت مستقل است. مقدار صفر یعنی نامحدود.' : 'HTTP/video limits are separate from torrent limits. Zero means unlimited.'}</p>
               <div className="grid grid-cols-2 gap-3 rounded-xl border border-line p-4">
                 {(['torrentDownloadLimit', 'torrentUploadLimit'] as const).map(key => <label key={key} className="space-y-2 text-[11px]">
@@ -351,7 +357,7 @@ export function SettingsModal(): React.JSX.Element {
               <input aria-label="Proxy URL" className="field h-10 w-full px-3 text-[12px]" dir="ltr" value={merged.proxy} onChange={event => set('proxy', event.target.value)} placeholder="socks5://127.0.0.1:1080" />
               <p className="mt-2 text-[11px] text-muted">HTTP / HTTPS / SOCKS4 / SOCKS5 · {settings.language === 'fa' ? 'بدون نام کاربری و رمز عبور' : 'No embedded username or password'}</p>
             </Group>}
-            <p className="rounded-xl border border-line p-4 text-[11px] leading-7 text-muted">{settings.language === 'fa' ? 'این تنظیم برای دانلود HTTP، اسکنر، گیت‌هاب، یوتیوب و اینستاگرام است. ارتباط همتایان و DHT تورنت از پراکسی وب عبور نمی‌کند؛ برای هدایت تمام ترافیک تورنت باید از VPN سیستم استفاده شود. تغییر پراکسی روی درخواست‌های جدید اعمال می‌شود.' : 'Applies to HTTP downloads, scanning, GitHub, YouTube and Instagram. Torrent peer/DHT traffic does not use a web proxy; use a system VPN to route all torrent traffic. Changes apply to new requests.'}</p>
+            <p className="rounded-xl border border-line p-4 text-[11px] leading-7 text-muted">{settings.language === 'fa' ? 'این تنظیم برای دانلود HTTP، اسکنر، گیت‌هاب، یوتیوب و اینستاگرام است. پراکسی وب روی ارتباط همتایان و DHT تورنت اعمال نمی‌شود. اتصال اجباری تورنت به رابط شبکه از بخش سرویس‌های متصل و در نسخهٔ پشتیبانی‌شده در دسترس است. تغییر پراکسی روی درخواست‌های جدید اعمال می‌شود.' : 'Applies to HTTP downloads, scanning, GitHub, YouTube and Instagram. A web proxy does not route torrent peers or DHT. Supported builds offer explicit torrent interface binding in Connected services. Proxy changes apply to new requests.'}</p>
           </div> : null}
           {tab === 'appearance' ? (
             <div className="space-y-5">
@@ -456,11 +462,13 @@ export function SettingsModal(): React.JSX.Element {
               </section>}
               {window.pulse.connected && <section className="space-y-3 rounded-xl border border-line bg-panel/50 p-4">
                 <h3 className="text-sm font-semibold">{fa ? 'نصب و به‌روزرسانی ابزارهای رسانه' : 'Install and update media tools'}</h3>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={requirePublisherSignature} disabled={Boolean(managedTool)} onChange={event => setRequirePublisherSignature(event.target.checked)}/>{fa ? 'فقط ابزار دارای امضای معتبر ناشر نصب شود؛ ابزار بدون امضا رد می‌شود.' : 'Require a trusted publisher signature; reject unsigned tools.'}</label>
                 <p className="text-xs leading-6 text-muted">{fa ? 'ابزارها فقط با انتخاب شما از مخزن سازنده دانلود و با SHA-256 بررسی می‌شوند؛ داخل نصاب سبک باران نیستند. FFmpeg از ساخت BtbN معرفی‌شده در سایت FFmpeg و gallery-dl از ساخت شبانهٔ رسمی gdl-org دریافت می‌شود. مسیر سفارشیِ تنظیم‌شده همچنان اولویت دارد.' : 'Tools are downloaded on request from their maintainers and checked against SHA-256; they are separate from Baran’s small installer. FFmpeg uses the BtbN build linked by FFmpeg; gallery-dl uses official gdl-org nightly builds. A configured custom path still takes priority.'}</p>
                 <div className="flex flex-wrap gap-2">{['yt-dlp','gallery-dl','ffmpeg','deno'].map(name => <button key={name} type="button" className="btn btn-ghost" disabled={Boolean(managedTool) || installing} onClick={() => {
                   setManagedTool(name)
-                  void window.pulse.connected!('installTool', { name }).then(async () => { await refreshTools(); pushToast('success', fa ? `${name} نصب و بررسی شد.` : `${name} installed and verified.`) }).catch(error => pushToast('error', error.message)).finally(() => setManagedTool(''))
+                  void window.pulse.connected!('installTool', { name, requirePublisherSignature }).then(async () => { await refreshTools(); pushToast('success', fa ? `${name} نصب و بررسی شد.` : `${name} installed and verified.`) }).catch(error => pushToast('error', error.message)).finally(() => setManagedTool(''))
                 }}>{managedTool === name && <Loader2 size={14} className="animate-spin"/>}{name}</button>)}</div>
+                <details className="text-xs"><summary>{fa?"بازگشت به نسل قبلی ابزار":"Restore previous managed tool generation"}</summary><p className="text-muted">{fa?"در زمان فعال بودن پردازش رسانه مجاز نیست. نسخه قبلی با هش ثبت‌شده بررسی می‌شود.":"Not available during media processing. The previous generation is checked against its stored hashes."}</p><div className="flex flex-wrap gap-2">{["yt-dlp","gallery-dl","ffmpeg","deno"].map(name=><button type="button" className="btn btn-ghost" key={name} disabled={Boolean(managedTool)} onClick={()=>{setManagedTool(name);void window.pulse.connected!("rollbackTool",{name}).then(async()=>{await refreshTools();pushToast("success",fa?"نسخه قبلی بازگردانده شد.":"Previous generation restored.")}).catch(error=>pushToast("error",error.message)).finally(()=>setManagedTool(""))}}>{name}</button>)}</div></details>
                 {managedTool && <p role="status" className="text-xs text-brand">{fa ? `در حال دریافت و بررسی ${managedTool}؛ پنجره را باز نگه دارید…` : `Downloading and verifying ${managedTool}; keep this window open…`}</p>}
               </section>}
               <ToolCard

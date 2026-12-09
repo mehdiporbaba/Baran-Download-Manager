@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Baran Download Manager — Browser Extension",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Collect links and optionally hand browser downloads to the Baran inbox.",
   "permissions": [
     "contextMenus",
@@ -13,7 +13,8 @@
   "optional_permissions": [
     "downloads",
     "webRequest",
-    "webRequestBlocking"
+    "webRequestBlocking",
+    "cookies"
   ],
   "background": {
     "scripts": [
@@ -28,6 +29,9 @@
         "required": [
           "browsingActivity",
           "websiteContent"
+        ],
+        "optional": [
+          "authenticationInfo"
         ]
       }
     }

@@ -8,6 +8,7 @@ const app = resolve('dist/native/Baran Download Manager.exe'), fixture = join(ro
 const build = spawnSync(`${process.env.WINDIR}/Microsoft.NET/Framework64/v4.0.30319/csc.exe`, ['/nologo', '/r:System.Core.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', `/r:${app}`, `/out:${fixture}`, resolve('tests/AdvancedFixture.cs')], { encoding: 'utf8' })
 assert.equal(build.status, 0, build.stdout + build.stderr)
 await copyFile(app, join(root, 'Baran Download Manager.exe'))
+await copyFile(resolve('dist/native/HtmlAgilityPack.dll'), join(root, 'HtmlAgilityPack.dll'))
 await mkdir(join(root, 'profile/bin'), { recursive: true })
 const mediaBuild = spawnSync(`${process.env.WINDIR}/Microsoft.NET/Framework64/v4.0.30319/csc.exe`, ['/nologo', '/r:System.Core.dll', `/out:${join(root, 'profile/bin/yt-dlp.exe')}`, resolve('tests/NativeMediaFixture.cs')], { encoding: 'utf8' })
 assert.equal(mediaBuild.status, 0, mediaBuild.stdout + mediaBuild.stderr)

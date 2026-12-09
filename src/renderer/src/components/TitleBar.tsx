@@ -23,7 +23,7 @@ export function TitleBar({ menuOpen, onToggleMenu }: { menuOpen: boolean; onTogg
           type="button"
           className="grid h-8 w-10 place-items-center rounded-md text-muted transition hover:bg-elev2 hover:text-ink"
           onClick={() => void window.pulse.windowControl('minimize')}
-          aria-label="Minimize"
+          aria-label={settings.language==='fa'?'کوچک‌کردن':'Minimize'}
         >
           <Minus size={15} />
         </button>
@@ -31,7 +31,7 @@ export function TitleBar({ menuOpen, onToggleMenu }: { menuOpen: boolean; onTogg
           type="button"
           className="grid h-8 w-10 place-items-center rounded-md text-muted transition hover:bg-elev2 hover:text-ink"
           onClick={() => void window.pulse.windowControl('maximize')}
-          aria-label={maximized ? 'Restore' : 'Maximize'}
+          aria-label={settings.language==='fa'?(maximized?'بازگرداندن اندازه':'بزرگ‌کردن'):(maximized?'Restore':'Maximize')}
         >
           {maximized ? <RestoreIcon /> : <Maximize2 size={13} />}
         </button>
@@ -39,7 +39,7 @@ export function TitleBar({ menuOpen, onToggleMenu }: { menuOpen: boolean; onTogg
           type="button"
           className="grid h-8 w-10 place-items-center rounded-md text-muted transition hover:bg-bad hover:text-white"
           onClick={() => void window.pulse.windowControl('close')}
-          aria-label="Close"
+          aria-label={settings.language==='fa'?'بستن پنجره':'Close'}
         >
           <X size={15} />
         </button>

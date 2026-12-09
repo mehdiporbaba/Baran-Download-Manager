@@ -1,0 +1,11 @@
+{
+  "version": "1.37.0",
+  "upstreamCommit": "02f2d0d8472b3c38c29b4dba8c75ebd5fdd2899a",
+  "patches": [
+    {
+      "file": "0001-baran-bound-routes.patch",
+      "sha256": "4f0d0ea18d7ec1161c6293b5a8db500f5c7f56172d7d25ff7ec27430b9d6ff1a"
+    }
+  ],
+  "protocol": "BARAN-ARIA2-IPV4-V1"
+}

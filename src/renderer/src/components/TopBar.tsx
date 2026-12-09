@@ -92,6 +92,7 @@ export function TopBar(): React.JSX.Element {
               <button
                 type="button"
                 className="absolute end-2 top-1/2 -translate-y-1/2 text-faint hover:text-ink"
+                aria-label={lang==='fa'?'پاک‌کردن جست‌وجو':'Clear search'}
                 onClick={() => setQuery('')}
               >
                 <X size={13} />
@@ -112,6 +113,8 @@ export function TopBar(): React.JSX.Element {
               'btn btn-ghost h-9 gap-1.5 px-2.5 text-[11px]',
               currentLimit > 0 && 'text-warn'
             )}
+            aria-expanded={limitOpen}
+            aria-label={t.settings.speed.title}
             title={t.settings.speed.title}
           >
             <Gauge size={15} />
@@ -159,6 +162,7 @@ export function TopBar(): React.JSX.Element {
           type="button"
           onClick={() => setSettingsOpen(true)}
           className="icon-btn hidden h-9 w-9 md:grid"
+          aria-label={t.toolbar.settings}
           title={t.toolbar.settings}
         >
           <Settings size={16} />

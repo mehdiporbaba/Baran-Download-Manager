@@ -27,11 +27,42 @@ export type CookiesBrowser =
   | 'vivaldi'
   | 'chromium'
 
+export interface DownloadQueueRule {
+  id: string
+  name: string
+  enabled: boolean
+  maxConcurrent: number
+  days: number
+  startMinute: number
+  endMinute: number
+}
+
+export interface SiteRule { origin: string; maxConnections: number; userAgent: string; accept: string; acceptLanguage: string; referer: string; proxy: string }
+
+export interface FeedRule {
+  id: string; name: string; url: string; include: string; exclude: string; queueId: string; enabled: boolean; interval: number
+}
+export interface TorrentWatch {folder: string; queueId: string; enabled: boolean}
+export interface DestinationRule {id:string;label:string;host:string;extension:string;folder:string;enabled:boolean}
 export interface Settings {
+  destinationRules?: DestinationRule[]
+  feedRules?: FeedRule[]
+  torrentWatch?: TorrentWatch
   downloadDir: string
   maxConcurrent: number
   connections: number
   hostMaxConnections?: number
+  adaptiveBlocks?: boolean
+  adaptiveTailSplit?: boolean
+  hedgedPrefix?: boolean
+  bodyIdleSeconds?: number
+  quotaDailyBytes?: number
+  quotaWeeklyBytes?: number
+  quotaMonthlyBytes?: number
+  siteRules?: SiteRule[]
+  queueRules?: DownloadQueueRule[]
+  slowMode?: boolean
+  slowModeLimit?: number
   globalSpeedLimit: number
   torrentDownloadLimit: number
   torrentUploadLimit: number
@@ -46,6 +77,7 @@ export interface Settings {
   theme: Theme
   clipboardWatch: boolean
   notifyOnComplete: boolean
+  quietNotifications?: boolean
   ytDlpPath: string
   ffmpegPath: string
   torrentPort: number
@@ -55,6 +87,7 @@ export interface Settings {
   autoResume: boolean
   /** Register Pulse to start automatically after the user signs in. */
   launchAtStartup: boolean
+  automationEnabled?: boolean
   /** Read YouTube (and other sites') cookies directly from a browser profile. */
   cookiesBrowser: CookiesBrowser
   /** Path to an exported cookies.txt file (takes precedence over the browser). */
@@ -83,6 +116,8 @@ export interface YoutubeMeta {
   audioOnly?: boolean
   audioFormat?: 'm4a' | 'mp3'
   subtitles?: boolean
+  subtitleLanguages?: string
+  embedChapters?: boolean
   embedThumbnail?: boolean
   videoId?: string
   playlist?: boolean
@@ -121,6 +156,7 @@ export interface YoutubeProbe {
   isPlaylist: boolean
   playlistCount?: number
   entries?: Array<{ url: string; title: string; duration?: number; thumbnail?: string; index: number }>
+  chapters?: Array<{title:string;start:number;end:number}>
   formats: YoutubeFormatOption[]
 }
 
@@ -167,14 +203,39 @@ export interface DownloadTask {
   error?: string
   resumable?: boolean
   segments?: SegmentState[]
+  blockCount?: number
+  tailSplits?: number
+  hedgeRaces?: number
+  hedgeExtraBytes?: number
+  networkMode?: string
+  networkRoutes?: string[]
+  mirrors?: string[]
+  verifiedMirrors?: number
+  validatorMode?: string
+  pinnedSha256?: string
+  queueId?: string
+  priority?: number
+  queueHeld?: boolean
+  quotaHeld?: boolean
   maxConnections?: number
   headers?: Record<string, string>
   thumbnail?: string
   category?: string
+  activeTransferMs?: number
+  activeTransferBytes?: number
+  averageTransferSpeed?: number
+  categoryLabel?: string
+  destinationRuleId?: string
   youtube?: YoutubeMeta
   torrent?: TorrentMeta
   checksum?: string
   expectedSha256?: string
+  officialUpdate?: { version: string; sha256: string; size: number }
+  sessionExpiresAt?: number
+  sessionExpired?: boolean
+  fileIndices?: number[]
+  seedMinutes?: number
+  seedRatioPercent?: number
   /** Size evidence, distinct from a cryptographic checksum. */
   sizeVerified?: boolean
   archiveVerification?: string
@@ -212,10 +273,15 @@ export interface ProbeResult {
   size: number
   resumable: boolean
   contentType?: string
+  probeElapsedMs?: number
   headers?: Record<string, string>
 }
 
 export interface AddDownloadInput {
+  useDestinationRules?: boolean
+  queueId?: string
+  priority?: number
+  mirrors?: string[]
   expectedSha256?: string
   speedLimit?: number
   startAt?: number
@@ -234,6 +300,8 @@ export interface AddDownloadInput {
     audioOnly?: boolean
     audioFormat?: 'm4a' | 'mp3'
     subtitles?: boolean
+    subtitleLanguages?: string
+    embedChapters?: boolean
     thumbnail?: boolean
     videoId?: string
     duration?: number
@@ -301,6 +369,8 @@ export interface GithubSearchResult {
 }
 
 export interface AddTorrentInput {
+  queueId?: string
+  priority?: number
   startAt?: number
   /** magnet uri, http(s) .torrent url, or an absolute path to a .torrent file */
   uri?: string
@@ -309,6 +379,8 @@ export interface AddTorrentInput {
   name?: string
   dir?: string
   sequential?: boolean
+  seedMinutes?: number
+  seedRatioPercent?: number
   fileIndices?: number[]
 }
 
@@ -352,7 +424,7 @@ export interface PulseAPI {
   installFirefoxExtension?(): Promise<{ opened: boolean }>
   /** Native-only, explicitly scoped connected-service actions. */
   connected?(action: string, input?: unknown): Promise<unknown>
-  registerBrowserHost(browser: 'chrome' | 'edge' | 'firefox', extensionId?: string): Promise<void>
+  registerBrowserHost(browser: 'chrome' | 'edge' | 'firefox' | 'brave' | 'vivaldi' | 'opera', extensionId?: string): Promise<void>
   replaceUrl(id: string, url: string): Promise<void>
   instagramCollect(url: string): Promise<number>
   installGallery(): Promise<void>
@@ -400,6 +472,7 @@ declare global {
 }
 
 export interface CollectedLink {
+  packageName?: string
   headers?: Record<string, string>
   id: string
   url: string

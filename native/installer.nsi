@@ -5,17 +5,27 @@ InstallDir "$LOCALAPPDATA\Programs\Baran Download Manager Native"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TEXT "Baran uses the shared Microsoft WebView2 Runtime and .NET Framework on Windows. It does not bundle Electron or a second Chromium runtime. If WebView2 is missing, install the Evergreen Runtime from Microsoft's official website. Optional media tools are separate downloads."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Baran Download Manager.exe"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "..\LICENSE"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE UpdateDirectoryPage
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+Function UpdateDirectoryPage
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/BARANUPDATE" $R1
+  IfErrors normalDirectory
+  Abort
+  normalDirectory:
+FunctionEnd
 Function .onInit
   ReadEnvStr $1 "USERNAME"
   checkRunning:

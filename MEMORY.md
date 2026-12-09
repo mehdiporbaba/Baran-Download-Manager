@@ -1,5 +1,67 @@
 # Baran project memory
 
+## Current continuation — fifteen partial targets (2026-12-09)
+
+Scope: finish I10, B01, B02, B03, B05, L02, M01, M04, M05, M06, T01, R01, D02, D03 and D04 from baseline `192cdb660f4c832f6ff821a4199cdfb94d0b27c7`, on `codex/roadmap-network-engine`, [PR #4](https://github.com/mehdiporbaba/Baran-Download-Manager/pull/4). The nine planned catalogue targets are outside this continuation. The exact implementation, evidence and external acceptance boundaries are in [the 15-target matrix](docs/ROADMAP-15-PARTIAL-CLOSURE.md).
+
+Verified implementation `3594151229bdbafba513c70f58f6fecefb070fdb`: [native Windows 48392939024](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939024), source validation 48392939248 and Gitleaks 48392938923 all succeeded. Both the route engine and full application jobs passed. The app/Setup includes generated manifest/source/patch pins; every integration and package/checksum gate passed. This establishes all 15 selected entries as `candidate-ci-passed`. The full catalogue has 60 candidate-ci-passed and 9 planned entries; installed acceptance retains the limits in the matrix.
+
+The prior implementation `09b86bca4a08d491acf452e1fe40221c75105086` passed all native groups and 36 Windows unit tests in [48386507121](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48386507121), including the encoded-backslash folder fix, actual yt-dlp/FFmpeg merge/subtitles/chapters, real mobile TLS expiry/revocation, 2,247 closure assertions, update rollback and Edge keyboard/RTL. Source/security passed. Its standalone route build 48386507208 compiled the first overlay and transferred exact swarm bytes; the fixture failed because WebTorrent added properties to its input Buffer. The follow-up compares byte contents, retaining the integrity assertion. Full earlier gate history is in the matrix document.
+
+T01 source now includes a pinned aria2 1.37.0 overlay and Windows adapter lifecycle. Peer/tracker TCP rotates among selected IPv4 routes; DNS uses only configured numeric servers through selected sockets; UDP trackers, DHT and incoming peer listeners use the first selected route. Missing/mismatched pins or adapter identity refuse startup; route loss stops the owned engine. RPC remains loopback-only. Cache-only Schannel chain/name/revocation checks prevent certificate-fetch escape and may refuse a valid server whose required trust evidence is absent from cache. No IPv6 fallback, OS-wide kill switch, per-route torrent accounting or two-uplink throughput claim. See [transport build and evidence contract](docs/ARIA2-ROUTE-BUILD.md).
+
+M01 also closes the main Core scheduler gap for supported exclusive-VPN media, verified from Core add through actual helper completion. T01 passed 44 parser checks, actual DNS/peer/HTTP+UDP tracker/DHT/listener/TLS tests and 46 application assertions with the real pinned engine. D03 passed 36 Windows unit tests, 2,247 closure assertions and an isolated WebGL render/readback baseline explicitly identified as SwiftShader software rendering. Exact-source/toolchain cache reuse was verified while rerunning socket acceptance. Actual two-uplink/interface-disappearance/public-swarm acceptance, trusted Windows/Mozilla signing, live authorized provider accounts and real phone/screen-reader/mixed-DPI acceptance remain separate. Main is `b2ffa057b5d4ed828e19e68f637d19ab7b94acbe`; published desktop 2.1.4 and genuine signed Firefox 1.0.3 remain the released versions, while extension source 1.0.4 is unsigned. No main merge or release publication is part of this batch.
+
+Transport manifest SHA-256 is `cfac8840a5ec487e30b90d9bc511235b94bbb74284e9fde84fb0829171a512d3`; engine SHA-256 is `9772401b8fd4d086e13df323d7419a62316a35679895dc4d43c3f90c044da7df`. The final handoff only updates memory/evidence documents after the verified implementation; it does not rebuild unchanged runtime code. Next separate acceptance work uses the owner's installed devices, authorized accounts and signing context.
+
+## Historical checkpoints
+
+The dated sections below record earlier states; the current continuation above supersedes their pending-status and missing-scope statements.
+
+## Roadmap execution — active metrics and grouped notifications (2026-12-09)
+
+27cc64bc native 48300463352 and source validation 48300463024 and security 48300463188 succeeded. Q04/L01/D01 candidates passed their fixtures, not full scope acceptance. New candidate Q03 grouped count-only tray outcomes, Windows quiet notification state, session snooze/resume; Q05 native direct active-transfer duration and useful-byte average, label/status filters. Portable language/theme validation matches four supported languages and two themes. Deterministic fixtures added; new CI pending. Actual desktop quiet/tray, Taskbar, large lists, columns and all remaining ledger criteria remain open. See docs/ROADMAP-TRANSFER-PRESENTATION.md. Main and release unchanged.
+
+## Roadmap execution — portable preferences, packages and destination rules (2026-12-09)
+
+5ddb7b8b native 48296221100, validation 48296221162 and Gitleaks 48296221335 passed. Logs explicitly verify RPC auth/origin/rotation, bounded hedge and tail split, production headless, ZIP repair. Q04/L01/D01 candidates now add explicit opt-in destination rules/custom labels, bounded review-only JSON link packages, and allowlisted portable preference export/preview/confirmed apply. Query/header-bearing links excluded from portable export; plaintext URLs and filenames remain sensitive. No full profile backup, existing file move/rename, EF2/DLC, or installed acceptance claimed. See docs/ROADMAP-PORTABLE-PREFERENCES-LINKS.md. New CI pending. Main b2ffa057 and release v2.1.4 unchanged.
+
+## RPC transport follow-up (2026-12-09)
+
+fb7df100 compiled, source validation and security passed; native 48295511909 failed in new RPC HTTP fixture on response content-length mismatch after prior CLI/MCP tests. Candidate fix drains bounded POST body before Host/Origin rejection, sends response as one buffer, rotates secret on existing loopback listener without TCP rebinding, and labels test errors. Full native and adaptive fixtures still require successful run; no success claim from the prior failed gate.
+
+## Roadmap execution — adaptive tail and bounded hedge (2026-12-09)
+
+cb27d54b compiled native app/installer, but test:native stopped at duplicate `multi` declaration (48294492538). Corrected fixture in this batch. E02 now has optional cooperative tail split and one bounded SHA-256/ETag prefix race, with private buffers, loser cancellation, quotas, nonoverlapping durable plan; both off by default. No accepted mirror combined; no claim of general in-flight hedging or real dual uplinks. Headless checks actual available control. New CI pending. See docs/ROADMAP-ADAPTIVE-TAIL.md.
+
+## Roadmap execution — local RPC and Windows headless (2026-12-09)
+
+b3337f39 native CI 48292498629, validation 48292498587 and Gitleaks 48292498589 succeeded, including selective ZIP repair. R04/R05 candidate adds optional local aria2-compatible RPC subset and Windows --headless/--headless-stop, stable GIDs, separate DPAPI secret, exact Host/no Origin and bounded operations, shared Core and singleton. Not full aria2 or a service/NAS/Docker port. New native fixtures pending CI. See docs/ROADMAP-RPC-HEADLESS.md. Main and released v2.1.4 unchanged.
+
+## Roadmap execution — digest-bound HTTP date validator (2026-12-09)
+
+7e72b834 native CI 48289396063 passed actual passive FTP SIZE/MDTM/REST, exact SHA-256 and explicit TLS refusal without private login. L06 remains partial scope (implicit and successful live FTPS/bound FTP not accepted). E13 adds Last-Modified range mode only with pre-pinned whole-file SHA-256, date/size validation and mandatory final hash; E14 probe elapsed time (not geolocation or RTT) displayed. I10 existing UI Core.Invoke Task.Run boundaries reviewed, slow disk/real UI acceptance still open. New CI pending. No main, release or signed XPI changes. See docs/ROADMAP-DATE-VALIDATOR.md.
+
+## Roadmap execution — native FTP transport (2026-12-09)
+
+dd2042ca native CI 48287144059 passed data budgets/site rules; 36abbf97 native CI 48288012887 passed real remote/local ZIP fixture with ETag/CRC/path rejection. L06 candidate adds passive binary direct FTP and explicit FTPS, anonymous-only plaintext, DPAPI headers, SIZE/MDTM+trusted SHA-256 resume, shared queue/rate and archive checks. TLS is platform validated, no bypass; implicit FTPS, directory enumeration, proxy/bound FTP and live FTPS acceptance remain open. Real passive FTP control/data fixture pending CI. See docs/ROADMAP-FTP-TRANSPORT.md. No main/release changes.
+
+## Roadmap execution — bounded ZIP workbench (2026-12-09)
+
+L04/L05 candidate adds remote classic-ZIP directory range reader and local completed ZIP preview, selected extraction with CRC32, version/size/path validation and isolated staging/publish. Explicit limits and unsupported encryption/ZIP64/multipart/RAR/7z. New UI and synthetic ZIP fixtures; CI pending. See docs/ROADMAP-ZIP-WORKBENCH.md. No old release, main or signed XPI modified.
+
+## Roadmap execution — HTTP budgets and site rules (2026-12-09)
+
+PR #4 baseline d671d8ee passed native CI 48268106763, validation 48268106851 and Gitleaks 48268106715. Logs explicitly verify protected request state and CLI/MCP; no installed multi-client claim. This candidate implements E11 direct HTTP body-byte quotas with shared reservations, persistent local-calendar counters and safe resumable holds, plus E12 exact-origin headers/proxy/connection rules (no VPN/fusion override). Quotas do not cover all wire traffic; crash interval and metered interfaces remain open. New CI pending. Main b2ffa057, release v2.1.4 and signed extension untouched. See docs/ROADMAP-NETWORK-POLICIES.md.
+
+## Roadmap execution — mirrors, named queues and slow mode (2026-12-09)
+
+PR #4 candidate ef2493a6 passed native Windows CI 48264482142 and validation 48264482165; logs show bounded block queue with stall retry and real selected IPv4 adapter fixture, not dual-uplink acceptance. New candidate adds opt-in HTTP mirror assembly only with trusted user-provided full SHA-256; samples and per-origin ETag, no credential forwarding, bad mirror dropped and cursor rewound. Named queue rules (up to 32), global/per-queue limits, priority, recurring weekday/overnight windows, queue-held resumption, queue selection/bulk assignment, and temporary HTTP slow cap. Keeps original typed URL through preview. Remaining synchronization queues, retry/power actions, combined fusion+mirrors, full encrypted storage, actual owner acceptance and other ledger targets are open. Check new CI before merge; main b2ffa057 and released 2.1.4 unchanged.
+
+## Roadmap execution — merged baseline and multi-route engine candidate (2026-12-09)
+
+Owner merged PR #2 at b2ffa057b5d4ed828e19e68f637d19ab7b94acbe; main Windows CI 48241730371, Validate 48241730403 and Gitleaks 48241730357 passed. Logs explicitly show real installed 7-Zip verifies the pinned multipart RAR set, five-task queue and shared host budget, Retry-After, exact digests, state recovery and bound socket. Last released binary remains v2.1.4. Owner requests the complete 69-target roadmap. New branch codex/roadmap-network-engine implements bounded HTTP block work queue, limited worker pool, idle body recovery, optional IPv4 adapter fusion with individually pinned tunnels, range/tag/sample verification, per-route body-byte metrics/caps and connection profiles; prohibits exclusive VPN plus fusion and blocks media/torrents in fusion. Changes pause active tasks; actual independent-uplink, IPv6, live route switching, Hedging/splits, disk adaptive controls, DNS/Torrent full confinement, and other remaining matrix goals are not delivered. New CI pending. No new release or main merge. Maintain explicit evidence per target; do not mark whole goals complete from a limited fixture.
+
 ## Roadmap execution — archive groups and test correction (2026-12-09)
 
 P0 candidate 1f915943 passed validation (48240125388), Gitleaks and native build, but native integration 48240125411 failed its Retry-After assertion after existing in-flight requests were miscounted as retries. Corrected fixture isolates one stream on its own origin; other five-task host-budget coverage remains. New I04 coordinator runs bounded read-only 7-Zip tests of contiguous completed task-owned multipart sets, scopes by origin/folder/name and verifies file stamps; sets with missing/unknown volumes remain unchecked. It does not atomically publish a whole multi-volume set or partially repair RAR. Pinned small MIT Plexo multipart RAR fixture corpus with original license and source/blob IDs added; real codec test runs when installed 7-Zip exists. Direct HTTP Windows provenance now uses CreateFileW for ADS. New CI pending; no previous release or main change. Continue remaining 69 targets against ledger, not claims of completeness.
@@ -55,7 +117,7 @@ User reports browser cold start briefly opens Baran then completely terminates i
 - Verified replacement compares resumable file identity before keeping offsets. Hash mismatch keeps partial data and blocks final publication; correcting expected hash can reuse it. Token budgeting fixes reproduced canceled-throttle debt under per-file AND global segmented resume. Stalled-body pause, HTML-as-archive rejection, collisions, stderr media/postprocessing and missing-FFmpeg guards have regressions.
 - Persistent Inbox, bounded same-origin/folder scanner, separate Instagram view, scheduler/startup/tray, independent torrent down/up limits, media quality/playlist/audio and authorized cookies exist. Scanner cannot enumerate unlisted files; no arbitrary blob/POST/DRM/private-account bypass.
 
-## Advanced 2.1.0 work
+## Historical advanced 2.1.0 work
 
 - Four provider HTTP-link contracts: Real-Debrid, AllDebrid, Premiumize, TorBox. Independent DPAPI vaults preserve the old Real-Debrid vault. Pending AllDebrid/TorBox IDs persist, checks reuse jobs, multi-file results enter Inbox for review, clearing tracking never deletes a remote job. Provider tokens do not reach snapshots or Inbox URLs. No live paid-account success/cloud-torrent management/full stream-quality workflow claim.
 - Optional managed yt-dlp, FFmpeg/ffprobe, Deno and official gallery-dl nightly installation/update requires GitHub SHA-256, exact length, bounded fixed-name extraction and executable checks; source/version stamps recorded, custom paths take priority. Real upstream changes were verified: gallery-dl stable development moved to Codeberg and its official nightly executables are gdl-org/builds; BtbN redirects to FFmpeg-Builds/FFmpeg-Builds. See docs/ADVANCED-SERVICES.md.
@@ -82,3 +144,26 @@ User reports browser cold start briefly opens Baran then completely terminates i
 
 - README source: docs/readme.json, rendered/validated with node scripts/readme.cjs --write then node scripts/readme.cjs. Release source: docs/releases/<tag>.json, node scripts/release-notes.cjs --write then --check. Every block is complete English/Persian; shared renderer supplies RTL and supported LTR spans. Structural checks do not prove semantic fidelity. All publishers use loadReleaseNotes(tag).
 - Publication, exact-source CI and main integration are complete. The main-triggered bilingual description sync also succeeded (run 44093463106), preserving published assets and flags. The live GUIDE now prioritizes complete current 2.1.0 instructions and marks old PowerShell/source-only instructions as archived. Track Chrome store/account, trusted Windows signing, deferred ports/torrent confinement and remaining manual acceptance in docs/WORK-ITEMS.md. Do not replace published assets for documentation corrections.
+
+## 2026-12-09 — protected request state candidate
+
+- 3394a2d2 native CI 48265805309 passed mirrors, named/recurring queues and Slow Mode. This candidate protects task request fields, settings token/proxy, inbox and HTTP sidecar final URL with current-user DPAPI. Legacy backups remain untouched; incompatible with old readers after migration. Additional fixture checks and installed acceptance remain pending. See docs/ROADMAP-PROTECTED-STATE.md.
+
+## 2026-12-09 — local automation candidate
+
+- Opt-in separate same-user named pipe, restricted actions and sanitized results; `baran-cli.exe` and stdio MCP shipped by native build. No delete, remote port, settings dispatcher, external AI or telemetry. Real CLI/MCP protocol fixture added; pending CI and installed client acceptance. See docs/ROADMAP-LOCAL-AUTOMATION.md.
+
+- Native CI 48267755899 caught C#5 unsupported await in catch in AutomationPipe. Changed retry backoff to outside catch; validation and Gitleaks passed on 3cfd7724. Re-run native CI on fix.
+
+## 2026-12-09 — subscriptions candidate
+
+- a429ef72 native CI 48290186060 passed pinned Last-Modified+SHA-256 resume, changed-date refusal and elapsed probe timing. RSS/Atom and watch-folder candidate: local feed preview, explicit literal rules and queue, native polling while running, bounded parser and metainfo, persistent infohash dedup, no source deletion; automatic additions blocked in proxy/bound mode. T02/T03 are not complete tracker/blocklist or move-storage acceptance. See docs/ROADMAP-SUBSCRIPTIONS.md. Native CI pending. No main merge or release publication.
+
+## 2026-12-09 — selective ZIP repair candidate
+
+- c7a84555 native CI 48291714516 succeeded, explicitly including RSS/Atom and watch folder fixture. I14 bounded ZIP repair uses matched central/EOCD, strong ETag, proven nonoverlap and offsets, CRC scan, failed member-only ranges, full trusted SHA-256 and separate non-overwriting publication. Original file and task retained. Native repair fixture pending. See docs/ROADMAP-ZIP-REPAIR.md; no main merge/release.
+
+
+## Historical initial 2026-12-09 fifteen-target source batch
+
+- Exact 15 baseline partial entries: I10, B01, B02, B03, B05, L02, M01, M04, M05, M06, T01, R01, D02, D03, D04. Prepared dependent source commits 9295e9d1, a98b1299, deb11433, ecfd5622 and 795608b3, then ledger/docs. See docs/ROADMAP-15-PARTIAL-CLOSURE.md and catalogue. Every targeted ID has new concrete source evidence, but remains candidate-source with explicit missing scope and acceptance; do not call all 15 completed. Q03/Q05 CI verified on baseline 3d6b3b05 (Native 48301431067, validation 48301430996, Gitleaks 48301431102). Nine planned entries unchanged. Batch pushed together for one native gate. No new release or main merge. Signed Firefox 1.0.3 untouched, 1.0.4 source unsigned. No account actions, no actual phone acceptance or real helper/FFmpeg acceptance, no trusted installer publisher assertion. True multi-interface torrent remains blocked, not implemented.

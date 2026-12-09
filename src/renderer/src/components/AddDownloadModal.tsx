@@ -58,6 +58,7 @@ export function AddDownloadModal(): React.JSX.Element {
   const [url, setUrl] = useState('')
   const [magnet, setMagnet] = useState('')
   const [dir, setDir] = useState(settings.downloadDir)
+  const [useDestinationRules,setUseDestinationRules]=useState(false)
   const [fileName, setFileName] = useState('')
   const [probe, setProbe] = useState<ProbeResult | null>(null)
   const [yt, setYt] = useState<YoutubeProbe | null>(null)
@@ -70,13 +71,22 @@ export function AddDownloadModal(): React.JSX.Element {
   const [referer, setReferer] = useState('')
   const [ua, setUa] = useState('')
   const [cookie, setCookie] = useState('')
+  const [ftpUser,setFtpUser]=useState('')
+  const [ftpPassword,setFtpPassword]=useState('')
   const [expectedSha256, setExpectedSha256] = useState('')
+  const [mirrorText,setMirrorText] = useState('')
+  const [queueId,setQueueId] = useState('main')
+  const [priority,setPriority] = useState(0)
   const [subtitles, setSubtitles] = useState(false)
+  const [subtitleLanguages,setSubtitleLanguages]=useState('')
+  const [embedChapters,setEmbedChapters]=useState(false)
   const [embedThumb, setEmbedThumb] = useState(false)
   const [torrentPath, setTorrentPath] = useState<string | null>(null)
   const [torrentData, setTorrentData] = useState<string | null>(null)
   const [torrentName, setTorrentName] = useState('')
   const [sequential, setSequential] = useState(true)
+  const [seedMinutes,setSeedMinutes]=useState(0)
+  const [seedRatio,setSeedRatio]=useState(0)
   const [dragOver, setDragOver] = useState(false)
   const [scheduleAt, setScheduleAt] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -99,15 +109,22 @@ export function AddDownloadModal(): React.JSX.Element {
     setReferer('')
     setUa('')
     setCookie('')
+    setFtpUser('');setFtpPassword('')
     setExpectedSha256('')
+    setMirrorText('')
+    setQueueId('main')
+    setPriority(0)
     setSubtitles(false)
+    setSubtitleLanguages('');setEmbedChapters(false)
     setEmbedThumb(false)
     setTorrentPath(null)
     setTorrentData(null)
     setTorrentName('')
     setSequential(true)
+    setSeedMinutes(settings.seedAfterComplete?1440:0);setSeedRatio(settings.seedAfterComplete?100:0)
     setScheduleAt('')
     setDir(settings.downloadDir)
+    setUseDestinationRules(false)
     setConnections(settings.connections)
     const initialUrl = addInitial?.url || ''
     const isMagnet = /^magnet:/i.test(initialUrl)
@@ -123,17 +140,17 @@ export function AddDownloadModal(): React.JSX.Element {
 
   const analyzeLink = async (raw?: string): Promise<void> => {
     const target = (raw ?? url).trim()
-    if (!/^https?:\/\//i.test(target)) {
+    if (!/^(?:https?|ftps?):\/\//i.test(target)) {
       setError(t.add.errorUrl)
       return
     }
     setAnalyzing(true)
     setError(null)
     try {
-      const result = await window.pulse.probe(target)
+      const result = await window.pulse.probe(target,/^ftps?:\/\//i.test(target)?{ftpUser,ftpPassword}:undefined)
       setProbe(result)
       setFileName(result.fileName)
-      if (!/^magnet:/i.test(target)) setUrl(result.finalUrl || target)
+      // Keep the original URL; native redirect scoping depends on its origin.
     } catch (err) {
       setProbe(null)
       setError((err as Error).message || t.add.errorProbe)
@@ -255,6 +272,7 @@ export function AddDownloadModal(): React.JSX.Element {
         try {
           const task = await window.pulse.addDownload({
             startAt: scheduledTime(scheduleAt),
+            queueId, priority,
             url: entry.url,
             kind: 'youtube',
             dir,
@@ -297,24 +315,27 @@ export function AddDownloadModal(): React.JSX.Element {
     try {
       if (tab === 'link') {
         const target = url.trim()
-        if (!/^https?:\/\//i.test(target) && !/^ftp:\/\//i.test(target)) {
+        if (!/^(?:https?|ftps?):\/\//i.test(target)) {
           setError(t.add.errorUrl)
           setBusy(false)
           return
         }
         const headers: Record<string, string> = {}
-        if (referer.trim()) headers.Referer = referer.trim()
-        if (ua.trim()) headers['User-Agent'] = ua.trim()
-        if (cookie.trim()) headers.Cookie = cookie.trim()
+        const isFtp=/^ftps?:\/\//i.test(target)
+        if(isFtp){headers.ftpUser=ftpUser;headers.ftpPassword=ftpPassword}
+        else {if (referer.trim()) headers.Referer = referer.trim();if (ua.trim()) headers['User-Agent'] = ua.trim();if (cookie.trim()) headers.Cookie = cookie.trim()}
         const task = await window.pulse.addDownload({
           startAt: scheduledTime(scheduleAt),
+            queueId, priority,
           url: target,
           kind: 'http',
           fileName: fileName.trim() || undefined,
           dir,
+          useDestinationRules: !isFtp&&useDestinationRules,
           connections,
           headers: Object.keys(headers).length ? headers : undefined,
-          expectedSha256: expectedSha256.trim() || undefined
+          expectedSha256: expectedSha256.trim() || undefined,
+          mirrors: !isFtp&&mirrorText.trim() ? mirrorText.split(/\r?\n/).map(s=>s.trim()).filter(Boolean) : undefined
         })
         finish(task.id)
       } else if (tab === 'video') {
@@ -333,6 +354,7 @@ export function AddDownloadModal(): React.JSX.Element {
         const audioOnly = !!option.audioOnly
         const task = await window.pulse.addDownload({
           startAt: scheduledTime(scheduleAt),
+            queueId, priority,
           url: yt.url,
           kind: 'youtube',
           dir,
@@ -343,7 +365,7 @@ export function AddDownloadModal(): React.JSX.Element {
             quality: option.label,
             audioOnly,
             audioFormat: audioOnly && option.ext === 'mp3' ? 'mp3' : undefined,
-            subtitles,
+            subtitles, subtitleLanguages,embedChapters,
             thumbnail: embedThumb,
             videoId: videoIdFrom(yt.url),
             duration: yt.duration,
@@ -360,11 +382,13 @@ export function AddDownloadModal(): React.JSX.Element {
         }
         const task = await window.pulse.addTorrent({
           startAt: scheduledTime(scheduleAt),
+            queueId, priority,
           uri: torrentPath || magnet.trim() || undefined,
           data: !torrentPath && !magnet.trim() ? torrentData || undefined : undefined,
           name: torrentName || undefined,
           dir,
-          sequential
+          sequential,
+          ...(window.pulse.connected?{seedMinutes,seedRatioPercent:seedRatio}:{})
         })
         finish(task.id)
       }
@@ -505,6 +529,7 @@ export function AddDownloadModal(): React.JSX.Element {
                       <span>{hostOf(probe.finalUrl)}</span>
                       <span>·</span>
                       <span className="tabular">{probe.size ? formatBytes(probe.size) : t.row.unknownSize}</span>
+                      {typeof probe.probeElapsedMs==='number'&&<span className="text-[10px] text-muted" title={lang==='fa'?'زمان بررسی درخواست، شامل صف و تغییر مسیر؛ نه Ping':'Probe elapsed time including queue and redirects, not ping'}>{probe.probeElapsedMs} ms</span>}
                       <span className="chip py-0! text-[9px]!">
                         <ShieldCheck size={9} />
                         {probe.resumable ? t.add.resumable : t.add.noResume}
@@ -540,6 +565,7 @@ export function AddDownloadModal(): React.JSX.Element {
               </Labeled>
             </div>
 
+            {window.pulse.connected&&(settings.destinationRules??[]).some(r=>r.enabled)&&!/^ftps?:/i.test(url)&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={useDestinationRules} onChange={e=>setUseDestinationRules(e.target.checked)}/>{lang==='fa'?'اعمال قاعدهٔ مقصد به‌جای پوشهٔ دستی در صورت تطبیق':'Use matching destination rule instead of manual folder'}</label>}
             <div className="rounded-xl border border-line bg-elev/30 px-3.5 py-3">
               <div className="flex items-center justify-between">
                 <div className="text-[11px] font-semibold">{t.add.connections}</div>
@@ -567,6 +593,7 @@ export function AddDownloadModal(): React.JSX.Element {
             </button>
             {advanced ? (
               <div className="anim-rise grid grid-cols-1 gap-2.5 rounded-xl border border-line bg-elev/25 p-3 sm:grid-cols-3">
+                {/^ftps?:\/\//i.test(url)&&window.pulse.connected&&<div className="sm:col-span-3 space-y-2"><p className="text-xs text-muted">{lang==='fa'?'FTP عادی فقط ناشناس است. برای حساب خصوصی از FTPS صریح (پورت معمول ۲۱) استفاده کنید؛ اعتبارنامه در وضعیت محلی رمزگذاری می‌شود. برای ادامهٔ امن، SHA-256 معتبر لازم است.':'Plain FTP is anonymous-only. Use explicit FTPS (normally port 21) for private credentials. Request state is encrypted locally. Safe resume needs a trusted SHA-256.'}</p>{/^ftps:\/\//i.test(url)&&<div className="grid grid-cols-2 gap-2"><Labeled label={lang==='fa'?'نام کاربری FTP':'FTP username'} small><input className="field h-8 w-full px-2 text-xs" dir="ltr" autoComplete="off" value={ftpUser} onChange={e=>setFtpUser(e.target.value)}/></Labeled><Labeled label={lang==='fa'?'رمز FTP':'FTP password'} small><input type="password" className="field h-8 w-full px-2 text-xs" dir="ltr" autoComplete="new-password" value={ftpPassword} onChange={e=>setFtpPassword(e.target.value)}/></Labeled></div>}</div>}
                 <Labeled label={t.add.referer} small>
                   <input value={referer} onChange={(e) => setReferer(e.target.value)} className="field h-8 w-full px-2 text-[10.5px]" dir="ltr" />
                 </Labeled>
@@ -577,6 +604,7 @@ export function AddDownloadModal(): React.JSX.Element {
                   <input value={cookie} onChange={(e) => setCookie(e.target.value)} className="field h-8 w-full px-2 text-[10.5px]" dir="ltr" />
                 </Labeled>
                 {window.pulse.setTaskChecksum && <div className="sm:col-span-3"><Labeled label={lang === 'fa' ? 'هش SHA-256 مورد انتظار (اختیاری)' : 'Expected SHA-256 (optional)'} small><input value={expectedSha256} onChange={e => setExpectedSha256(e.target.value)} maxLength={64} className="field h-8 w-full px-2 font-mono text-[10.5px]" dir="ltr" placeholder="64 hexadecimal characters" /></Labeled></div>}
+                {window.pulse.connected&&<div className="sm:col-span-3"><Labeled label={lang==='fa'?'آینه‌های دانلود (هر سطر یک URL)':'Mirror URLs (one per line)'}><textarea value={mirrorText} onChange={e=>setMirrorText(e.target.value)} rows={3} dir="ltr" className="field w-full p-2 text-xs"/><p className="text-[10px] text-muted">{lang==='fa'?'برای ترکیب چند سرور، SHA-256 معتبر ناشر الزامی است. باران اطلاعات ورود مبدأ را به آینه نمی‌فرستد.':'A trusted publisher SHA-256 is required. Origin credentials are never sent to mirrors.'}</p></Labeled></div>}
               </div>
             ) : null}
           </div>
@@ -781,6 +809,9 @@ export function AddDownloadModal(): React.JSX.Element {
                     />
                     {t.add.thumbnail}
                   </label>
+                  {subtitles&&<label className="text-xs">{lang==='fa'?'زبان زیرنویس':'Subtitle languages'}<input dir="ltr" className="field px-2 py-1 w-32" placeholder="en,fa" value={subtitleLanguages} onChange={e=>setSubtitleLanguages(e.target.value)}/></label>}
+                  <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={embedChapters} onChange={e=>setEmbedChapters(e.target.checked)}/>{lang==='fa'?'درج فصل‌ها (FFmpeg)':'Embed chapters (FFmpeg)'}</label>
+                  {yt.chapters&&yt.chapters.length>0&&<details className="basis-full text-xs"><summary>{lang==='fa'?'فصل‌های رسانه':'Media chapters'} ({yt.chapters.length})</summary>{yt.chapters.map((chapter,i)=><div key={i} dir="auto">{chapter.start}s – {chapter.end}s · {chapter.title}</div>)}</details>}
                   {selectedOption?.audioOnly ? (
                     <span className="chip border-warn/25! text-[9px]! text-warn!">{t.add.audioOnly}</span>
                   ) : null}
@@ -887,6 +918,8 @@ export function AddDownloadModal(): React.JSX.Element {
         ) : null}
       </div>
 
+      {window.pulse.connected&&tab==='torrent'&&<div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-2 text-xs"><label>{lang==='fa'?'سقف زمان سید (دقیقه)':'Seed time (min)'}<input type="number" min={0} max={525600} className="field ms-2 w-24 px-2 py-1" value={seedMinutes} onChange={e=>setSeedMinutes(Number(e.target.value))}/></label><label>{lang==='fa'?'نسبت سید (%)':'Seed ratio (%)'}<input type="number" min={0} max={10000} className="field ms-2 w-24 px-2 py-1" value={seedRatio} onChange={e=>setSeedRatio(Number(e.target.value))}/></label></div>}
+      {window.pulse.connected&&<div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-line px-6 py-2 text-xs"><label className="flex items-center gap-2">{lang==='fa'?'صف دانلود':'Queue'}<select className="field px-2 py-1" value={queueId} onChange={e=>setQueueId(e.target.value)}><option value="main">{lang==='fa'?'صف اصلی':'Main queue'}</option>{(settings.queueRules??[]).map(q=><option key={q.id} value={q.id}>{q.name}</option>)}</select></label><label className="flex items-center gap-2">{lang==='fa'?'اولویت':'Priority'}<select className="field px-2 py-1" value={priority} onChange={e=>setPriority(Number(e.target.value))}><option value={-5}>{lang==='fa'?'کم':'Low'}</option><option value={0}>{lang==='fa'?'عادی':'Normal'}</option><option value={5}>{lang==='fa'?'زیاد':'High'}</option></select></label></div>}
       <div className="shrink-0 border-t border-line/70 px-6 py-2"><ScheduleField value={scheduleAt} onChange={setScheduleAt} fa={lang === 'fa'} /></div>
       <div className="flex shrink-0 items-center gap-2 border-t border-line/70 bg-panel/60 px-6 py-3">
         <div className="hidden items-center gap-1.5 text-[9.5px] text-faint sm:flex">

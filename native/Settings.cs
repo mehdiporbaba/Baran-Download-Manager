@@ -29,7 +29,7 @@ namespace Baran {
         // Keep it paused rather than replaying stale queued work.
         foreach(var task in J.List(J.Get(data,"tasks")).Select(J.Map))
           if(new [] {"queued","connecting","downloading","verifying"}.Contains(J.Str(task,"status"))) task["status"]="paused";
-        J.Atomic(file,data); Recovered=true;
+        J.Atomic(file,ProtectedRequestState.Document(J.Get(data,"settings"),J.List(J.Get(data,"tasks")))); Recovered=true;
         File.AppendAllText(Path.Combine(root,"state-recovery.log"),DateTime.UtcNow.ToString("o")+" Restored previous valid state; pending jobs paused.\r\n");
       }
       // Preserve a one-time copy before a different runtime writes this profile.
@@ -48,6 +48,8 @@ namespace Baran {
         if(!(raw is object[])&&!(raw is System.Collections.ArrayList)) return null;
         var tasks=J.List(raw).Select(J.Map).ToArray();
         if(tasks.Any(t=>String.IsNullOrWhiteSpace(J.Str(t,"id")))||tasks.Select(t=>J.Str(t,"id")).Distinct().Count()!=tasks.Length) return null;
+        data["settings"]=ProtectedRequestState.LoadSettings(J.Get(data,"settings"));
+        data["tasks"]=tasks.Select(ProtectedRequestState.LoadTask).ToArray();
         return data;
       } catch(IOException) { return null; } catch(UnauthorizedAccessException) { return null; }
         catch(ArgumentException) { return null; } catch(InvalidOperationException) { return null; }
@@ -62,17 +64,17 @@ namespace Baran {
     }
     public static Dictionary<string, object> Defaults() {
       string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0,
+      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0, "fusionRoutes", new object[0], "adaptiveBlocks", true,"adaptiveTailSplit",false,"hedgedPrefix",false, "bodyIdleSeconds", 30, "quotaDailyBytes",0L,"quotaWeeklyBytes",0L,"quotaMonthlyBytes",0L,"siteRules",new object[0],"destinationRules",new object[0], "queueRules",new object[0],"feedRules",new object[0],"torrentWatch",J.Obj("folder","","queueId","main","enabled",false),"slowMode",false,"slowModeLimit",262144,
         "torrentDownloadLimit", 0, "torrentUploadLimit", 0, "proxyMode", "direct", "minimizeToTray", true,
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
-        "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
+        "notifyOnComplete", true,"quietNotifications",true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
         "seedAfterComplete", false, "proxy", "", "userAgent", "Baran Download Manager/2.0",
-        "autoResume", true, "launchAtStartup", true, "archiveTestEnabled", true, "archiveTestMaxMiB", 4096, "archiveToolPath", "", "cookiesBrowser", "", "cookiesFile", "", "githubToken", "", "vpnInterfaceId", "", "wakeToRun", false);
+        "autoResume", true, "launchAtStartup", true, "automationEnabled", false, "rpcEnabled",false,"rpcPort",6800,"archiveTestEnabled", true, "archiveTestMaxMiB", 4096, "archiveToolPath", "", "cookiesBrowser", "", "cookiesFile", "", "githubToken", "", "vpnInterfaceId", "", "wakeToRun", false);
     }
     public void Save() { lock (Gate) {
       string file=Path.Combine(Root,"pulse-state.json");
       bool rotate=File.Exists(file)&&J.Now()-lastBackup>=600000&&ReadValid(file)!=null;
-      J.Atomic(file,J.Obj("version",1,"settings",Settings,"tasks",Tasks),rotate?file+".bak":null);
+      J.Atomic(file,ProtectedRequestState.Document(Settings,Tasks),rotate?file+".bak":null);
       if(rotate) lastBackup=J.Now();
     } }
     public void Patch(Dictionary<string, object> patch) {
@@ -85,6 +87,17 @@ namespace Baran {
         if (J.Num(proposed, "archiveTestMaxMiB") < 1 || J.Num(proposed, "archiveTestMaxMiB") > 65536 || !ArchiveIntegrity.ValidToolPath(J.Str(proposed,"archiveToolPath"))) throw new Exception("Invalid archive test limit or absolute 7-Zip executable path");
         foreach (var key in new [] { "globalSpeedLimit", "torrentDownloadLimit", "torrentUploadLimit" }) if (J.Num(proposed, key) < 0) throw new Exception("Speed limits cannot be negative");
         if (!new [] { "direct", "system", "manual" }.Contains(J.Str(proposed, "proxyMode"))) throw new Exception("Invalid proxy mode");
+        var fusion=FusionProfile.Parse(J.Get(proposed,"fusionRoutes",new object[0]));
+        if(fusion.Length>0&&(J.Str(proposed,"vpnInterfaceId").Length>0||J.Str(proposed,"proxyMode")!="direct"))throw new Exception("Multiple interfaces require Direct mode and no exclusive VPN binding");
+        QueueRule.ParseAll(J.Get(proposed,"queueRules",new object[0]));
+        SiteRule.ParseAll(J.Get(proposed,"siteRules",new object[0]));
+        DestinationRule.ParseAll(J.Get(proposed,"destinationRules",new object[0]));
+        if(J.Num(proposed,"rpcPort")<1024||J.Num(proposed,"rpcPort")>65535)throw new ArgumentException("Invalid local RPC port");
+        FeedRule.ParseAll(J.Get(proposed,"feedRules",new object[0]));
+        TorrentWatch.Parse(J.Get(proposed,"torrentWatch",J.Obj()));
+        foreach(string key in new[]{"quotaDailyBytes","quotaWeeklyBytes","quotaMonthlyBytes"})if(J.Num(proposed,key)<0||J.Num(proposed,key)>1125899906842624L)throw new ArgumentException("Invalid HTTP data budget");
+        if(J.Num(proposed,"slowModeLimit")<1024||J.Num(proposed,"slowModeLimit")>1099511627776L)throw new ArgumentException("Invalid slow mode limit");
+        if(J.Num(proposed,"bodyIdleSeconds")<2||J.Num(proposed,"bodyIdleSeconds")>180)throw new Exception("Invalid response idle timeout");
         if (J.Str(proposed, "vpnInterfaceId").Length > 0 && J.Str(proposed, "proxyMode") != "direct") throw new Exception("VPN interface binding requires Direct mode; proxy chaining is not supported");
         if (J.Str(proposed, "proxyMode") == "manual") {
           var proxy = new Uri(J.Str(proposed, "proxy"));

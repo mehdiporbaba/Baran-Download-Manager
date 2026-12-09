@@ -36,9 +36,10 @@ namespace Baran {
     // to avoid a burst of simultaneous controller creation; downloads keep running.
     static readonly SemaphoreSlim viewInitialization = new SemaphoreSlim(1, 1);
     bool closeQueued;
-    public ProgressWindow(Core app, string directory, CoreWebView2Environment runtime, string id, Icon icon, Rectangle area) {
+    public ProgressWindow(Core app, string directory, CoreWebView2Environment runtime, string id, object initialTask, Icon icon, Rectangle area) {
       core = app; root = directory; environment = runtime; taskId = id;
       Text = "Baran Download Manager"; Icon = icon;
+      bool persian=J.Str(core.Store.Settings,"language")=="fa";AccessibleName=persian?"پیشرفت دانلود":"Download progress";web.AccessibleName=AccessibleName;loadingFile.AccessibleName=persian?"نام فایل":"File name";
       BackColor = ViewStartup.Background(core.Store.Settings); web.DefaultBackgroundColor = BackColor;
       StartPosition = FormStartPosition.Manual; Bounds = ProgressPlacement.Fit(area);
       MinimumSize = new Size(Math.Min(420, Width), Math.Min(360, Height));
@@ -49,7 +50,7 @@ namespace Baran {
       var hint = new Label { Dock = DockStyle.Top, Height = 72, Padding = new Padding(24, 12, 24, 0), Font = new Font("Segoe UI", 10), ForeColor = Color.FromArgb(40, 140, 210), Text = J.Str(core.Store.Settings, "language") == "fa" ? "در حال آماده‌سازی پنجرهٔ دانلود…\r\nدانلود مستقل از بارگذاری این پنجره ادامه دارد." : "Preparing download window…\r\nYour download continues while this view loads." };
       loading.Controls.Add(hint); loading.Controls.Add(loadingFile); Controls.Add(loading); loading.BringToFront();
       if (J.Str(core.Store.Settings, "language") == "fa") { loading.RightToLeft = RightToLeft.Yes; loadingFile.TextAlign = ContentAlignment.TopRight; hint.TextAlign = ContentAlignment.TopRight; }
-      UpdateTitle(core.Find(taskId).Data);
+      UpdateTitle(initialTask);
       Shown += async (s, e) => {
         await viewInitialization.WaitAsync();
         try { if (!IsDisposed && !closeQueued) await Initialize(); }

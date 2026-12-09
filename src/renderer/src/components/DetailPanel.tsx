@@ -33,6 +33,7 @@ import {
 } from '../lib/format'
 import { KindIcon, ProgressBar, Ring, StatusPill } from './primitives'
 import { ScheduleField, scheduledTime, localDateTime } from './ScheduleField'
+import { TorrentControls } from './TorrentControls'
 
 export function DetailPanel(): React.JSX.Element {
   const { t, selected, lang, setSelectedId, pushToast } = useApp()
@@ -77,7 +78,7 @@ export function DetailPanel(): React.JSX.Element {
           {t.detail.title}
         </div>
         {window.pulse.openProgressWindow && <button type="button" className="icon-btn ms-auto" title={lang === 'fa' ? 'پنجرهٔ مستقل دانلود' : 'Open download window'} aria-label={lang === 'fa' ? 'پنجرهٔ مستقل دانلود' : 'Open download window'} onClick={() => void window.pulse.openProgressWindow!(task.id).catch(error => pushToast('error',error.message))}><Maximize2 size={15}/></button>}
-        <button type="button" className="icon-btn" onClick={() => setSelectedId(null)}>
+        <button type="button" className="icon-btn" aria-label={lang === 'fa' ? 'بستن جزئیات' : 'Close details'} onClick={() => setSelectedId(null)}>
           <X size={15} />
         </button>
       </div>
@@ -214,6 +215,7 @@ export function DetailPanel(): React.JSX.Element {
 
           {task.kind === 'torrent' && task.torrent ? (
             <div className="mt-4">
+              <TorrentControls key={task.id} task={task}/>
               <SectionTitle icon={<Users size={12} />} label={t.detail.files} />
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between rounded-lg bg-elev/50 px-2.5 py-2 text-[10px] text-muted">

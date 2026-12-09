@@ -19,11 +19,13 @@ namespace Baran {
     readonly StateStore store;
     readonly Dictionary<string, ProxyTunnel> tunnels = new Dictionary<string, ProxyTunnel>();
     public readonly VpnBinding Vpn;
+    public readonly FusionRoutes Fusion;
     public readonly HostBudget Budget;
+    public readonly DataBudget Usage;
     readonly object routing = new object();
     readonly List<WeakReference> requests = new List<WeakReference>();
     public NativeNetwork(StateStore state) {
-      store = state; Vpn = new VpnBinding(state); Budget = new HostBudget(() => (int)J.Num(store.Settings,"hostMaxConnections",16));
+      store = state; Vpn = new VpnBinding(state); Fusion=new FusionRoutes(state); Budget = new HostBudget(url=>SiteRule.Cap(store.Settings,url)); Usage=new DataBudget(state);
       ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
       ServicePointManager.DefaultConnectionLimit = 64;
     }
@@ -32,7 +34,8 @@ namespace Baran {
         Vpn.Ensure();
         lock (tunnels) { ProxyTunnel bound; if (!tunnels.TryGetValue("vpn", out bound)) { bound = new ProxyTunnel(null, Vpn); tunnels["vpn"] = bound; } return bound.Proxy; }
       }
-      string address = store.Proxy(url);
+      var site=SiteRule.For(store.Settings,url);
+      string address=site!=null&&site.Proxy.Length>0?site.Proxy:store.Proxy(url);
       if (String.IsNullOrEmpty(address)) return null;
       var uri = new Uri(address);
       if (uri.Scheme == "http") return new FixedProxy(uri);
@@ -43,6 +46,7 @@ namespace Baran {
       }
     }
     public string MediaProxy(string url) {
+      if(Fusion.Enabled)throw new InvalidOperationException("Media helpers are unavailable in multi-interface HTTP mode.");
       if (!Vpn.Enabled) return store.Proxy(url);
       var proxy = Proxy(url); var address = proxy.GetProxy(J.Url(url));
       var credentials = proxy.Credentials.GetCredential(address, "Basic");
@@ -50,31 +54,55 @@ namespace Baran {
     }
     public void Configure(Action change) {
       lock (routing) {
-        foreach (var entry in requests) { var request = entry.Target as HttpWebRequest; if (request != null) request.Abort(); }
-        requests.Clear(); change();
+        foreach (var entry in requests) { var request = entry.Target as WebRequest; if (request != null) request.Abort(); }
+        requests.Clear(); change(); Fusion.Reset();
       }
     }
-    HttpWebRequest Request(string url) {
+    public bool FtpAllowed {get{return !Vpn.Enabled&&!Fusion.Enabled&&J.Str(store.Settings,"proxyMode")=="direct";}}
+    public FtpWebRequest CreateFtpRequest(Uri uri){
+      lock(routing){
+        if(!FtpAllowed)throw new InvalidOperationException("FTP/FTPS requires direct mode without VPN or selected adapters; no route fallback");
+        var request=(FtpWebRequest)WebRequest.Create(uri);request.Proxy=null;
+        requests.RemoveAll(entry=>!entry.IsAlive);requests.Add(new WeakReference(request));return request;
+      }
+    }
+    public void ApplySettings(Action change){
+      lock(routing){
+        change();
+        if(!FtpAllowed)foreach(var entry in requests){var request=entry.Target as FtpWebRequest;if(request!=null)request.Abort();}
+      }
+    }
+    HttpWebRequest Request(string url,string routeId=null) {
       lock (routing) {
-        var request = (HttpWebRequest)WebRequest.Create(J.Url(url)); request.Proxy = Proxy(url);
-        request.ConnectionGroupName = "Baran-" + J.Str(store.Settings, "vpnInterfaceId");
+        var request = (HttpWebRequest)WebRequest.Create(J.Url(url));
+        if(Fusion.Enabled) {
+          if(Vpn.Enabled)throw new InvalidOperationException("VPN and multiple interfaces cannot be combined");
+          routeId=routeId??Fusion.SelectId();request.Proxy=Fusion.ProxyFor(routeId);
+        } else {
+          if(routeId!=null)throw new IOException("Selected download route was disabled");
+          request.Proxy=Proxy(url);
+        }
+        request.ConnectionGroupName = "Baran-" + (routeId??J.Str(store.Settings, "vpnInterfaceId"));
         requests.RemoveAll(entry => !entry.IsAlive); requests.Add(new WeakReference(request)); return request;
       }
     }
     public static IDictionary<string,string> ScopedHeaders(string from,string to,IDictionary<string,string> headers) {
       var safe = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
       if(headers==null) return safe;
+      var normalized=new Dictionary<string,string>(headers,StringComparer.OrdinalIgnoreCase);
+      BrowserSessionPolicy.CheckScope(J.Url(to).AbsoluteUri,normalized,J.Now());
       bool same = HostBudget.Origin(from).Equals(HostBudget.Origin(to),StringComparison.OrdinalIgnoreCase);
       foreach(var entry in headers)
         if(same || new [] {"user-agent","accept","accept-language"}.Contains(entry.Key.ToLowerInvariant())) safe[entry.Key]=entry.Value;
       return safe;
     }
-    public async Task<HttpWebResponse> Open(string input, IDictionary<string, string> headers, CancellationToken token, long? start = null, long? end = null, bool redirects = true) {
+    public async Task<HttpWebResponse> Open(string input, IDictionary<string, string> headers, CancellationToken token, long? start = null, long? end = null, bool redirects = true,string routeId=null) {
+      if(Fusion.Enabled&&routeId==null)routeId=Fusion.SelectId();
       string current=J.Url(input).AbsoluteUri;
       var scoped=ScopedHeaders(current,current,headers);
       for(int hops=0;;hops++) {
         token.ThrowIfCancellationRequested();
-        var response=await OpenOnce(current,scoped,token,start,end).ConfigureAwait(false);
+        var response=await OpenOnce(current,scoped,token,start,end,routeId).ConfigureAwait(false);
         int status=(int)response.StatusCode;
         if(!redirects || !new [] {301,302,303,307,308}.Contains(status)) return response;
         using(response) {
@@ -90,17 +118,19 @@ namespace Baran {
         }
       }
     }
-    async Task<HttpWebResponse> OpenOnce(string input, IDictionary<string,string> headers, CancellationToken token,long? start,long? end) {
+    async Task<HttpWebResponse> OpenOnce(string input, IDictionary<string,string> headers, CancellationToken token,long? start,long? end,string routeId) {
       var uri=J.Url(input);
-      var request = Request(uri.AbsoluteUri);
+      var request = Request(uri.AbsoluteUri,routeId);
       request.Method = "GET"; request.AllowAutoRedirect = false;
       request.AutomaticDecompression = DecompressionMethods.None;
       request.UserAgent = J.Str(store.Settings, "userAgent");
       request.Accept = "*/*"; request.Headers["Accept-Encoding"] = "identity";
       request.Timeout = 30000; request.ReadWriteTimeout = 30000;
+      var site=SiteRule.For(store.Settings,uri.AbsoluteUri);if(site!=null)headers=site.Headers(headers);
       if (headers != null) foreach (var entry in headers) {
         string key = entry.Key.ToLowerInvariant();
-        if (key == "range" || key == "host" || key == "content-length" || key == "connection" || key == "accept-encoding") continue;
+        if(key==BrowserSessionPolicy.ScopeKey.ToLowerInvariant()||key==BrowserSessionPolicy.ExpiryKey.ToLowerInvariant())continue;
+        if (key == "range" || key == "host" || key == "content-length" || key == "connection" || key == "accept-encoding" || key == "proxy-authorization" || key == "proxy-connection" || key == "ftpuser" || key == "ftppassword") continue;
         if (key == "user-agent") request.UserAgent = entry.Value;
         else if (key == "accept") request.Accept = entry.Value;
         else if (key == "referer") request.Referer = entry.Value;
@@ -129,6 +159,7 @@ namespace Baran {
       }
     }
     public async Task<Dictionary<string, object>> Probe(string url, object headers = null, CancellationToken token = default(CancellationToken)) {
+      var stopwatch=System.Diagnostics.Stopwatch.StartNew();
       for(int attempt=0;;attempt++) {
       using (await Budget.Enter(url,token).ConfigureAwait(false))
       using (var response = await Open(url, Headers(headers), token, 0, 0).ConfigureAwait(false)) {
@@ -138,7 +169,7 @@ namespace Baran {
           if(attempt<2) continue;
           throw new InvalidDataException("Server busy during probe (HTTP "+status+"); retry later");
         }
-        if (status != 200 && status != 206) throw new Exception("HTTP " + status + " " + response.StatusDescription);
+        if (status != 200 && status != 206) throw new InvalidDataException("HTTP " + status);
         BrowserSessionPolicy.ValidateResponse(response.ResponseUri, response.ContentType);
         long size = response.ContentLength;
         string range = response.Headers["Content-Range"] ?? "";
@@ -156,7 +187,7 @@ namespace Baran {
         if (encoded.Success) name = Uri.UnescapeDataString(encoded.Groups[1].Value);
         else if (plain.Success) name = plain.Groups[1].Value;
         return J.Obj("url", url, "finalUrl", response.ResponseUri.AbsoluteUri, "fileName", J.SafeName(Uri.UnescapeDataString(name)),
-          "size", Math.Max(0, size), "resumable", status == 206, "contentType", response.ContentType,
+          "size", Math.Max(0, size), "resumable", status == 206, "contentType", response.ContentType, "probeElapsedMs",stopwatch.ElapsedMilliseconds,
           "etag", response.Headers["ETag"], "lastModified", response.Headers["Last-Modified"], "serverSha256", IntegrityDigest.WholeSha256(status,response.Headers),
           "headers", J.Obj("content-type", response.ContentType));
       }
@@ -211,6 +242,6 @@ namespace Baran {
         }
       }
     }
-    public void Dispose() { Vpn.Dispose(); lock (tunnels) { foreach (var value in tunnels.Values) value.Dispose(); tunnels.Clear(); } }
+    public void Dispose() { Usage.Flush(); Fusion.Dispose(); Vpn.Dispose(); lock (tunnels) { foreach (var value in tunnels.Values) value.Dispose(); tunnels.Clear(); } }
   }
 }

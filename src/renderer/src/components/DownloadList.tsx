@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import type { DownloadTask } from '@shared/types'
 import { useApp, type SortId, type ViewId } from '../state'
-import { cn, formatBytes, formatEta, formatSpeed, hostOf, percentOf, isActive } from '../lib/format'
+import { cn, formatBytes, formatDuration, formatEta, formatSpeed, hostOf, percentOf, isActive } from '../lib/format'
 import { EmptyArt, KindIcon, ProgressBar, StatusPill } from './primitives'
 import { integrityNotices } from '../lib/integrity'
 import { Modal } from './Modal'
@@ -56,16 +56,20 @@ export function DownloadList(): React.JSX.Element {
   const [deleteFile, setDeleteFile] = useState(false)
   const [scheduleTarget, setScheduleTarget] = useState<DownloadTask | null>(null)
   const [replaceTarget, setReplaceTarget] = useState<DownloadTask | null>(null)
+  const [categoryFilter,setCategoryFilter]=useState('')
+  const [statusFilter,setStatusFilter]=useState('')
+  const customLabels=useMemo(()=>[...new Set(tasks.map(task=>task.categoryLabel).filter((label):label is string=>!!label))].sort(),[tasks])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    let list = tasks.filter((task) => matchesView(task, view))
+    let list = tasks.filter((task) => matchesView(task, view)&&(!statusFilter||task.status===statusFilter)&&(!categoryFilter||task.categoryLabel===categoryFilter))
     if (q) {
       list = list.filter(
         (task) =>
           task.name.toLowerCase().includes(q) ||
           task.url.toLowerCase().includes(q) ||
           (task.fileName || '').toLowerCase().includes(q) ||
+          (task.categoryLabel || '').toLowerCase().includes(q) ||
           hostOf(task.url).toLowerCase().includes(q)
       )
     }
@@ -90,7 +94,7 @@ export function DownloadList(): React.JSX.Element {
         break
     }
     return sorted
-  }, [tasks, view, query, sort])
+  }, [tasks, view, query, sort,statusFilter,categoryFilter])
 
   const remove = async (): Promise<void> => {
     if (!removeTarget) return
@@ -120,7 +124,9 @@ export function DownloadList(): React.JSX.Element {
           ) : null}
         </div>
 
-        <div className="ms-auto flex items-center gap-1.5">
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          <select className="field max-w-32 px-1.5 py-1 text-[10px]" aria-label={lang==='fa'?'فیلتر وضعیت':'Status filter'} value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">{lang==='fa'?'همه وضعیت‌ها':'All statuses'}</option>{(['queued','connecting','downloading','paused','verifying','completed','error','canceled'] as const).map(s=><option key={s} value={s}>{t.status[s]}</option>)}</select>
+          {customLabels.length>0&&<select className="field max-w-32 px-1.5 py-1 text-[10px]" aria-label={lang==='fa'?'فیلتر برچسب':'Label filter'} value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="">{lang==='fa'?'همه برچسب‌ها':'All labels'}</option>{customLabels.map(label=><option key={label} value={label}>{label}</option>)}</select>}
           {sort === 'newest' ? (
             <ArrowDownUp size={13} className="text-faint" />
           ) : (
@@ -248,6 +254,7 @@ function ReplaceLinkDialog({ task, onClose }: { task: DownloadTask; onClose: () 
   const fa = lang === 'fa'
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
+  const [recapture, setRecapture] = useState<{origin: string; expiresAt: number}>()
   const replace = async (): Promise<void> => {
     setBusy(true)
     try {
@@ -263,6 +270,16 @@ function ReplaceLinkDialog({ task, onClose }: { task: DownloadTask; onClose: () 
     <p className="text-[12px] leading-6 text-muted">{fa ? 'لینک تازهٔ همان فایل را وارد کن. حجم، شناسهٔ معتبر فایل و بخش‌هایی از دادهٔ ذخیره‌شده بررسی می‌شود. اگر تطابق تأیید نشود، فایل ناقص دست‌نخورده باقی می‌ماند. این بررسی به پشتیبانی Range و ETag معتبر از سمت سرور نیاز دارد.' : 'Enter a fresh URL for the same file. Baran checks size, a strong ETag and saved segment boundaries. If verification fails, the partial file is kept. The server must support Range requests and a strong ETag.'}</p>
     <input autoFocus className="field w-full px-3 py-2" type="url" dir="ltr" aria-label={fa ? 'لینک جدید فایل' : 'New file URL'} value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.com/file?new-token=..." disabled={busy} />
     <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy || !url.trim()} onClick={() => void replace()}>{busy ? (fa ? 'در حال بررسی تطابق…' : 'Verifying file…') : (fa ? 'بررسی و تعویض لینک' : 'Verify and replace link')}</button><button className="btn btn-ghost" disabled={busy} onClick={onClose}>{fa ? 'انصراف' : 'Cancel'}</button></div>
+    {window.pulse.connected && <section className="space-y-2 border-t border-line pt-3">
+      <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => {
+        setBusy(true)
+        void window.pulse.connected!('browserRecaptureBegin', {id: task.id}).then(result => setRecapture(result as {origin: string; expiresAt: number})).catch(error => pushToast('error', error.message)).finally(() => setBusy(false))
+      }}>{fa ? 'گرفتن لینک تازه از مرورگر' : 'Recapture link in browser'}</button>
+      {recapture && <div role="status" className="text-[12px] leading-6">
+        <p>{fa ? 'تا پنج دقیقه فرصت داری: صفحهٔ دانلود را در همان سایت باز کن، افزونهٔ باران را بزن و این دانلود را برای دریافت لینک تازه انتخاب کن. سپس لینک فایل را دوباره بزن. فایل قبلی پس از بررسی تطابق ادامه پیدا می‌کند.' : 'Within five minutes, open the download page on the same site, open the Baran extension, and arm this download for recapture. Click its file link again. The existing partial is reused only after file identity checks.'}</p>
+        <p dir="ltr">{recapture.origin}</p>
+      </div>}
+    </section>}
   </div></Modal>
 }
 
@@ -307,6 +324,8 @@ function TaskRow({
   const completed = task.status === 'completed'
 
   const metaParts: string[] = []
+  if(task.categoryLabel)metaParts.push(task.categoryLabel)
+  if(task.activeTransferMs!==undefined&&task.activeTransferMs>0)metaParts.push(`${lang==='fa'?'زمان فعال':'Active'} ${formatDuration(task.activeTransferMs/1000)} · ${lang==='fa'?'میانگین':'Avg'} ${formatSpeed(task.averageTransferSpeed??0)}`)
   if (task.kind === 'youtube') {
     if (task.youtube?.quality) metaParts.push(task.youtube.quality)
     if (task.youtube?.duration) metaParts.push(`${Math.floor(task.youtube.duration / 60)}:${String(Math.floor(task.youtube.duration % 60)).padStart(2, '0')}`)

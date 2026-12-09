@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -22,6 +23,7 @@ namespace Baran {
       while (!stop.IsCancellationRequested) {
         try {
           var security = new PipeSecurity(); security.SetAccessRuleProtection(true, false);
+          security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid,null),PipeAccessRights.FullControl,AccessControlType.Deny));
           security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User, PipeAccessRights.FullControl, AccessControlType.Allow));
           using (var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 65536, 65536, security)) {
             pipe = server;
@@ -35,7 +37,26 @@ namespace Baran {
                   if (length < 1 || length > 256 * 1024) throw new Exception("Browser message exceeds 256 KB");
                   var request = J.Decode(Encoding.UTF8.GetString(await Read(server, length, timeout.Token).ConfigureAwait(false)));
                   string action = J.Str(request, "action");
-                  if (action == "ping") result = J.Obj("ok", true, "version", core.Version, "downloadPrompt", true);
+                  if (action == "ping") result = J.Obj("ok", true, "version", core.Version, "downloadPrompt", true, "browserReview", true);
+                  else if(action=="recentDownloads"){
+                    var snapshot=core.MobileSnapshot();
+                    result=J.Obj("ok",true,"tasks",J.List(J.Get(snapshot,"tasks")).Take(20).ToArray(),"recaptures",BrowserRecapture.List(J.Now()));
+                  }
+                  else if(action=="recapture"){
+                    timeout.CancelAfter(60000);
+                    string ticket=J.Str(request,"ticket"),url=J.Url(J.Str(request,"url")).AbsoluteUri;
+                    string id=BrowserRecapture.Claim(ticket,url,J.Now());
+                    try{
+                      await core.Replace(id,url,J.Obj()).ConfigureAwait(false);
+                      BrowserRecapture.Complete(ticket);
+                      result=J.Obj("ok",true,"replaced",true,"paused",true);
+                    }catch{BrowserRecapture.Release(ticket);throw;}
+                  }
+                  else if(action=="sessionImport"){
+                    string url=J.Url(J.Str(request,"url")).AbsoluteUri;
+                    var headers=BrowserSessionPolicy.SessionHeaders(url,J.Str(request,"cookie"),J.Num(request,"expiresAt"),J.Now());
+                    core.Inbox.AddSession(url,headers);core.BrowserImported();result=J.Obj("ok",true,"count",1,"sessionReview",true);
+                  }
                   else {
                   if (action != "import") throw new Exception("Unsupported browser command");
                   var values = J.List(J.Get(request, "urls"));
