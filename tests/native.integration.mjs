@@ -24,6 +24,10 @@ const requests = []
 let remoteTorrentMetadata
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'] })
+  if (url.pathname === '/opaque-verification-download') {
+    const text = 'google-site-verification: google-fixture.html';
+    res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Disposition': 'attachment; filename="google-fixture.html"', 'Content-Length': Buffer.byteLength(text) }); res.end(text); return;
+  }
   if (url.pathname==='/html-disguised.zip' || url.pathname==='/allowed.html') { const html='<html><body>Authorized page fixture</body></html>';res.writeHead(200,{'Content-Type':'text/html','Content-Length':Buffer.byteLength(html)});res.end(html);return }
   if (url.pathname === '/stall-body') {
     const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '')
@@ -32,6 +36,23 @@ const server = createServer((req, res) => {
     if (start === 0 && end === 0) res.end(payload.subarray(0,1))
     else { res.flushHeaders(); res.write(payload.subarray(start,start+1)) }
     return
+  }
+  if (url.pathname === '/no-validator' || url.pathname === '/missing-validator') {
+    const match = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
+    const start = match ? +match[1] : 0, end = match ? +match[2] : multiPayload.length-1;
+    const headers = {'Content-Type':'application/octet-stream', 'Content-Length':end-start+1};
+    if (match) headers['Content-Range'] = `bytes ${start}-${end}/${multiPayload.length}`;
+    if (url.pathname === '/missing-validator' && start === 0 && end === 0) headers.ETag = '"probe-only"';
+    res.writeHead(match ? 206 : 200, headers); res.end(multiPayload.subarray(start,end+1)); return;
+  }
+  if (url.pathname.startsWith('/queue-')) {
+    const match = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
+    const start = match ? +match[1] : 0, end = match ? +match[2] : payload.length-1;
+    const headers = {ETag:'"queue-fixture"', 'Content-Length':end-start+1};
+    if (match) headers['Content-Range'] = `bytes ${start}-${end}/${payload.length}`;
+    res.writeHead(match ? 206 : 200, headers);
+    if (start === 0 && end === 0) res.end(payload.subarray(0,1)); else setTimeout(()=>res.end(payload.subarray(start,end+1)),1200);
+    return;
   }
   if (url.pathname === '/expired') { res.writeHead(403); res.end(); return }
   if (url.pathname === '/fresh' && req.headers['x-baran-test'] !== 'keep') { res.writeHead(401); res.end(); return }
@@ -144,6 +165,12 @@ try {
   return JSON.parse(reply.subarray(4).toString())
   }
   const ping = await sendBrowser({ action: 'ping' }); assert.equal(ping.ok, true); assert.equal(ping.downloadPrompt, true)
+  const verificationUrl = 'https://search.google.com/u/2/search-console/verification-download?resource_id=https%3A%2F%2Fexample.com%2F';
+  const beforeVerification = (await invoke('linksList')).length;
+  const verificationReply = await sendBrowser({ action: 'import', intent: 'download', urls: [verificationUrl] });
+  assert.equal(verificationReply.ok, false);
+  assert.match(verificationReply.error, /browser session/);
+  assert.equal((await invoke('linksList')).length, beforeVerification, 'session-bound file must not enter Inbox or acknowledge capture');
   assert.equal(ping.version, JSON.parse(await readFile('package.json', 'utf8')).version, 'browser handshake must identify the packaged desktop version')
   assert.deepEqual(await sendBrowser({ action: 'import', urls: ['https://example.com/native-host-test.zip'] }), { ok: true, count: 1 })
   assert.equal(browserPrompts.length, 0, 'collecting links must not open a download prompt')
@@ -190,6 +217,26 @@ try {
   const plain = await invoke('addDownload', { url: `${origin}/no-range`, kind: 'http', fileName: 'plain.bin' })
   const plainDone = await waitTask(plain.id); assert.deepEqual(await readFile(plainDone.filePath), payload)
   console.log('PASS native: servers without Range complete via a single stream')
+  const noValidator = await invoke('addDownload',{url:`${origin}/no-validator`,kind:'http',fileName:'no-validator.rar',connections:8});
+  const noValidatorDone = await waitTask(noValidator.id); assert.deepEqual(await readFile(noValidatorDone.filePath),multiPayload);
+  assert.ok(requests.filter(r=>r.path==='/no-validator'&&r.range).every(r=>r.range==='bytes=0-0'),'unvalidated server uses only one full-body request');
+  const missingValidator = await invoke('addDownload',{url:`${origin}/missing-validator`,kind:'http',fileName:'missing-validator.rar',connections:4});
+  const missingDone = await waitTask(missingValidator.id,'error'); assert.match(missingDone.error,/validator/); await assert.rejects(stat(missingDone.filePath),{code:'ENOENT'});
+  console.log('PASS native: unvalidated parallel ranges are blocked, full-stream bytes preserved');
+  await invoke('updateSettings',{maxConcurrent:3});
+  const batch=[]; for(let i=0;i<5;i++) batch.push(await invoke('addDownload',{url:`${origin}/queue-${i}`,kind:'http',fileName:`queue-${i}.bin`}));
+  const ids=new Set(batch.map(t=>t.id)); const queued=(await invoke('snapshot')).tasks.filter(t=>ids.has(t.id));
+  assert.equal(queued.filter(t=>['connecting','downloading','verifying'].includes(t.status)).length,3); assert.equal(queued.filter(t=>t.status==='queued').length,2);
+  for(const item of batch) assert.deepEqual(await readFile((await waitTask(item.id,'completed',20000)).filePath),payload);
+  await invoke('updateSettings',{maxConcurrent:2});
+  console.log('PASS native: five downloads with three active slots queue and complete byte-for-byte');
+  const verificationProbe = await invoke('probe', `${origin}/opaque-verification-download`);
+  assert.equal(verificationProbe.fileName, 'google-fixture.html');
+  const verification = await invoke('addDownload', { url: `${origin}/opaque-verification-download`, kind: 'http', fileName: 'opaque-verification-download', dir: downloads });
+  const verificationDone = await waitTask(verification.id);
+  assert.equal(verificationDone.fileName, 'google-fixture.html');
+  assert.equal(await readFile(verificationDone.filePath, 'utf8'), 'google-site-verification: google-fixture.html');
+  console.log('PASS verification download: server attachment filename and exact HTML payload are preserved');
   const pageAsFile=await invoke('addDownload',{url:`${origin}/html-disguised.zip`,kind:'http',fileName:'archive.zip'})
   assert.match((await waitTask(pageAsFile.id,'error')).error,/HTML page/)
   const page=await invoke('addDownload',{url:`${origin}/allowed.html`,kind:'http',fileName:'page.html'})

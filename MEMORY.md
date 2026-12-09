@@ -1,5 +1,10 @@
 # Baran project memory
 
+## Stabilization candidate — 2026-12-09
+
+Owner reported login main-window popup, completion window not closing, failure from the fourth download and damaged RAR archives; requested Plexo and current MDM features. [Pinned comparison and acceptance gates](docs/STABILIZATION-AND-UPSTREAM-2026-12-09.md). The stabilization branch combines the released 2.1.4 baseline with main's author-name correction; source-only changes are not a published version and require native CI/installed acceptance. Firefox signed 1.0.3 and published binaries remain unchanged. No claim that actual fourth-task or RAR failure has been reproduced. Prioritize archive validation and adaptive host concurrency next, then multi-network HTTP.
+
+
 Last reviewed: 2026-11-19 (Asia/Tehran). Recheck GitHub and the working tree before acting. No credentials, cookies or private account data belong here.
 
 ## Authorization and identity
@@ -7,6 +12,10 @@ Last reviewed: 2026-11-19 (Asia/Tehran). Recheck GitHub and the working tree bef
 - Product/repository: **Baran Download Manager**, https://github.com/mehdiporbaba/Baran-Download-Manager . Owner mehdiporbaba supersedes warchiefmad. GPL-3.0-or-later fork of TheGreatAzizi/Pulse-Download-Manager; retain attribution.
 - Earlier local-only preference is superseded: the user explicitly requested advanced work, easier distribution, a final build and GitHub publication. They then chose **final Windows release with explicit limitations**, deferring full torrent VPN/proxy confinement and native Linux/macOS ports. They have no Chrome developer account; no payment/account creation/store submission is authorized by inference.
 - Read AGENTS.md and .agents/skills/baran-maintenance/SKILL.md. Do not spawn subagents without explicit authorization. Current computer/browser denials are not permission to switch surfaces.
+
+## Google verification-file correction — source only, 2026-11-19
+
+Owner supplied two local files: Firefox's 53-byte HTML verification file versus Baran's 1301475-byte Google sign-in HTML named identifier. They are different payloads, not a rename-only bug. Do not store their HTML/session parameters, replay authenticated URLs or upload identifier as verification. Native handoff transfers URLs, not browser session credentials. Added BrowserSessionPolicy: exact search.google.com Search Console verification-download endpoints refuse native download ACK before Inbox staging, so signed extension 1.0.3 keeps/resumes the browser request. Native probe rejects known accounts.google.com sign-in HTML before selecting a filename/writing a partial; unrelated explicit HTML remains allowed. No cookie scraping or signature/source extension changes. Policy fixture and full native integration pass, including rejected handoff/no Inbox insertion. CI now runs the session-policy fixture. Published stable remains 2.1.3; this source fix is not published and local rebuilt 2.1.3 test Portable is NOT a release asset. Main rechecked 6153137f57b39be04e30833ec1800cee62def43b. User explicitly directed work to correcting the program; do not offer unrelated advice about using their files. Preparing desktop 2.1.4 with complete paired release notes for publication; installed-browser acceptance remains pending. Additional local fixture checks an opaque URL returning an HTML attachment retains the server filename and exact body. General authenticated-site session handoff and browser filename metadata remain broader pending work.
 
 ## Released cold-start fix — 2026-11-19
 

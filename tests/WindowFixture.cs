@@ -7,6 +7,10 @@ class WindowFixture {
   static void Assert(bool value, string message) { if (!value) throw new Exception(message); }
   static int Main(string[] args) {
     try {
+      Assert(ViewStartup.IsBackgroundLaunch(new [] {"--background"}), "Login starts in background");
+      Assert(ViewStartup.IsBackgroundLaunch(new [] {"--scheduled-wake"}), "Scheduled wake starts in background");
+      Assert(!ViewStartup.IsBackgroundLaunch(new string[0]), "Normal launch opens the main window");
+      Assert(ViewStartup.RunCommand(@"C:\Program Files\Baran\Baran Download Manager.exe") == "\"C:\\Program Files\\Baran\\Baran Download Manager.exe\" --background", "Quoted Run command");
       string root = args[0]; Directory.CreateDirectory(root);
       var placement = new WindowPlacement(root); Assert(placement.NormalBounds.IsEmpty, "Default placement");
       var requested = new Rectangle(-1500, 90, 880, 560); placement.Save(requested, false);

@@ -32,6 +32,10 @@ Section "Baran Download Manager"
   ExecWait '"$INSTDIR\Baran Download Manager.exe" --repair-browser-hosts' $0
   StrCmp $0 0 +2
   MessageBox MB_OK|MB_ICONINFORMATION "Browser connection could not be refreshed. Open Baran Settings > Browser integration and choose Repair connection."
+  ; Migrate this installation's old auto-start command without enabling it for users who disabled it.
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Baran Download Manager"
+  StrCmp $0 '"$INSTDIR\Baran Download Manager.exe"' 0 +2
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Baran Download Manager" '"$INSTDIR\Baran Download Manager.exe" --background'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\Baran Download Manager"
   CreateShortcut "$SMPROGRAMS\Baran Download Manager\Baran Download Manager.lnk" "$INSTDIR\Baran Download Manager.exe"
@@ -45,8 +49,11 @@ SectionEnd
 Section "Uninstall"
   ExecWait '"$INSTDIR\Baran Download Manager.exe" --remove-wake-task'
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Baran Download Manager"
-  StrCmp $0 '"$INSTDIR\Baran Download Manager.exe"' 0 +2
+  StrCmp $0 '"$INSTDIR\Baran Download Manager.exe"' removeAutostart
+  StrCmp $0 '"$INSTDIR\Baran Download Manager.exe" --background' 0 skipAutostart
+  removeAutostart:
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Baran Download Manager"
+  skipAutostart:
   Delete "$DESKTOP\Baran Download Manager.lnk"
   Delete "$SMPROGRAMS\Baran Download Manager\Baran Download Manager.lnk"
   RMDir "$SMPROGRAMS\Baran Download Manager"

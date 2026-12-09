@@ -70,7 +70,7 @@ namespace Baran {
       request.Timeout = 30000; request.ReadWriteTimeout = 30000;
       if (headers != null) foreach (var entry in headers) {
         string key = entry.Key.ToLowerInvariant();
-        if (key == "range" || key == "host" || key == "content-length" || key == "connection") continue;
+        if (key == "range" || key == "host" || key == "content-length" || key == "connection" || key == "accept-encoding") continue;
         if (key == "user-agent") request.UserAgent = entry.Value;
         else if (key == "accept") request.Accept = entry.Value;
         else if (key == "referer") request.Referer = entry.Value;
@@ -103,9 +103,16 @@ namespace Baran {
       using (var response = await Open(url, Headers(headers), cancel.Token, 0, 0).ConfigureAwait(false)) {
         int status = (int)response.StatusCode;
         if (status != 200 && status != 206) throw new Exception("HTTP " + status + " " + response.StatusDescription);
+        BrowserSessionPolicy.ValidateResponse(response.ResponseUri, response.ContentType);
         long size = response.ContentLength;
         string range = response.Headers["Content-Range"] ?? "";
-        if (range.Contains("/")) Int64.TryParse(range.Split('/').Last(), out size);
+        if (status == 206) {
+          // A probe requested exactly byte 0; never infer a total from an arbitrary Content-Range.
+          var match = System.Text.RegularExpressions.Regex.Match(range, @"^bytes 0-0/([1-9][0-9]*|\*)$");
+          if (!match.Success || (response.ContentLength >= 0 && response.ContentLength != 1)) throw new InvalidDataException("Invalid range probe response");
+          if (match.Groups[1].Value == "*") size = 0;
+          else if (!Int64.TryParse(match.Groups[1].Value, out size)) throw new InvalidDataException("Invalid range total");
+        }
         string name = Path.GetFileName(response.ResponseUri.AbsolutePath);
         var disposition = response.Headers["Content-Disposition"] ?? "";
         var encoded = System.Text.RegularExpressions.Regex.Match(disposition, "filename\\*=UTF-8''([^;]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);

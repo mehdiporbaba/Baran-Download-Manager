@@ -26,14 +26,15 @@ namespace Baran {
       string profile = profileAt >= 0 && args.Length > profileAt + 1 ? Path.GetFullPath(args[profileAt + 1]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Baran");
       if (args.Contains("--repair-browser-hosts")) { try { BrowserRegistration.RepairInstalled(root, profile, Application.ExecutablePath); return 0; } catch { return 1; } }
       if (args.Contains("--test-driver")) return Driver(profile, root).GetAwaiter().GetResult();
+      bool backgroundStart = ViewStartup.IsBackgroundLaunch(args);
       try {
         bool owner; using (var mutex = new Mutex(true, "Local\\BaranNative-" + Environment.UserName, out owner)) {
-          if (!owner) { var window = FindWindow(null, "Baran Download Manager"); if (window != IntPtr.Zero) { ShowWindow(window, 9); SetForegroundWindow(window); } return 0; }
+          if (!owner) { if (backgroundStart) return 0; var window = FindWindow(null, "Baran Download Manager"); if (window != IntPtr.Zero) { ShowWindow(window, 9); SetForegroundWindow(window); } return 0; }
           if (profileAt < 0) foreach (var other in Process.GetProcessesByName("Baran Download Manager")) {
             try { if (other.Id != Process.GetCurrentProcess().Id && File.Exists(Path.Combine(Path.GetDirectoryName(other.MainModule.FileName), "resources", "app.asar"))) { MessageBox.Show("Close the previous Electron version of Baran before starting the native version. Your settings and partial files will be preserved.", "Baran Download Manager"); return 1; } } catch { }
           }
           SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-          Application.Run(new Shell(root, profile, profileAt >= 0)); return 0;
+          Application.Run(new Shell(root, profile, profileAt >= 0, backgroundStart)); return 0;
         }
       } catch (Exception error) { MessageBox.Show(error.Message, "Baran Download Manager", MessageBoxButtons.OK, MessageBoxIcon.Error); return 1; }
     }
@@ -59,7 +60,7 @@ namespace Baran {
     readonly Dictionary<string, ProgressWindow> progressWindows = new Dictionary<string, ProgressWindow>();
     readonly HashSet<string> progressShown = new HashSet<string>();
     CoreWebView2Environment webEnvironment;
-    readonly WebView2 web = new WebView2(); readonly string root; readonly bool testing;
+    readonly WebView2 web = new WebView2(); readonly string root; readonly bool testing, backgroundStart;
     readonly Core core; readonly NotifyIcon tray = new NotifyIcon(); readonly System.Windows.Forms.Timer clipboardTimer = new System.Windows.Forms.Timer();
     readonly WindowPlacement placement;
     readonly System.Windows.Forms.Timer placementTimer = new System.Windows.Forms.Timer();
@@ -74,8 +75,8 @@ namespace Baran {
         return value;
       }
     }
-    public Shell(string directory, string profile, bool test) {
-      root = directory; testing = test;
+    public Shell(string directory, string profile, bool test, bool background) {
+      root = directory; testing = test; backgroundStart = background;
       placement = new WindowPlacement(profile);
       Text = "Baran Download Manager"; FormBorderStyle = FormBorderStyle.None; BackColor = Color.FromArgb(15, 23, 42);
       var area = (placement.NormalBounds.IsEmpty ? Screen.FromPoint(Cursor.Position) : Screen.FromRectangle(placement.NormalBounds)).WorkingArea;
@@ -94,7 +95,10 @@ namespace Baran {
       menu.Items.Add("Downloads in progress", null, (s, e) => { foreach (string id in core.ActiveTaskIds()) { try { OpenProgress(id); } catch (Exception error) { core.Toast("error", "Download window could not open: " + error.Message); } } });
       menu.Items.Add("Quit", null, (s, e) => { quitting = true; Close(); }); tray.ContextMenuStrip = menu;
       tray.DoubleClick += (s, e) => Reveal();
-      Shown += async (s, e) => { try { await Initialize(); } catch (Exception error) { MessageBox.Show(this, "WebView2 could not start. Install Microsoft's Evergreen WebView2 Runtime, then reopen Baran.\n\n" + error.Message, Text); quitting = true; Close(); } };
+      // WinForms shows its main form once to initialize WebView2. Keep that first
+      // paint transparent for a background launch and hide before awaiting setup.
+      if (backgroundStart) Opacity = 0;
+      Shown += async (s, e) => { if (backgroundStart) { Hide(); Opacity = 1; } try { await Initialize(); } catch (Exception error) { MessageBox.Show(this, "WebView2 could not start. Install Microsoft's Evergreen WebView2 Runtime, then reopen Baran.\n\n" + error.Message, Text); quitting = true; Close(); } };
       Resize += (s, e) => {
         Padding = new Padding(WindowState == FormWindowState.Maximized ? 0 : WindowFrame.Edge);
         if (IsHandleCreated && !stopping) { placementTimer.Stop(); placementTimer.Start(); }
@@ -153,7 +157,7 @@ namespace Baran {
         if (IsDisposed || stopping) return;
         if (J.Str(value, "type") == "settings") { BackColor = ViewStartup.Background(J.Get(value, "settings")); web.DefaultBackgroundColor = BackColor; }
         foreach (var progress in progressWindows.Values.ToArray()) progress.Post(value);
-        if (!testing && webEnvironment != null && J.Bool(core.Store.Settings, "showProgressWindow", true) && J.Str(value, "type") == "task:update") {
+        if (!testing && (!backgroundStart || Visible) && webEnvironment != null && J.Bool(core.Store.Settings, "showProgressWindow", true) && J.Str(value, "type") == "task:update") {
           var task = J.Get(value, "task"); string id = J.Str(task, "id");
           if (new [] { "connecting", "downloading" }.Contains(J.Str(task, "status")) && !progressShown.Contains(id)) {
             try { OpenProgress(id); } catch (Exception error) { progressShown.Add(id); core.Toast("error", "Download window could not open: " + error.Message); }
@@ -171,12 +175,12 @@ namespace Baran {
       if (webEnvironment == null) throw new Exception("Wait for the main window to finish loading");
       progress = new ProgressWindow(core, root, webEnvironment, id, Icon, Screen.FromControl(this).WorkingArea);
       progressWindows[id] = progress; progressShown.Add(id);
-      progress.FormClosed += (s, e) => progressWindows.Remove(id); progress.Show();
+      progress.FormClosed += (s, e) => { ProgressWindow current; if (progressWindows.TryGetValue(id, out current) && Object.ReferenceEquals(current, progress)) progressWindows.Remove(id); }; progress.Show();
     }
     void ApplySettings() {
       if (testing) return;
       using (var key = Registry.CurrentUser.CreateSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run")) {
-        if (J.Bool(core.Store.Settings, "launchAtStartup")) key.SetValue("Baran Download Manager", J.Quote(Application.ExecutablePath));
+        if (J.Bool(core.Store.Settings, "launchAtStartup")) key.SetValue("Baran Download Manager", ViewStartup.RunCommand(Application.ExecutablePath));
         else key.DeleteValue("Baran Download Manager", false);
       }
     }
