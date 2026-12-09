@@ -64,7 +64,7 @@ namespace Baran {
     }
     public static Dictionary<string, object> Defaults() {
       string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0, "fusionRoutes", new object[0], "adaptiveBlocks", true,"adaptiveTailSplit",false,"hedgedPrefix",false, "bodyIdleSeconds", 30, "quotaDailyBytes",0L,"quotaWeeklyBytes",0L,"quotaMonthlyBytes",0L,"siteRules",new object[0], "queueRules",new object[0],"feedRules",new object[0],"torrentWatch",J.Obj("folder","","queueId","main","enabled",false),"slowMode",false,"slowModeLimit",262144,
+      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0, "fusionRoutes", new object[0], "adaptiveBlocks", true,"adaptiveTailSplit",false,"hedgedPrefix",false, "bodyIdleSeconds", 30, "quotaDailyBytes",0L,"quotaWeeklyBytes",0L,"quotaMonthlyBytes",0L,"siteRules",new object[0],"destinationRules",new object[0], "queueRules",new object[0],"feedRules",new object[0],"torrentWatch",J.Obj("folder","","queueId","main","enabled",false),"slowMode",false,"slowModeLimit",262144,
         "torrentDownloadLimit", 0, "torrentUploadLimit", 0, "proxyMode", "direct", "minimizeToTray", true,
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
         "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
@@ -91,6 +91,7 @@ namespace Baran {
         if(fusion.Length>0&&(J.Str(proposed,"vpnInterfaceId").Length>0||J.Str(proposed,"proxyMode")!="direct"))throw new Exception("Multiple interfaces require Direct mode and no exclusive VPN binding");
         QueueRule.ParseAll(J.Get(proposed,"queueRules",new object[0]));
         SiteRule.ParseAll(J.Get(proposed,"siteRules",new object[0]));
+        DestinationRule.ParseAll(J.Get(proposed,"destinationRules",new object[0]));
         if(J.Num(proposed,"rpcPort")<1024||J.Num(proposed,"rpcPort")>65535)throw new ArgumentException("Invalid local RPC port");
         FeedRule.ParseAll(J.Get(proposed,"feedRules",new object[0]));
         TorrentWatch.Parse(J.Get(proposed,"torrentWatch",J.Obj()));

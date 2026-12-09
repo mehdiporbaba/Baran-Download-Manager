@@ -43,7 +43,9 @@ export interface FeedRule {
   id: string; name: string; url: string; include: string; exclude: string; queueId: string; enabled: boolean; interval: number
 }
 export interface TorrentWatch {folder: string; queueId: string; enabled: boolean}
+export interface DestinationRule {id:string;label:string;host:string;extension:string;folder:string;enabled:boolean}
 export interface Settings {
+  destinationRules?: DestinationRule[]
   feedRules?: FeedRule[]
   torrentWatch?: TorrentWatch
   downloadDir: string
@@ -215,6 +217,8 @@ export interface DownloadTask {
   headers?: Record<string, string>
   thumbnail?: string
   category?: string
+  categoryLabel?: string
+  destinationRuleId?: string
   youtube?: YoutubeMeta
   torrent?: TorrentMeta
   checksum?: string
@@ -261,6 +265,7 @@ export interface ProbeResult {
 }
 
 export interface AddDownloadInput {
+  useDestinationRules?: boolean
   queueId?: string
   priority?: number
   mirrors?: string[]
@@ -450,6 +455,7 @@ declare global {
 }
 
 export interface CollectedLink {
+  packageName?: string
   headers?: Record<string, string>
   id: string
   url: string

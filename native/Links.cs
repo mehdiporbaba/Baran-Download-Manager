@@ -52,6 +52,45 @@ namespace Baran {
       if (text == null || text.Length > 2000000) throw new Exception("Input text is too large");
       return Add(Regex.Matches(text, "https?://[^\\s<>\"']+", RegexOptions.IgnoreCase).Cast<Match>().Select(match => match.Value.TrimEnd(',', ')', ']', ';')));
     }
+    // Portable review-only link package. No request headers, source URLs,
+    // paths, query strings, task state or automatic start instructions.
+    public object ExportPackage(object[] ids,string name){
+      if(ids.Length<1||ids.Length>2000)throw new ArgumentException("Select 1–2000 links");
+      name=J.SafeName(name);var selected=new HashSet<string>(ids.Select(Convert.ToString));var rows=new List<object>();int skipped=0;
+      lock(gate){
+        foreach(var row in inbox.Where(r=>selected.Contains(J.Str(r,"id")))){
+          var uri=J.Url(J.Str(row,"url"));
+          if(uri.Query.Length>0||J.Map(J.Get(row,"headers")).Count>0){skipped++;continue;}
+          rows.Add(J.Obj("url",uri.AbsoluteUri,"fileName",J.SafeName(J.Str(row,"fileName"))));
+        }
+      }
+      return J.Obj("document",J.Obj("format","baran-link-package","version",1,"name",name,"links",rows.ToArray()),"exported",rows.Count,"skipped",skipped);
+    }
+    public object ImportPackage(object value){
+      var doc=J.Map(value);var raw=J.Get(doc,"links");
+      if(J.Str(doc,"format")!="baran-link-package"||J.Num(doc,"version")!=1||doc.Keys.Any(k=>!new[]{"format","version","name","links"}.Contains(k))||(!(raw is object[])&&!(raw is System.Collections.ArrayList)))throw new InvalidDataException("Expected Baran link package version 1");
+      var list=J.List(raw);if(list.Length<1||list.Length>2000)throw new InvalidDataException("Package must contain 1–2000 links");
+      string name=J.SafeName(J.Str(doc,"name","Package"));
+      var validated=new List<Dictionary<string,object>>();
+      var unique=new HashSet<string>(StringComparer.Ordinal);
+      foreach(var item in list){
+        var row=J.Map(item);
+        if(row.Keys.Any(k=>k!="url"&&k!="fileName"))throw new InvalidDataException("Unexpected link package field");
+        var url=J.Url(J.Str(row,"url"));
+        if(url.Query.Length>0)throw new InvalidDataException("Portable packages do not accept query-bearing URLs");
+        if(!unique.Add(url.AbsoluteUri))continue;
+        string file=J.Str(row,"fileName");if(file.Length==0)file=Uri.UnescapeDataString(Path.GetFileName(url.AbsolutePath));
+        validated.Add(J.Obj("id",Guid.NewGuid().ToString("N"),"url",url.AbsoluteUri,"fileName",J.SafeName(file),"source","package","packageName",name,"status","new"));
+      }
+      int added;lock(gate){
+        var known=new HashSet<string>(inbox.Select(row=>J.Str(row,"url")));var fresh=validated.Where(r=>!known.Contains(J.Str(r,"url"))).ToArray();
+        if(inbox.Count+fresh.Length>5000)throw new InvalidDataException("The review inbox is full (5000 links)");
+        inbox.AddRange(fresh);
+        try{Save();}catch{foreach(var row in fresh)inbox.Remove(row);throw;}
+        added=fresh.Length;
+      }
+      changed();return J.Obj("added",added,"duplicates",list.Length-added,"name",name);
+    }
     public void Remove(object[] ids) { if (ids.Length > 2000) throw new Exception("Maximum 2000 selected links"); var selection = new HashSet<string>(ids.Select(Convert.ToString)); lock (gate) { inbox.RemoveAll(row => selection.Contains(J.Str(row, "id"))); Save(); } changed(); }
     public void Patch(string id, Dictionary<string, object> patch) { lock (gate) { var item = Find(id); foreach (var entry in patch) item[entry.Key] = entry.Value; persistTimer.Change(700, Timeout.Infinite); } changed(); }
     public async Task Probe(object[] ids) {

@@ -399,9 +399,9 @@
         "e2e/hedge.spec.ts"
       ],
       "baran_target": "new HttpBlockScheduler",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "برنده واحد یا frontier کنترل‌شده؛ loser cancel؛ عدم دوباره‌شماری، هزینهٔ ترافیک اضافی محدود",
-      "evidence": "Optional cooperative adaptive tail split at a stopped response/write frontier, idle workers request disjoint ranges, durable sorted plan before assignment, 32 split cap. Separate one-time 128 KiB prefix hedge with strong ETag and full SHA-256, bounded two requests and private buffers, body budget and route limits account both, loser canceled/drained before commit. No mirrors combined with these controls, no arbitrary in-flight block duplication; CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI."
+      "evidence": "Optional cooperative adaptive tail split at a stopped response/write frontier, idle workers request disjoint ranges, durable sorted plan before assignment, 32 split cap. Separate one-time 128 KiB prefix hedge with strong ETag and full SHA-256, bounded two requests and private buffers, body budget and route limits account both, loser canceled/drained before commit. No mirrors combined with these controls, no arbitrary in-flight block duplication; CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI. 5ddb7b8b native 48296221100 passed bounded hedge/tail split, authenticated RPC rotation and production headless CLI/singleton/stop fixtures; full acceptance remains open."
     },
     {
       "id": "E03",
@@ -714,8 +714,9 @@
         "docs/options.md"
       ],
       "baran_target": "native/Core.cs;native/Settings.cs",
-      "status": "partial",
-      "acceptance_fa": "عدم overwrite، pause/move/restart، نام ویندوز رزرو، سیاست پوشه"
+      "status": "candidate-source",
+      "acceptance_fa": "عدم overwrite، pause/move/restart، نام ویندوز رزرو، سیاست پوشه",
+      "evidence": " Explicit per-task opt-in first-match exact hostname/extension destination rules and custom label, no manual path override without opt-in, local absolute non-reparse folder. Existing file move/rename and custom category navigation remain open; CI pending."
     },
     {
       "id": "Q05",
@@ -742,8 +743,9 @@
         "docs/link-grabber.md"
       ],
       "baran_target": "native/Links.cs",
-      "status": "partial",
-      "acceptance_fa": "بدون تکرار، credential امن، metadata و گروه، فقط لینک مجاز"
+      "status": "candidate-source",
+      "acceptance_fa": "بدون تکرار، credential امن، metadata و گروه، فقط لینک مجاز",
+      "evidence": " Bounded versioned JSON link packages, named grouping and filter, review-only import with dedup and atomic save, allowlisted export without query-bearing links or header-bearing rows. URLs/filenames remain readable; EF2/DLC and full provider imports not included. CI pending."
     },
     {
       "id": "L02",
@@ -1043,9 +1045,9 @@
         "docs/aria2-rpc.md"
       ],
       "baran_target": "native/Torrents.cs;new RpcAdapter",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "loopback default، secret، no CORS by default، stable GID، supported method matrix",
-      "evidence": "Opt-in localhost-only JSON-RPC POST, DPAPI separate random secret, exact Host and no Origin/CORS, bounded requests/concurrency, stable deterministic GID, status/list/global stats, single HTTP add and bounded torrent metainfo add, pause/resume and bounded authenticated multicall. No arbitrary options, delete, WebSocket, arbitrary engine RPC, full compatibility or external-client acceptance. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI."
+      "evidence": "Opt-in localhost-only JSON-RPC POST, DPAPI separate random secret, exact Host and no Origin/CORS, bounded requests/concurrency, stable deterministic GID, status/list/global stats, single HTTP add and bounded torrent metainfo add, pause/resume and bounded authenticated multicall. No arbitrary options, delete, WebSocket, arbitrary engine RPC, full compatibility or external-client acceptance. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI. 5ddb7b8b native 48296221100 passed bounded hedge/tail split, authenticated RPC rotation and production headless CLI/singleton/stop fixtures; full acceptance remains open."
     },
     {
       "id": "R05",
@@ -1058,9 +1060,9 @@
         "docs/server.md"
       ],
       "baran_target": "native/Core.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "هسته بدون UI، packaging جدا، graceful shutdown، auth/recovery؛ Linux نیازمند port",
-      "evidence": "Windows production --headless entry reuses same Core, application singleton and persisted opt-in CLI/RPC; no WebView initialization or browser capture; same-user ACL stop event and graceful Core.Stop. Windows service/NAS/Docker/Linux packaging and long-run acceptance remain open. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI."
+      "evidence": "Windows production --headless entry reuses same Core, application singleton and persisted opt-in CLI/RPC; no WebView initialization or browser capture; same-user ACL stop event and graceful Core.Stop. Windows service/NAS/Docker/Linux packaging and long-run acceptance remain open. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI. 5ddb7b8b native 48296221100 passed bounded hedge/tail split, authenticated RPC rotation and production headless CLI/singleton/stop fixtures; full acceptance remains open."
     },
     {
       "id": "D01",
@@ -1073,8 +1075,9 @@
         "crates/app/src/selfcheck.rs"
       ],
       "baran_target": "native/Settings.cs",
-      "status": "partial",
-      "acceptance_fa": "نسخه portable واقعی اختیاری، migration، secrets excluded، diagnostic redaction"
+      "status": "candidate-source",
+      "acceptance_fa": "نسخه portable واقعی اختیاری، migration، secrets excluded، diagnostic redaction",
+      "evidence": " Portable allowlisted preferences JSON export, strict validation, preview and explicit apply; no tasks, paths, tokens, accounts, routing rules or sensitive fields. Not full profile/partial migration, self-check or portable service package; CI pending."
     },
     {
       "id": "D02",

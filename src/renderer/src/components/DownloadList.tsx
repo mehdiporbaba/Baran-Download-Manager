@@ -307,6 +307,7 @@ function TaskRow({
   const completed = task.status === 'completed'
 
   const metaParts: string[] = []
+  if(task.categoryLabel)metaParts.push(task.categoryLabel)
   if (task.kind === 'youtube') {
     if (task.youtube?.quality) metaParts.push(task.youtube.quality)
     if (task.youtube?.duration) metaParts.push(`${Math.floor(task.youtube.duration / 60)}:${String(Math.floor(task.youtube.duration % 60)).padStart(2, '0')}`)

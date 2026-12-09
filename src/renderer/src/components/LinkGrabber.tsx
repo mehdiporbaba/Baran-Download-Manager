@@ -22,6 +22,9 @@ export function LinkGrabber(): React.JSX.Element {
   const [summary, setSummary] = useState<ScanSummary | null>(null)
   const [message, setMessage] = useState('')
   const [startAt, setStartAt] = useState('')
+  const [packageName,setPackageName]=useState('')
+  const [packageFilter,setPackageFilter]=useState('')
+  const [packageText,setPackageText]=useState('')
 
   useEffect(() => {
     let disposed = false
@@ -41,8 +44,8 @@ export function LinkGrabber(): React.JSX.Element {
 
   const visible = useMemo(() => links.filter(link => {
     const haystack = `${link.fileName} ${link.url}`.toLowerCase()
-    return haystack.includes(query.toLowerCase()) && (!filter || link.fileName.toLowerCase().endsWith(filter.toLowerCase().replace(/^\*?/, '')))
-  }), [links, query, filter])
+    return (!packageFilter||link.packageName===packageFilter) && haystack.includes(query.toLowerCase()) && (!filter || link.fileName.toLowerCase().endsWith(filter.toLowerCase().replace(/^\*?/, '')))
+  }), [links, query, filter,packageFilter])
   const selectedIds = visible.filter(link => selected.has(link.id)).map(link => link.id)
   const allSelected = visible.length > 0 && selectedIds.length === visible.length
 
@@ -109,6 +112,13 @@ export function LinkGrabber(): React.JSX.Element {
       {summary.limited && <p>{tr('A scan limit was reached; results may be incomplete.', 'اسکن به محدودیت رسید؛ نتیجه ممکن است کامل نباشد.')}</p>}
       {summary.errors.length > 0 && <details><summary>{tr('Pages that could not be scanned', 'صفحات بررسی‌نشده')} ({summary.errors.length})</summary>{summary.errors.map((error, index) => <p key={index} dir="ltr" className="break-all">{error}</p>)}</details>}
     </div>}
+    {window.pulse.connected&&<section className="space-y-2 rounded-xl border border-line p-3">
+      <h3 className="font-semibold">{tr('Portable link packages','بسته‌های قابل انتقال لینک')}</h3>
+      <p className="text-xs text-muted">{tr('Only reviewed public links without queries or request headers. URLs and filenames remain readable, so inspect before sharing. Import only adds to the inbox; nothing starts automatically.','فقط لینک‌های بررسی‌شده بدون Query و هدر درخواست. نشانی و نام فایل خوانا باقی می‌ماند؛ پیش از اشتراک بررسی کنید. ورود بسته فقط به فهرست اضافه می‌کند و دانلود خودکار آغاز نمی‌شود.')}</p>
+      <div className="flex flex-wrap gap-2"><input className="field flex-1 min-w-0 px-3 py-2" value={packageName} onChange={e=>setPackageName(e.target.value)} placeholder={tr('Package name','نام بسته')}/><button className="btn btn-ghost" disabled={busy||!selectedIds.length} onClick={()=>void run(async()=>{const result=await window.pulse.connected!('linksPackageExport',{ids:selectedIds,name:packageName||'Baran links'}) as {document:unknown;exported:number;skipped:number};setPackageText(JSON.stringify(result.document,null,2));setMessage(tr('Exported: '+result.exported+' · skipped: '+result.skipped,'خروجی: '+result.exported+' · صرف‌نظرشده: '+result.skipped))})}>{tr('Export selected JSON','خروجی JSON انتخاب‌شده‌ها')}</button><label className="btn btn-ghost cursor-pointer">{tr('Open JSON','باز کردن JSON')}<input className="hidden" type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(async()=>{if(file.size>2_000_000)throw new Error('Maximum package size 2 MB');setPackageText(await file.text())})}}/></label></div>
+      <textarea className="field w-full min-h-24 p-2 font-mono text-xs" dir="ltr" maxLength={2_000_000} value={packageText} onChange={e=>setPackageText(e.target.value)} aria-label={tr('Link package JSON','JSON بسته لینک')}/>
+      <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy||!packageText.trim()} onClick={()=>void run(async()=>{const result=await window.pulse.connected!('linksPackageImport',{document:JSON.parse(packageText)}) as {added:number;duplicates:number};setMessage(tr('Added: '+result.added+' · duplicates: '+result.duplicates,'افزوده‌شده: '+result.added+' · تکراری: '+result.duplicates))})}>{tr('Import into review inbox','ورود به فهرست بررسی')}</button><button className="btn btn-ghost" disabled={!packageText.trim()} onClick={()=>void navigator.clipboard.writeText(packageText).catch(e=>pushToast('error',String(e)))}>{tr('Copy JSON','کپی JSON')}</button><select className="field px-2 py-1" value={packageFilter} onChange={e=>setPackageFilter(e.target.value)}><option value="">{tr('All packages','همه بسته‌ها')}</option>{[...new Set(links.map(l=>l.packageName).filter((x):x is string=>!!x))].map(x=><option key={x} value={x}>{x}</option>)}</select></div>
+    </section>}
     <ScheduleField value={startAt} onChange={setStartAt} fa={fa} />
     <div className="flex flex-wrap items-center gap-2">
       <input aria-label={tr('File extension filter', 'فیلتر پسوند')} className="field w-32 p-2" dir="ltr" value={filter} onChange={event => setFilter(event.target.value)} placeholder=".zip" />
@@ -130,7 +140,7 @@ export function LinkGrabber(): React.JSX.Element {
         })} /></th><th className="p-3 text-start">{tr('File / URL', 'فایل / نشانی')}</th><th className="p-3 text-start">{tr('Size', 'حجم')}</th><th className="p-3 text-start">{tr('Status', 'وضعیت')}</th>
       </tr></thead><tbody>{visible.map(link => <tr key={link.id} className="border-t border-line hover:bg-elev/60">
         <td className="p-3"><input type="checkbox" aria-label={link.fileName} checked={selected.has(link.id)} onChange={() => setSelected(previous => { const next = new Set(previous); if (next.has(link.id)) next.delete(link.id); else next.add(link.id); return next })} /></td>
-        <td className="max-w-md p-3"><div className="truncate font-medium" dir="auto">{link.fileName}</div><div className="truncate text-[10px] text-muted" title={link.url} dir="ltr">{link.url}</div></td>
+        <td className="max-w-md p-3"><div className="truncate font-medium" dir="auto">{link.fileName}{link.packageName&&<span className="ms-2 text-[10px] text-muted">· {link.packageName}</span>}</div><div className="truncate text-[10px] text-muted" title={link.url} dir="ltr">{link.url}</div></td>
         <td className="whitespace-nowrap p-3" dir="ltr">{link.size ? formatBytes(link.size) : '—'}</td>
         <td className="p-3" title={link.error}>{status(link)}{link.error && <p className="max-w-48 break-words text-[10px] text-bad">{link.error}</p>}</td>
       </tr>)}</tbody></table>

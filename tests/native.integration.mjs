@@ -404,6 +404,42 @@ try {
   await invoke('scanStart', { url: `${origin}/folder/redirect/`, depth: 0, maxPages: 3 })
   assert.ok(!requests.some(req => req.path.startsWith('/outside/')))
   console.log('PASS native: inbox URL deduplication preserves signed queries; recursive scan stays within origin/folder and blocks outside redirects')
+  const portable=await invoke('connected','portablePreferencesExport');
+  assert.equal(portable.format,'baran-preferences');assert.ok(!('githubToken' in portable.settings)&&!('downloadDir' in portable.settings)&&!('siteRules' in portable.settings)&&!('automationEnabled' in portable.settings))
+  const prefDoc={format:'baran-preferences',version:1,settings:{connections:4,theme:'light'}};
+  assert.deepEqual(await invoke('connected','portablePreferencesPreview',{document:prefDoc}),prefDoc.settings);
+  await assert.rejects(invoke('connected','portablePreferencesImport',{document:prefDoc}),/Confirm/)
+  await assert.rejects(invoke('connected','portablePreferencesPreview',{document:{...prefDoc,settings:{githubToken:'fixture-secret'}}}),/Nonportable/)
+  await assert.rejects(invoke('connected','portablePreferencesPreview',{document:{...prefDoc,settings:{connections:33}}}),/range/)
+  const previousPrefs=(await invoke('snapshot')).settings
+  await invoke('connected','portablePreferencesImport',{document:prefDoc,confirmed:true})
+  const afterPrefs=(await invoke('snapshot')).settings
+  assert.equal(afterPrefs.connections,4);assert.equal(afterPrefs.theme,'light');assert.equal(afterPrefs.downloadDir,previousPrefs.downloadDir)
+  await invoke('updateSettings',{connections:previousPrefs.connections,theme:previousPrefs.theme})
+  console.log('PASS native: portable preferences allowlist, preview confirmation, range validation and no secret/path export')
+  const packageDoc={format:'baran-link-package',version:1,name:'Fixture pack',links:[{url:'https://example.com/package-a.zip',fileName:'A.zip'},{url:'https://example.com/package-a.zip',fileName:'Duplicate.zip'},{url:'https://example.com/package-b.zip',fileName:'B.zip'}]}
+  const taskCount=(await invoke('snapshot')).tasks.length
+  assert.equal((await invoke('connected','linksPackageImport',{document:packageDoc})).added,2)
+  assert.equal((await invoke('connected','linksPackageImport',{document:packageDoc})).added,0)
+  assert.equal((await invoke('snapshot')).tasks.length,taskCount)
+  await assert.rejects(invoke('connected','linksPackageImport',{document:{...packageDoc,links:[{url:'https://example.com/package-c.zip',headers:{Cookie:'fixture'}}]}}),/Unexpected/)
+  await assert.rejects(invoke('connected','linksPackageImport',{document:{...packageDoc,links:[{url:'https://example.com/package-c.zip?token=fixture'}]}}),/query-bearing/)
+  const packageRows=(await invoke('linksList')).filter(x=>x.packageName==='Fixture pack')
+  assert.equal(packageRows.length,2)
+  const packageExport=await invoke('connected','linksPackageExport',{ids:[...packageRows.map(x=>x.id),signedRow.id],name:'Export'})
+  assert.equal(packageExport.exported,2);assert.equal(packageExport.skipped,1);assert.ok(!JSON.stringify(packageExport).includes('sig='))
+  assert.ok(packageExport.document.links.every(x=>Object.keys(x).sort().join(',')==='fileName,url'))
+  console.log('PASS native: bounded portable link packages import only for review, dedup and omit query-bearing links')
+  const ruleDir=join(downloads,'rule-match');const route={id:'fixture-route',label:'Fixture category',host:'127.0.0.1',extension:'.bin',folder:ruleDir,enabled:true}
+  await assert.rejects(invoke('connected','destinationRulesSave',{rules:[{...route,host:'*.example.com'}]}),/exact/)
+  await invoke('connected','destinationRulesSave',{rules:[route]})
+  assert.equal((await invoke('connected','destinationPreview',{url:origin+'/route-fixture',fileName:'routed.bin'})).folder,ruleDir)
+  const routed=await invoke('addDownload',{url:origin+'/route-fixture',kind:'http',fileName:'routed.bin',dir:downloads,useDestinationRules:true})
+  const routedDone=await waitTask(routed.id);assert.equal(routedDone.dir,ruleDir);assert.equal(routedDone.categoryLabel,route.label);assert.deepEqual(await readFile(routedDone.filePath),payload)
+  const manualRoute=await invoke('addDownload',{url:origin+'/route-manual-fixture',kind:'http',fileName:'manual-route.bin',dir:downloads})
+  const manualDone=await waitTask(manualRoute.id);assert.equal(manualDone.dir,downloads)
+  await invoke('connected','destinationRulesSave',{rules:[]})
+  console.log('PASS native: exact host/extension destination rules and custom label, manual folder preserved')
   const plain = await invoke('addDownload', { url: `${origin}/no-range`, kind: 'http', fileName: 'plain.bin' })
   const plainDone = await waitTask(plain.id); assert.deepEqual(await readFile(plainDone.filePath), payload)
   console.log('PASS native: servers without Range complete via a single stream')

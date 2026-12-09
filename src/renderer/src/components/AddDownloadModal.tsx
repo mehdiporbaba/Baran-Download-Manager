@@ -58,6 +58,7 @@ export function AddDownloadModal(): React.JSX.Element {
   const [url, setUrl] = useState('')
   const [magnet, setMagnet] = useState('')
   const [dir, setDir] = useState(settings.downloadDir)
+  const [useDestinationRules,setUseDestinationRules]=useState(false)
   const [fileName, setFileName] = useState('')
   const [probe, setProbe] = useState<ProbeResult | null>(null)
   const [yt, setYt] = useState<YoutubeProbe | null>(null)
@@ -117,6 +118,7 @@ export function AddDownloadModal(): React.JSX.Element {
     setSequential(true)
     setScheduleAt('')
     setDir(settings.downloadDir)
+    setUseDestinationRules(false)
     setConnections(settings.connections)
     const initialUrl = addInitial?.url || ''
     const isMagnet = /^magnet:/i.test(initialUrl)
@@ -323,6 +325,7 @@ export function AddDownloadModal(): React.JSX.Element {
           kind: 'http',
           fileName: fileName.trim() || undefined,
           dir,
+          useDestinationRules: !isFtp&&useDestinationRules,
           connections,
           headers: Object.keys(headers).length ? headers : undefined,
           expectedSha256: expectedSha256.trim() || undefined,
@@ -555,6 +558,7 @@ export function AddDownloadModal(): React.JSX.Element {
               </Labeled>
             </div>
 
+            {window.pulse.connected&&(settings.destinationRules??[]).some(r=>r.enabled)&&!/^ftps?:/i.test(url)&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={useDestinationRules} onChange={e=>setUseDestinationRules(e.target.checked)}/>{lang==='fa'?'اعمال قاعدهٔ مقصد به‌جای پوشهٔ دستی در صورت تطبیق':'Use matching destination rule instead of manual folder'}</label>}
             <div className="rounded-xl border border-line bg-elev/30 px-3.5 py-3">
               <div className="flex items-center justify-between">
                 <div className="text-[11px] font-semibold">{t.add.connections}</div>

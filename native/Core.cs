@@ -182,10 +182,14 @@ namespace Baran {
         url=FtpTransport.Normalize(url).AbsoluteUri;FtpTransport.Credentials(url,J.Get(input,"headers"));kind="http";
       }else if (!torrent) { url = J.Url(url).AbsoluteUri; if (kind == "auto") kind = MediaUrl(url) ? "youtube" : "http"; if (!new [] { "http", "youtube" }.Contains(kind)) throw new Exception("Unsupported download kind"); }
       else if (!url.StartsWith("magnet:?", StringComparison.OrdinalIgnoreCase) && String.IsNullOrEmpty(J.Str(input, "data")) && !(Path.IsPathRooted(url) && File.Exists(url) && Path.GetExtension(url).Equals(".torrent", StringComparison.OrdinalIgnoreCase))) J.Url(url);
-      string directory = J.Str(input, "dir", J.Str(Store.Settings, "downloadDir")); directory = Path.GetFullPath(directory); Directory.CreateDirectory(directory);
+      string directory = J.Str(input, "dir", J.Str(Store.Settings, "downloadDir"));
       string name = J.Str(input, "fileName", J.Str(input, "name", ""));
       if (name.Length == 0) name = torrent ? "Torrent" : J.SafeName(Uri.UnescapeDataString(Path.GetFileName(new Uri(url).AbsolutePath)));
       name = J.SafeName(name); string id = Guid.NewGuid().ToString("N");
+      var destination=kind=="http"&&!isFtp&&J.Bool(input,"useDestinationRules")?DestinationRule.Match(Store.Settings,url,name):null;
+      if(destination!=null){directory=destination.Folder;DestinationRule.CheckFolder(directory);}
+      directory=Path.GetFullPath(directory);Directory.CreateDirectory(directory);
+      if(destination!=null)DestinationRule.CheckFolder(directory);
       string expectedHash = ExpectedHash(input); long speedLimit = J.Num(input, "speedLimit");
       string[] mirrors=MirrorSources.Parse(J.Get(input,"mirrors"));
       if(mirrors.Length>0&&(isFtp||kind!="http"||expectedHash.Length!=64))throw new ArgumentException("Mirrors require a trusted full-file SHA-256 for a direct download");
@@ -198,6 +202,7 @@ namespace Baran {
       var data = J.Obj("id", id, "kind", kind, "url", url, "name", J.Str(input, "title", name), "fileName", name, "dir", directory,
         "status", "queued", "size", 0, "downloaded", 0, "speed", 0, "eta", 0, "connections", 0, "createdAt", J.Now(), "updatedAt", J.Now(),
         "category", Category(name), "headers", J.Get(input, "headers"), "maxConnections", J.Num(input, "connections", J.Num(Store.Settings, "connections")), "thumbnail", J.Get(input, "thumbnail"), "startAt", start, "speedLimit", speedLimit, "expectedSha256", expectedHash, "mirrors",mirrors,"queueId",queueId,"priority",priority);
+      if(destination!=null){data["categoryLabel"]=destination.Label;data["destinationRuleId"]=destination.Id;}
       if(subscriptionKey!=null)data["subscriptionKey"]=subscriptionKey;
       if (kind == "youtube") { var youtube = new Dictionary<string, object>(J.Map(J.Get(input, "youtube"))); youtube["formatId"] = J.Get(youtube, "selector"); youtube["embedThumbnail"] = J.Bool(youtube, "thumbnail"); data["youtube"] = youtube; }
       if (torrent) {
@@ -437,7 +442,7 @@ namespace Baran {
         case "clearCompleted": { string[] ids; lock (gate) ids = records.Values.Where(row => J.Str(row.Data, "status") == "completed").Select(row => J.Str(row.Data, "id")).ToArray(); foreach (string id in ids) await Remove(id, false).ConfigureAwait(false); return null; }
         case "updateSettings": {
           var patch = J.Map(arg(0));
-          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes") || patch.ContainsKey("queueRules") || patch.ContainsKey("feedRules") || patch.ContainsKey("torrentWatch") || patch.ContainsKey("rpcEnabled") || patch.ContainsKey("rpcPort")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
+          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes") || patch.ContainsKey("queueRules") || patch.ContainsKey("feedRules") || patch.ContainsKey("torrentWatch") || patch.ContainsKey("rpcEnabled") || patch.ContainsKey("rpcPort") || patch.ContainsKey("destinationRules")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
           Network.ApplySettings(()=>Store.Patch(patch)); SyncAutomation(); throttle.Set(EffectiveHttpLimit()); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
@@ -551,6 +556,25 @@ namespace Baran {
           }
           Schedule();return J.Obj("updated",ids.Length);
         }
+        case "portablePreferencesExport": return PortablePreferences.Export(Store.Settings);
+        case "portablePreferencesPreview": return PortablePreferences.Parse(J.Get(input,"document"));
+        case "portablePreferencesImport": {
+          var patch=PortablePreferences.Parse(J.Get(input,"document"));
+          if(!J.Bool(input,"confirmed"))throw new ArgumentException("Confirm preferences import after preview");
+          await Invoke("updateSettings",new object[]{patch}).ConfigureAwait(false);
+          return J.Obj("applied",patch.Count);
+        }
+        case "destinationRulesSave": {
+          var rules=DestinationRule.ParseAll(J.Get(input,"rules")).Select(r=>r.Export()).ToArray();
+          lock(gate){Store.Patch(J.Obj("destinationRules",rules));Save();}
+          Emit(J.Obj("type","settings","settings",Store.Settings));return rules;
+        }
+        case "destinationPreview": {
+          var rule=DestinationRule.Match(Store.Settings,J.Str(input,"url"),J.SafeName(J.Str(input,"fileName")));
+          return rule==null?null:rule.Export();
+        }
+        case "linksPackageImport": return Inbox.ImportPackage(J.Get(input,"document"));
+        case "linksPackageExport": return Inbox.ExportPackage(J.List(J.Get(input,"ids")),J.Str(input,"name"));
         case "rpcStatus": return rpc.Status(true);
         case "rpcConfigure": return await ConfigureRpc(input).ConfigureAwait(false);
         case "subscriptionStatus": return subscriptions.Status();
