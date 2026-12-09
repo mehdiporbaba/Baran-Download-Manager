@@ -4,7 +4,7 @@
   "patches": [
     {
       "file": "0001-baran-bound-routes.patch",
-      "sha256": "aff82f85b2442c35ab9ae20c1faaff2d3b5941c141823d654030c9fdf77ba6f3"
+      "sha256": "4f0d0ea18d7ec1161c6293b5a8db500f5c7f56172d7d25ff7ec27430b9d6ff1a"
     }
   ],
   "protocol": "BARAN-ARIA2-IPV4-V1"

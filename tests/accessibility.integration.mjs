@@ -6,6 +6,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
+import { rendererBaseline } from './fixtures/render-baseline.mjs'
 
 const assetDir = resolve('out/renderer/assets')
 const styles = (await readdir(assetDir)).filter(name => name.endsWith('.css'))
@@ -70,6 +71,7 @@ try {
     await modal.waitFor({state:'detached'})
     assert.equal(await page.evaluate(()=>document.activeElement?.id),'open-modal','closing restores the original trigger')
     assert.deepEqual(errors,[],'no React or runtime errors during keyboard interaction')
+    if(lang==='en') console.log(JSON.stringify(await rendererBaseline(page)))
     await context.close()
   }
   console.log('PASS accessibility: real modal focus, background inertness, nested Escape/focus restore, Persian RTL/LTR and reduced motion at 2x scale')

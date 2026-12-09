@@ -5,9 +5,10 @@ import { createSocket } from 'node:dgram'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer, createConnection } from 'node:net'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { resolve, join } from 'node:path'
+import { resolve, join, dirname } from 'node:path'
 import WebTorrent from 'webtorrent'
 import bencode from 'bencode'
+import { proveBoundTls } from './aria2-bound-tls.mjs'
 
 assert.equal(process.platform, 'win32', 'This gate needs the actual Windows socket implementation')
 const binary = resolve(process.argv[2] || 'dist/aria2-transport/aria2-baran/aria2c.exe')
@@ -35,6 +36,11 @@ const route = JSON.parse(adapterResult.stdout.trim()), ip = route.address
 assert.match(route.luid, /^[a-f0-9]{16}$/)
 const policyText = `BARAN-ARIA2-IPV4-V1\n${ip}|${route.index}|${route.luid}|${ip}\n`
 const policyFile = join(work, 'routes.txt'); await writeFile(policyFile, policyText, 'ascii')
+const socketProbe = spawnSync(join(dirname(binary), 'baran-route-socket-probe.exe'), [], { encoding: 'utf8', env: { ...cleanEnv, BARAN_ARIA2_ROUTES_FILE: policyFile }, windowsHide: true, timeout: 15000 })
+assert.equal(socketProbe.error, undefined, socketProbe.error?.message)
+assert.equal(socketProbe.status, 0, socketProbe.stdout + socketProbe.stderr)
+const socketProof = JSON.parse(socketProbe.stdout.trim())
+assert.equal(socketProof.protocol, 'BARAN-ARIA2-IPV4-V1'); assert.equal(socketProof.socketInspection, true); assert.equal(socketProof.rpcIsolation, true); assert.equal(socketProof.failClosed, true)
 const dnsRequests = [], tcpRequests = [], trackerRequests = [], udpRequests = [], dhtRequests = [], sockets = new Set(), children = new Set()
 let compactPeer, seed, seeder, dns, trackerUdp, dht, http, peerProxy
 function delay(ms) { return new Promise(done => setTimeout(done, ms)) }
@@ -129,7 +135,7 @@ try {
   assert.ok(listeners.every(x => x.address === ip || x.kind === 'tcp' && x.address === '127.0.0.1'), 'No wildcard or IPv6 listener escapes the selected route')
   await client.rpc('changeOption', gid, { 'max-download-limit': '0' })
   const completed = await waitStatus(client, gid, 'complete')
-  assert.deepEqual(await readFile(completed.files[0].path), payload)
+  assert.ok((await readFile(completed.files[0].path)).equals(payload), 'HTTP tracker swarm output must match every payload byte')
   assert.ok(dnsRequests.some(x => x.name === 'baran-route.invalid' && x.type === 1), 'Hostname must be resolved through the selected DNS socket')
   assert.ok(trackerRequests.some(x => x.path.startsWith('/announce')), 'The real HTTP tracker must be contacted')
   assert.ok(tcpRequests.length > 0, 'Actual peer TCP transfer required')
@@ -138,7 +144,7 @@ try {
   const udpFolder = join(work, 'udp-download'); await mkdir(udpFolder)
   const udpGid = await client.rpc('addTorrent', Buffer.from(bencode.encode(udpMeta)).toString('base64'), [], { dir: udpFolder, 'seed-time': '0' })
   await waitStatus(client, udpGid, 'complete')
-  assert.deepEqual(await readFile(join(udpFolder, 'route-private.bin')), payload)
+  assert.ok((await readFile(join(udpFolder, 'route-private.bin'))).equals(payload), 'UDP tracker swarm output must match every payload byte')
   assert.ok(udpRequests.some(x => x.action === 1), 'Actual UDP tracker announce required')
   for (let n = 0; n < 50 && !dhtRequests.length; n++) await delay(100)
   assert.ok(dhtRequests.length > 0, 'Actual local DHT bootstrap packet required')
@@ -150,6 +156,7 @@ try {
   for (let n = 0; n < 100; n++) { rejected = await client.rpc('tellStatus', blocked); if (rejected.status === 'error') break; await delay(100) }
   assert.equal(rejected.status, 'error', 'Selected DNS NXDOMAIN must fail closed'); assert.equal(trackerRequests.length, before, 'NXDOMAIN must not lead to an HTTP fallback')
   assert.ok(dnsRequests.some(x => x.name === 'baran-denied.invalid'))
+  const tlsProof = await proveBoundTls({ client, ip, work })
   await client.stop()
   for (const [label, text] of [
     ['wrong-interface', policyText.replace(`|${route.index}|`, '|4294967294|')],
@@ -161,10 +168,14 @@ try {
   ]) {
     const path = join(work, label + '.txt'); await writeFile(path, text, 'ascii')
     const invalid = await engine(path); await assert.rejects(invalid.ready(), /exited|handshake/)
-    assert.notEqual(await Promise.race([invalid.exited, delay(1000).then(() => null)]), null, label + ' must exit without fallback'); await invalid.stop()
+    const rejectedExit = await Promise.race([invalid.exited, delay(1000).then(() => null)])
+    assert.notEqual(rejectedExit, null, label + ' must exit without fallback'); assert.notEqual(rejectedExit, 0, label + ' must report startup refusal'); await invalid.stop()
   }
-  console.log(JSON.stringify({ fixture: 'aria2-route-windows-sockets', sourceIPv4: ip, interfaceIndex: route.index, routeCount: 1, dnsQueries: dnsRequests.length, tcpPeerConnections: tcpRequests.length, udpAnnounces: udpRequests.filter(x => x.action === 1).length, dhtPackets: dhtRequests.length, payloadBytes: payload.length, sha256: createHash('sha256').update(payload).digest('hex') }))
-  console.log('PASS routed aria2: real private swarm bytes, bound DNS/TCP/UDP/DHT, loopback RPC, NXDOMAIN no fallback and invalid adapter/LUID/source/policy refusal; one physical adapter, no dual-uplink throughput claim')
+  const proof = { schema: 1, passed: true, protocol: 'BARAN-ARIA2-IPV4-V1', fixture: 'aria2-route-windows-sockets', binarySha256: createHash('sha256').update(await readFile(binary)).digest('hex'), sourceIPv4: ip, interfaceIndex: route.index, routeCount: 1, dnsQueries: dnsRequests.length, tcpPeerConnections: tcpRequests.length, udpAnnounces: udpRequests.filter(x => x.action === 1).length, dhtPackets: dhtRequests.length, socketInspection: socketProof, listenerAddressesVerified: true, invalidPoliciesRejected: 6, nxDomainRejected: true, payloadBytes: payload.length, sha256: createHash('sha256').update(payload).digest('hex') }
+  proof.tls = tlsProof
+  await writeFile(join(dirname(binary), 'socket-proof.json'), JSON.stringify(proof) + '\n')
+  console.log(JSON.stringify(proof))
+  console.log('PASS routed aria2: real private swarm bytes, bound DNS/TCP/UDP/DHT/TLS, no certificate retrieval, loopback RPC, NXDOMAIN no fallback and invalid adapter/LUID/source/policy refusal; one physical adapter, no dual-uplink throughput claim')
 } finally {
   for (const child of children) { if (child.exitCode === null) child.kill() }
   for (const socket of sockets) socket.destroy()

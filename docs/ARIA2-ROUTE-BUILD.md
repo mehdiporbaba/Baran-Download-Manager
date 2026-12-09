@@ -4,7 +4,7 @@ The optional transport is built from aria2 1.37.0, dereferenced release commit `
 
 ## Build and artifact contract
 
-`.github/workflows/aria2-transport.yml` is both a standalone candidate workflow and a reusable `workflow_call`. It uses Windows with MSYS2 UCRT64, pins the action implementations to full commit IDs, and invokes:
+`.github/workflows/aria2-transport.yml` is a reusable `workflow_call` invoked by the native build, with a manual dispatch entry point for diagnosis. It has no separate PR or push trigger, so the native pipeline compiles the transport once. It uses Windows with MSYS2 UCRT64, pins the action implementations to full commit IDs, and invokes:
 
 ```powershell
 ./native/aria2-build.ps1 -MsysRoot $env:MSYS2_LOCATION -Jobs 4
@@ -20,6 +20,7 @@ Outputs under `dist/aria2-transport/` are:
 - `aria2-baran/manifest.json`: schema 1, exact protocol/version/source/patch pins, binary size and SHA-256, and the five route capabilities agreed with the native runtime.
 - `manifest.sha256`: lowercase SHA-256 of the exact manifest bytes for compile-time runtime pin generation.
 - `aria2-baran/build-provenance.json`: source/build-script hashes, original compilation and current validation repository commits, exact package inventory hash, flags, DLL imports and the actual RPC handshake result.
+- `aria2-baran/baran-route-config-test.exe` and `baran-route-socket-probe.exe`: test-only programs compiled against the same applied production parser/backend. Their source and binary hashes are recorded in provenance. The parser runs on every fresh or cached build; the socket probe runs inside the selected-route regression. They are excluded from the installed runtime.
 - Compiler/package inventories, version output, configuration/build logs, license notices and the applied source diff.
 - `aria2-baran-source.tar.xz`: the complete patched upstream source tree, including generated autotools inputs. Dependency versions and notices are recorded separately.
 
@@ -27,7 +28,7 @@ The script rejects unexpected non-system DLL imports, wrong architecture, a miss
 
 ## Cache and reproducibility
 
-The exact cache key includes the source manifest, overlay, build script and installed MSYS2 package inventory. There is no broad restore key. A cached binary is rechecked against its manifest, script/source hashes, source archive and current package inventory before execution. PE imports, version and RPC checks run again. Every route regression runs again even when compilation is cached.
+The exact cache key includes the source manifest, overlay, test program sources, build script and installed MSYS2 package inventory. There is no broad restore key. Cached engine and test binaries are rechecked against their manifest/provenance, script/source hashes, source archive and current package inventory before execution. Parser, PE imports, version and RPC checks run again. Every route regression runs again even when compilation is cached.
 
 For a fresh build with an already recorded toolchain, pass `-ExpectedPackageInventory <msys2-packages.txt>`. A version mismatch stops the build. The source date epoch is taken from the pinned upstream commit, PE insertion timestamps are disabled and compilation paths are mapped to a fixed prefix. These controls and the recorded toolchain support repeatable builds; a byte-identical independent rebuild must be demonstrated separately before claiming that stronger result. MSYS2's bootstrap repository is rolling, so the first package inventory is captured rather than represented as a pre-existing toolchain lock.
 

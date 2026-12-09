@@ -12,43 +12,73 @@ using System.Threading.Tasks;
 
 namespace Baran {
   public sealed class Torrents : IDisposable {
-    readonly StateStore store; readonly string executable; readonly bool testing;
+    readonly StateStore store; readonly string executable,applicationRoot; readonly bool testing;
     readonly SemaphoreSlim startGate = new SemaphoreSlim(1, 1);
+    readonly object processGate=new object();
+    readonly Timer routingTimer;
     readonly string secret = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
-    Process process; int port; bool closed;
+    Process process;AriaRoutePolicy routePolicy;string routingFailure;int checkingRoutes; int port; bool closed,routeConfirmed,stoppingEngine;
+    public Action<string> RoutingLost;
     public bool Ready { get { var current=process;try{return current!=null&&!current.HasExited;}catch(InvalidOperationException){return false;} } }
-    public Torrents(StateStore state, string root, bool test) { store = state; executable = Path.Combine(root, "bin", "aria2c.exe"); testing = test; }
+    public Torrents(StateStore state, string root, bool test) { store = state;applicationRoot=root; executable = Path.Combine(root, "bin", "aria2c.exe"); testing = test;routingTimer=new Timer(_=>CheckRoutes(),null,250,250); }
+    public object RoutingStatus(){lock(processGate)return J.Obj("required",AriaRoutePolicy.Required(store.Settings),"protocol",AriaRoutePolicy.Protocol,"pinned",AriaRoutePolicy.PinsConfigured,"active",routeConfirmed&&routePolicy!=null&&Ready,"routeCount",routePolicy==null?0:routePolicy.Count,"error",routingFailure);}
+    public void RequireRoutingSupport(){AriaRoutePolicy.RequirePinned(store.Settings);}
+    void CheckRoutes(){
+      if(closed||Interlocked.Exchange(ref checkingRoutes,1)!=0)return;
+      try{
+        Process owned;AriaRoutePolicy policy;lock(processGate){if(stoppingEngine||routingFailure!=null)return;owned=process;policy=routePolicy;}
+        if(owned==null||policy==null)return;
+        try{if(owned.HasExited)throw new IOException("Bound torrent engine stopped");policy.EnsureCurrent(store.Settings);}
+        catch(Exception){
+          const string reason="Selected torrent interface changed or disconnected. Transfers were paused; no default-route fallback was used.";
+          lock(processGate){if(stoppingEngine||!Object.ReferenceEquals(process,owned)||!Object.ReferenceEquals(routePolicy,policy))return;routingFailure=reason;routeConfirmed=false;}
+          try{if(!owned.HasExited)owned.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+          var notify=RoutingLost;if(notify!=null)try{notify(reason);}catch{}
+        }
+      }finally{Interlocked.Exchange(ref checkingRoutes,0);}
+    }
     public async Task Start() {
-      if(J.List(J.Get(store.Settings,"fusionRoutes")).Length>0)throw new InvalidOperationException("Torrent peers are blocked in HTTP fusion mode");
-      if (J.Str(store.Settings, "vpnInterfaceId").Length > 0) throw new Exception("Torrents are blocked while VPN HTTP binding is enabled; peer and DNS binding is not yet supported");
+      RequireRoutingSupport();
       await startGate.WaitAsync().ConfigureAwait(false);
       try {
-        if (Ready) return;
+        if (Ready) { if(routePolicy!=null)routePolicy.EnsureCurrent(store.Settings);else if(AriaRoutePolicy.Required(store.Settings))throw new InvalidOperationException("Restart the torrent engine to apply selected interfaces");return; }
         if (closed) throw new ObjectDisposedException("Torrent engine");
-        if (!File.Exists(executable)) throw new Exception("The bundled torrent engine is missing");
+        await StopOwned().ConfigureAwait(false);
+        var bound=AriaRoutePolicy.Required(store.Settings)?AriaRoutePolicy.Open(store.Root,applicationRoot,store.Settings):null;
+        lock(processGate){routePolicy=bound;routingFailure=null;routeConfirmed=false;stoppingEngine=false;}
+        string selectedExecutable=bound==null?executable:bound.Executable;
+        if (!File.Exists(selectedExecutable)) throw new Exception("The bundled torrent engine is missing");
         var reserve = new TcpListener(IPAddress.Loopback, 0); reserve.Start(); port = ((IPEndPoint)reserve.LocalEndpoint).Port; reserve.Stop();
         // aria2 tries the requested port first, then a dynamic-range fallback.
         // Apply to both TCP peers and UDP DHT/trackers when another client owns it.
         string peerPorts = J.Num(store.Settings, "torrentPort", 51413) + ",49152-65535";
         var args = new List<string> { "--enable-rpc=true", "--rpc-listen-all=false", "--rpc-allow-origin-all=false", "--rpc-max-request-size=48M", "--rpc-listen-port=" + port,
-          "--rpc-secret=" + secret, "--enable-color=false", "--console-log-level=error", "--summary-interval=0", "--disable-ipv6=false",
+          "--rpc-secret=" + secret, "--enable-color=false", "--console-log-level=error", "--summary-interval=0", "--disable-ipv6="+(bound==null?"false":"true"),
           "--continue=true", "--allow-overwrite=false", "--auto-file-renaming=false", "--check-integrity=true", "--follow-torrent=true",
           "--listen-port=" + peerPorts, "--dht-listen-port=" + peerPorts,
           "--max-overall-download-limit=" + J.Num(store.Settings, "torrentDownloadLimit"), "--max-overall-upload-limit=" + J.Num(store.Settings, "torrentUploadLimit") };
         if (testing) args.AddRange(new [] { "--enable-dht=false", "--enable-dht6=false", "--enable-peer-exchange=false", "--bt-enable-lpd=false" });
-        process = Process.Start(new ProcessStartInfo(executable, String.Join(" ", args.Select(J.Quote))) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = store.Root, RedirectStandardOutput = true, RedirectStandardError = true });
-        process.BeginOutputReadLine(); process.BeginErrorReadLine();
+        if(bound!=null)args.AddRange(new[]{"--no-conf=true","--enable-dht6=false","--bt-enable-lpd=false","--async-dns=true"});
+        var start=new ProcessStartInfo(selectedExecutable, String.Join(" ", args.Select(J.Quote))) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = store.Root, RedirectStandardOutput = true, RedirectStandardError = true };
+        // A caller's environment cannot opt stock aria2 into a claimed policy.
+        start.EnvironmentVariables.Remove(AriaRoutePolicy.EnvironmentKey);
+        if(bound!=null)start.EnvironmentVariables[AriaRoutePolicy.EnvironmentKey]=bound.FilePath;
+        Process owned=Process.Start(start);if(owned==null)throw new IOException("Torrent engine could not be started");
+        lock(processGate)process=owned;
+        owned.BeginOutputReadLine(); owned.BeginErrorReadLine();
         Exception last = null;
         for (int i = 0; i < 60; i++) {
-          if (process.HasExited) throw new Exception("Torrent engine exited with code " + process.ExitCode);
-          try { await Rpc("getVersion").ConfigureAwait(false); return; } catch (Exception error) { last = error; }
+          if (owned.HasExited) throw new Exception("Torrent engine exited with code " + owned.ExitCode);
+          object version=null;try { version=await Rpc("getVersion").ConfigureAwait(false); } catch (Exception error) { last = error; }
+          if(version!=null){if(bound!=null){AriaRoutePolicy.Handshake(version,bound.Count);bound.EnsureCurrent(store.Settings);lock(processGate){if(routingFailure!=null)throw new IOException(routingFailure);routeConfirmed=true;}}return;}
           await Task.Delay(100).ConfigureAwait(false);
         }
         throw new Exception("Torrent engine did not become ready", last);
       } catch {
         // A failed startup must not leave a half-ready child that future Start
         // calls mistake for a usable engine. Only this owned child is stopped.
-        if(process!=null){try{if(!process.HasExited)process.Kill();}catch{}try{process.Dispose();}catch{}process=null;}
+        Process failed;AriaRoutePolicy policy;lock(processGate){failed=process;process=null;policy=routePolicy;routePolicy=null;routeConfirmed=false;}
+        if(failed!=null){try{if(!failed.HasExited)failed.Kill();}catch{}try{failed.Dispose();}catch{}}if(policy!=null)policy.Dispose();
         throw;
       } finally { startGate.Release(); }
     }
@@ -180,17 +210,26 @@ namespace Baran {
       return gid;
     }
     async Task RemoveFailed(string gid){try{await Rpc("forceRemove",gid).ConfigureAwait(false);}catch{}}
-    public async Task<object> Status(string gid) { return await Rpc("tellStatus", gid).ConfigureAwait(false); }
+    public async Task<object> Status(string gid) { if(routingFailure!=null)throw new IOException(routingFailure);return await Rpc("tellStatus", gid).ConfigureAwait(false); }
     public async Task Pause(string gid) { if (Ready && !String.IsNullOrEmpty(gid)) { try { await Rpc("forcePause", gid).ConfigureAwait(false); } catch { } } }
-    public async Task Resume(string gid) { await Rpc("unpause", gid).ConfigureAwait(false); }
+    public async Task Resume(string gid) { if(routingFailure!=null)throw new IOException(routingFailure);if(routePolicy!=null)routePolicy.EnsureCurrent(store.Settings);else if(AriaRoutePolicy.Required(store.Settings))throw new InvalidOperationException("The running torrent engine has no selected-interface policy");await Rpc("unpause", gid).ConfigureAwait(false); }
     public async Task Remove(string gid) { if (Ready && !String.IsNullOrEmpty(gid)) { try { await Rpc("forceRemove", gid).ConfigureAwait(false); } catch { } } }
-    public void Dispose() {
-      closed = true;
-      if (Ready) {
-        try { Rpc("shutdown").Wait(1500); } catch { }
-        try { if (!process.WaitForExit(1500)) process.Kill(); } catch { }
-      }
-      if (process != null) process.Dispose();
+    async Task StopOwned(){
+      Process owned;AriaRoutePolicy policy;lock(processGate){stoppingEngine=true;routeConfirmed=false;owned=process;policy=routePolicy;}
+      try{if(owned!=null){
+        if(!owned.HasExited){
+          var stop=Rpc("shutdown");await Task.WhenAny(stop,Task.Delay(1500)).ConfigureAwait(false);
+          if(stop.IsCompleted){try{await stop.ConfigureAwait(false);}catch{}}
+          else{var observer=stop.ContinueWith(t=>{var ignored=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);}
+        }
+        if(!await Task.Run(()=>owned.WaitForExit(1500)).ConfigureAwait(false)){
+          owned.Kill();if(!await Task.Run(()=>owned.WaitForExit(1500)).ConfigureAwait(false))throw new IOException("The owned torrent engine did not stop; routing changes remain blocked");
+        }
+      }}catch{lock(processGate)stoppingEngine=false;throw;}
+      lock(processGate){if(Object.ReferenceEquals(process,owned)){process=null;routePolicy=null;}stoppingEngine=false;}
+      if(owned!=null)owned.Dispose();if(policy!=null)policy.Dispose();
     }
+    public async Task ResetRouting(){await startGate.WaitAsync().ConfigureAwait(false);try{await StopOwned().ConfigureAwait(false);routingFailure=null;}finally{startGate.Release();}}
+    public void Dispose(){closed=true;routingTimer.Dispose();ResetRouting().GetAwaiter().GetResult();}
   }
 }

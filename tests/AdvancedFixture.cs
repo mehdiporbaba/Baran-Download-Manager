@@ -27,6 +27,32 @@ class AdvancedFixture {
       byte[] bytes = Encoding.UTF8.GetBytes(exchange.Reply); byte[] response = Encoding.ASCII.GetBytes("HTTP/1.1 "+exchange.Status+" Fixture\r\nContent-Type: application/json\r\nContent-Length: " + bytes.Length + "\r\nConnection: close\r\n\r\n"); await stream.WriteAsync(response, 0, response.Length); await stream.WriteAsync(bytes, 0, bytes.Length);
     }
   }
+  static async Task CoreMediaVpn(string root,string interfaceId,IPAddress address,TcpListener origin){
+    var response=Task.Run(async()=>{using(var peer=await origin.AcceptTcpClientAsync()){
+      Assert(((IPEndPoint)peer.Client.RemoteEndPoint).Address.Equals(address),"Core media transfer uses the selected source IPv4");
+      var stream=peer.GetStream();var head=new StringBuilder();byte[] one=new byte[1];
+      while(!head.ToString().EndsWith("\r\n\r\n")){Assert(head.Length<16384&&await stream.ReadAsync(one,0,1)==1,"Core media request header");head.Append((char)one[0]);}
+      Assert(!head.ToString().Contains("Proxy-Authorization"),"Core media proxy credentials never reach the origin");
+      byte[] reply=Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\nbound-media");await stream.WriteAsync(reply,0,reply.Length);
+    }});
+    string profile=Path.Combine(root,"core-media-vpn"),output=Path.Combine(profile,"output");Directory.CreateDirectory(output);
+    using(var core=new Core(profile,root,value=>{},true)){
+      core.Store.Settings["vpnInterfaceId"]=interfaceId;
+      string url="http://"+address+":"+((IPEndPoint)origin.LocalEndpoint).Port+"/baran-vpn-proxy-test-core";
+      var request=J.Obj("kind","youtube","url",url,"dir",output,"fileName","core-bound.mp4","youtube",J.Obj("selector","22"));
+      var added=await core.Invoke("addDownload",new[]{(object)request});var row=core.Find(J.Str(added,"id"));
+      Assert(row.Work!=null,"Core scheduler must start supported VPN media instead of silently holding it");
+      Assert(await Task.WhenAny(row.Work,Task.Delay(10000))==row.Work,"Core VPN media transfer deadline");await row.Work;
+      Assert(J.Str(row.Data,"status")=="completed","Core VPN media completion: "+J.Str(row.Data,"error"));
+      Assert(File.ReadAllText(J.Str(row.Data,"filePath"))=="Baran native media fixture","Core publishes exact media fixture bytes");
+      Assert(await Task.WhenAny(response,Task.Delay(3000))==response,"Core media origin response deadline");await response;
+      core.Store.Settings["vpnInterfaceId"]="";core.Store.Settings["fusionRoutes"]=new object[]{J.Obj("id",interfaceId,"name","Fixture","color","#2563eb","speedLimit",0)};
+      bool rejected=false;try{core.Add(request);}catch(InvalidOperationException){rejected=true;}catch(Exception error){rejected=error.Message.Contains("multiple-interface");}
+      Assert(rejected&&J.List(J.Get(core.Snapshot(),"tasks")).Length==1,"Fusion media remains refused before task creation");
+      core.Store.Settings["fusionRoutes"]=new object[0];await core.Stop();
+    }
+    Console.WriteLine("PASS advanced: actual Core add/scheduler/media helper completes through VPN-bound proxy; multiple-interface media rejected before queueing");
+  }
   static async Task Run(string root) {
     var origins = BrowserRegistration.Origins(new string('a',32), new object[] { "chrome-extension://" + new string('b',32) + "/", "chrome-extension://" + new string('a',32) + "/", "https://untrusted.invalid/" });
     Assert(origins.Length == 2 && origins[1].Contains(new string('b',32)), "Repair preserves valid prior extension origins, removes duplicates and rejects web origins");
@@ -113,6 +139,7 @@ class AdvancedFixture {
       try {
         var media = new Media(store, network, root);
         await media.Probe("http://" + address + ":" + ((IPEndPoint)origin.LocalEndpoint).Port + "/baran-vpn-proxy-test"); await responseWork;
+        await CoreMediaVpn(root,nic.Id,address,origin);
         var running = media.Run(media.Binary("yt-dlp"), new [] { "--vpn-wait-fixture" }, 15000, System.Threading.CancellationToken.None);
         await Task.Delay(300); store.Settings["vpnInterfaceId"] = "missing-interface";
         var started = DateTime.UtcNow; bool stopped = false; try { await running; } catch (OperationCanceledException) { stopped = true; }

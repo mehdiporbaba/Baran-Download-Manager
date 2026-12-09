@@ -34,6 +34,10 @@ function PosixPath([string]$path) {
   return ($value | Out-String).Trim()
 }
 function Sha256([string]$path) { return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
+$testPrograms = @(
+  [ordered]@{ source='route-config-test.cc'; sourceSha256=(Sha256 (Join-Path $overlayRoot 'route-config-test.cc')); executable='baran-route-config-test.exe' },
+  [ordered]@{ source='route-socket-probe.cc'; sourceSha256=(Sha256 (Join-Path $overlayRoot 'route-socket-probe.cc')); executable='baran-route-socket-probe.exe' }
+)
 $cachedProvenance = $null
 if ($ValidateCached) {
   $cachedProvenance = Get-Content (Join-Path $bundle 'build-provenance.json') -Raw | ConvertFrom-Json
@@ -42,6 +46,10 @@ if ($ValidateCached) {
   if ($cachedProvenance.manifestSha256 -cne (Sha256 (Join-Path $bundle 'manifest.json')) -or $cachedManifest.sha256 -cne (Sha256 (Join-Path $bundle 'aria2c.exe'))) { throw 'Cached manifest or executable failed its integrity check.' }
   if ($cachedProvenance.sourceArchiveSha256 -cne (Sha256 (Join-Path $OutputDirectory 'aria2-baran-source.tar.xz'))) { throw 'Cached corresponding-source archive failed its integrity check.' }
   if (-not $ExpectedPackageInventory -or $cachedProvenance.packageInventorySha256 -cne (Sha256 $ExpectedPackageInventory)) { throw 'Cached build requires an exact match of the current package inventory.' }
+  foreach ($program in $testPrograms) {
+    $record = @($cachedProvenance.testPrograms | Where-Object { $_.source -ceq $program.source })
+    if ($record.Count -ne 1 -or $record[0].sourceSha256 -cne $program.sourceSha256 -or $record[0].executable -cne $program.executable -or $record[0].executableSha256 -cne (Sha256 (Join-Path $bundle $program.executable))) { throw 'Cached transport test does not match the reviewed source and executable.' }
+  }
 }
 $script = @'
 set -euo pipefail
@@ -105,6 +113,15 @@ for feature in HAVE_LIBCARES HAVE_LIBEXPAT SECURITY_WIN32 ENABLE_SSL HAVE_LIBGMP
   grep -Eq "^#define $feature 1$" config.h || { echo "Missing required feature: $feature"; exit 1; }
 done
 grep -Eq '^WinTLS:[[:space:]]+yes([[:space:]]|$)' "$BARAN_ARIA_BUNDLE/configure.log" || { echo 'Windows TLS backend was not configured'; exit 1; }
+# Both fixtures compile against the applied production source. The standalone
+# define changes only the exception dependency; config.h and the c-ares static
+# build flags remain the same as the engine. These executables are test-only.
+g++ -std=c++11 $CXXFLAGS -I../source/src "$BARAN_ARIA_CONFIG_TEST" $LDFLAGS \
+  -o "$BARAN_ARIA_BUNDLE/baran-route-config-test.exe" 2>&1 | tee "$BARAN_ARIA_BUNDLE/parser-build.log"
+g++ -std=c++11 $CXXFLAGS $CPPFLAGS -DHAVE_LIBCARES=1 -DBARAN_ROUTE_STANDALONE \
+  -include config.h -I. -I../source/src "$BARAN_ARIA_SOCKET_TEST" ../source/src/BaranRoute.cc \
+  $LDFLAGS $(pkg-config --static --cflags --libs libcares) -liphlpapi -lws2_32 \
+  -o "$BARAN_ARIA_BUNDLE/baran-route-socket-probe.exe" 2>&1 | tee "$BARAN_ARIA_BUNDLE/socket-probe-build.log"
 make -j"$BARAN_ARIA_JOBS" 2>&1 | tee "$BARAN_ARIA_BUNDLE/build.log"
 test -f src/aria2c.exe
 cp src/aria2c.exe "$BARAN_ARIA_BUNDLE/aria2c.exe"
@@ -123,6 +140,7 @@ for package in $(pacman -Qq | grep -E '^mingw-w64-ucrt-x86_64-(c-ares|expat|zlib
 done
 cp config.h "$BARAN_ARIA_BUNDLE/config.h"
 cd ../source
+git add -N -- src/BaranRoute.cc src/BaranRoute.h src/BaranRouteConfig.h
 git diff --binary HEAD > "$BARAN_ARIA_BUNDLE/applied-source.diff"
 # The candidate source artifact contains the complete patched source tree,
 # including generated autotools inputs, with deterministic archive metadata.
@@ -145,6 +163,8 @@ $environment = @{
   MSYSTEM='UCRT64'; CHERE_INVOKING='1'; MSYS2_PATH_TYPE='minimal';
   BARAN_ARIA_WORK=(PosixPath $work); BARAN_ARIA_BUNDLE=(PosixPath $bundle);
   BARAN_ARIA_OUTPUT=(PosixPath $OutputDirectory); BARAN_ARIA_PATCH=(PosixPath $patchPath);
+  BARAN_ARIA_CONFIG_TEST=(PosixPath (Join-Path $overlayRoot 'route-config-test.cc'));
+  BARAN_ARIA_SOCKET_TEST=(PosixPath (Join-Path $overlayRoot 'route-socket-probe.cc'));
   BARAN_ARIA_COMMIT=$source.upstreamCommit; BARAN_ARIA_JOBS=[string]$Jobs;
   BARAN_ARIA_PACKAGE_LOCK=$(if ($ExpectedPackageInventory) { PosixPath $ExpectedPackageInventory } else { '' })
 }
@@ -156,6 +176,11 @@ try {
 } finally {
   foreach ($key in $previous.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key],'Process') }
 }
+$parserOutput = (& (Join-Path $bundle 'baran-route-config-test.exe') | Out-String)
+if ($LASTEXITCODE -ne 0 -or $parserOutput -notmatch 'Baran route parser: [1-9][0-9]* checks passed') { throw 'The compiled route-policy parser fixture failed.' }
+[IO.File]::WriteAllText((Join-Path $bundle 'parser-test.log'),$parserOutput,[Text.UTF8Encoding]::new($false))
+Write-Host $parserOutput.Trim()
+foreach ($program in $testPrograms) { $program['executableSha256'] = Sha256 (Join-Path $bundle $program.executable) }
 $executable = Join-Path $bundle 'aria2c.exe'
 if ((Get-Item -LiteralPath $executable).Length -gt 12MB) { throw 'Candidate transport exceeds the 12 MiB binary budget.' }
 $imports = @(Select-String -Path (Join-Path $bundle 'pe-imports.txt') -Pattern 'DLL Name:\s*(\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value.ToLowerInvariant() } | Sort-Object -Unique)
@@ -204,13 +229,14 @@ $manifestPath = Join-Path $bundle 'manifest.json'
 [IO.File]::WriteAllText($manifestPath,($manifest | ConvertTo-Json -Depth 8 -Compress)+"`n",[Text.UTF8Encoding]::new($false))
 $manifestHash = Sha256 $manifestPath
 [IO.File]::WriteAllText((Join-Path $OutputDirectory 'manifest.sha256'),$manifestHash+"`n",[Text.UTF8Encoding]::new($false))
-Copy-Item -LiteralPath $sourceManifest,$patchPath -Destination $bundle
+Copy-Item -LiteralPath $sourceManifest,$patchPath,(Join-Path $overlayRoot 'route-config-test.cc'),(Join-Path $overlayRoot 'route-socket-probe.cc') -Destination $bundle
 $gitRevision = (& git -C $repoRoot rev-parse HEAD | Out-String).Trim()
 $provenance = [ordered]@{
   schema=1; candidateOnly=$true; repositoryCommit=$gitRevision; upstreamRepository='https://github.com/aria2/aria2'; upstreamCommit=$source.upstreamCommit;
   originalBuildRepositoryCommit=$(if ($cachedProvenance) { $cachedProvenance.originalBuildRepositoryCommit } else { $gitRevision }); cachedReuse=[bool]$ValidateCached;
   patchSha256=$patchHash; buildScriptSha256=(Sha256 $PSCommandPath); manifestSha256=$manifestHash;
   sourceArchiveSha256=(Sha256 (Join-Path $OutputDirectory 'aria2-baran-source.tar.xz'));
+  testPrograms=$testPrograms; parserProof=$parserOutput.Trim();
   packageInventorySha256=(Sha256 (Join-Path $bundle 'msys2-packages.txt')); packageInventoryEnforced=[bool]$ExpectedPackageInventory;
   staticLinking=$true; tlsProvider='Windows SChannel'; architecture='x86_64'; dllImports=$imports;
   configureCompatibility='AM_GNU_GETTEXT_VERSION([0.18]) -> AM_GNU_GETTEXT_REQUIRE_VERSION([0.18]); explicit iterator header';

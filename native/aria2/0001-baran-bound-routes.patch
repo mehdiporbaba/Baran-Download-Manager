@@ -841,6 +841,141 @@ index 60f3327..0893cf5 100644
  
    /**
     * Listens form connection on it.
+diff --git a/src/WinTLSContext.cc b/src/WinTLSContext.cc
+index a2326e4..854dae6 100644
+--- a/src/WinTLSContext.cc
++++ b/src/WinTLSContext.cc
+@@ -34,6 +34,7 @@
+ /* copyright --> */
+ 
+ #include "WinTLSContext.h"
++#include "BaranRoute.h"
+ 
+ #include <cassert>
+ #include <sstream>
+@@ -122,7 +123,8 @@ WinTLSContext::~WinTLSContext()
+ 
+ bool WinTLSContext::getVerifyPeer() const
+ {
+-  return credentials_.dwFlags & SCH_CRED_AUTO_CRED_VALIDATION;
++  return (baran::enabled() && side_ == TLS_CLIENT) ||
++         (credentials_.dwFlags & SCH_CRED_AUTO_CRED_VALIDATION);
+ }
+ 
+ void WinTLSContext::setVerifyPeer(bool verify)
+@@ -132,6 +134,10 @@ void WinTLSContext::setVerifyPeer(bool verify)
+   // Never automatically push any client or server certs. We'll do cert setup
+   // ourselves.
+   credentials_.dwFlags = SCH_CRED_NO_DEFAULT_CREDS;
++  if (baran::enabled()) {
++    // AcquireCredentialsHandle must not retrieve certificate-chain URLs either.
++    credentials_.dwFlags |= SCH_CRED_CACHE_ONLY_URL_RETRIEVAL_ON_CREATE;
++  }
+ 
+   if (credentials_.dwMinimumCipherStrength > WEAK_CIPHER_BITS) {
+     // Enable strong crypto if we already set a minimum cipher streams.
+@@ -140,6 +146,14 @@ void WinTLSContext::setVerifyPeer(bool verify)
+     credentials_.dwFlags |= SCH_USE_STRONG_CRYPTO;
+   }
+ 
++  if (baran::enabled() && side_ == TLS_CLIENT) {
++    // Active route policy validates chain, EKU, time and server name explicitly
++    // in WinTLSSession using cached material only. Automatic Schannel chain
++    // retrieval would bypass the selected socket and DNS policy.
++    credentials_.dwFlags |= SCH_CRED_MANUAL_CRED_VALIDATION;
++    return;
++  }
++
+   if (side_ != TLS_CLIENT || !verify) {
+     // No verification for servers and if user explicitly requested it
+     credentials_.dwFlags |=
+diff --git a/src/WinTLSSession.cc b/src/WinTLSSession.cc
+index 123780e..42cd088 100644
+--- a/src/WinTLSSession.cc
++++ b/src/WinTLSSession.cc
+@@ -34,9 +34,12 @@
+ /* copyright --> */
+ 
+ #include "WinTLSSession.h"
++#include "BaranRoute.h"
+ 
+ #include <cassert>
+ #include <sstream>
++#include <vector>
++#include <wincrypt.h>
+ 
+ #include "LogFactory.h"
+ #include "a2functional.h"
+@@ -60,6 +63,56 @@
+ namespace {
+ using namespace aria2;
+ 
++bool verifyBoundCertificate(CtxtHandle* handle, const std::string& hostname)
++{
++  // Use Windows trust and SSL policy without network chain/root/revocation
++  // retrieval. Missing issuer or revocation material fails closed. No process
++  // trust-store edits, name bypass, expired-certificate allowance or insecure
++  // retry is permitted by a bound route policy.
++  if (hostname.empty() || hostname.size() > 1024 || hostname.find('\0') != std::string::npos)
++    return false;
++  int size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, hostname.data(),
++                                 static_cast<int>(hostname.size()), nullptr, 0);
++  if (size <= 0) return false;
++  std::vector<wchar_t> host(size + 1, 0);
++  if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, hostname.data(),
++                          static_cast<int>(hostname.size()), host.data(), size) != size)
++    return false;
++  PCCERT_CONTEXT remote = nullptr;
++  if (QueryContextAttributes(handle, SECPKG_ATTR_REMOTE_CERT_CONTEXT, &remote) != SEC_E_OK || !remote)
++    return false;
++  CERT_CHAIN_PARA chainParameters = {};
++  chainParameters.cbSize = sizeof(chainParameters);
++  LPSTR serverUsage = const_cast<LPSTR>(szOID_PKIX_KP_SERVER_AUTH);
++  chainParameters.RequestedUsage.dwType = USAGE_MATCH_TYPE_AND;
++  chainParameters.RequestedUsage.Usage.cUsageIdentifier = 1;
++  chainParameters.RequestedUsage.Usage.rgpszUsageIdentifier = &serverUsage;
++  DWORD flags = CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL |
++                CERT_CHAIN_DISABLE_AUTH_ROOT_AUTO_UPDATE | CERT_CHAIN_DISABLE_AIA |
++                CERT_CHAIN_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT |
++                CERT_CHAIN_REVOCATION_CHECK_CACHE_ONLY;
++  PCCERT_CHAIN_CONTEXT chain = nullptr;
++  bool good = CertGetCertificateChain(nullptr, remote, nullptr, remote->hCertStore,
++                                      &chainParameters, flags, nullptr, &chain) != 0;
++  if (good && chain) {
++    SSL_EXTRA_CERT_CHAIN_POLICY_PARA ssl = {};
++    ssl.cbSize = sizeof(ssl);
++    ssl.dwAuthType = AUTHTYPE_SERVER;
++    ssl.pwszServerName = host.data();
++    CERT_CHAIN_POLICY_PARA policy = {};
++    policy.cbSize = sizeof(policy);
++    policy.pvExtraPolicyPara = &ssl;
++    CERT_CHAIN_POLICY_STATUS status = {};
++    status.cbSize = sizeof(status);
++    good = CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_SSL, chain, &policy, &status) &&
++           status.dwError == 0 && chain->TrustStatus.dwErrorStatus == 0;
++  }
++  else good = false;
++  if (chain) CertFreeCertificateChain(chain);
++  CertFreeCertificateContext(remote);
++  return good;
++}
++
+ struct WinSecPkgContext_CipherInfo {
+   DWORD dwVersion;
+   DWORD dwProtocol;
+@@ -778,6 +831,12 @@ restart:
+     // Fall through
+ 
+   case st_handshake_done:
++    if (baran::enabled() && side_ == TLS_CLIENT && !verifyBoundCertificate(&handle_, hostname_)) {
++      handshakeErr = "Baran: cached TLS chain, revocation or server-name verification failed";
++      status_ = SEC_E_CERT_UNKNOWN;
++      state_ = st_error;
++      return TLS_ERR_ERROR;
++    }
+     if (obtainTLSRecordSizes() != 0) {
+       return TLS_ERR_ERROR;
+     }
 diff --git a/src/version_usage.cc b/src/version_usage.cc
 index d2218b4..59d9d7d 100644
 --- a/src/version_usage.cc

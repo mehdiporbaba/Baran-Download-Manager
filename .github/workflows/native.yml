@@ -10,11 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  route_transport:
+    uses: ./.github/workflows/aria2-transport.yml
   native:
+    needs: route_transport
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
+      - name: Preserve exact pinned source and patch bytes
+        shell: pwsh
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+      - name: Load the successful transport artifact from this workflow
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.route_transport.outputs.artifact-name }}
+          path: .tools/aria2-route
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -29,6 +40,9 @@ jobs:
         run: Get-ChildItem tests/*.mjs | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { throw 'Integration script syntax failed' } }
       - name: Build native Windows app and installer
         id: native_build
+        env:
+          BARAN_ARIA2_ROUTE_BUNDLE: ${{ github.workspace }}/.tools/aria2-route
+          BARAN_ARIA2_ROUTE_MANIFEST_SHA256: ${{ needs.route_transport.outputs.manifest-sha256 }}
         run: npm run build:native
       - name: Test native downloads, migration, proxies, inbox and local torrent
         if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
@@ -54,6 +68,9 @@ jobs:
       - name: Test torrent controls and bounded repository parsing
         if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/native-transport.integration.mjs
+      - name: Test compiled transport pins and selected-adapter lifecycle
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
+        run: node tests/aria-route-policy.integration.mjs
       - name: Test selected HTTP and FTP folder transfers
         if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/repository-folders.integration.mjs
