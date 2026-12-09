@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { deflateRawSync } from 'node:zlib'
 import { createServer, get } from 'node:http'
 import { spawn, spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -27,6 +28,21 @@ let seeded = 0x125ad73b; for(let i=0;i<multiPayload.length;i++){seeded ^= seeded
 for (let i = 0; i < payload.length; i++) payload[i] = (i * 31 + i % 251) % 256
 const largePayload=Buffer.alloc(24*1024*1024);for(let i=0;i<largePayload.length;i++){seeded^=seeded<<13;seeded^=seeded>>>17;seeded^=seeded<<5;largePayload[i]=seeded&255}
 let blockStalled=false;
+function zipCrc(bytes){let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}return (crc^0xffffffff)>>>0}
+function makeZip(entries){
+  const local=[],central=[];let offset=0
+  for(const entry of entries){
+    const name=Buffer.from(entry.name),data=Buffer.from(entry.data),method=entry.deflate?8:0,packed=method?deflateRawSync(data):data,crc=entry.bad?(zipCrc(data)^1)>>>0:zipCrc(data)
+    const l=Buffer.alloc(30);l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt16LE(2048,6);l.writeUInt16LE(method,8);l.writeUInt32LE(crc,14);l.writeUInt32LE(packed.length,18);l.writeUInt32LE(data.length,22);l.writeUInt16LE(name.length,26)
+    const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50);c.writeUInt16LE(0x0314,4);c.writeUInt16LE(20,6);c.writeUInt16LE(2048,8);c.writeUInt16LE(method,10);c.writeUInt32LE(crc,16);c.writeUInt32LE(packed.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(name.length,28);c.writeUInt32LE(0x81a40000,38);c.writeUInt32LE(offset,42)
+    local.push(l,name,packed);central.push(c,name);offset+=l.length+name.length+packed.length
+  }
+  const cd=Buffer.concat(central),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(cd.length,12);end.writeUInt32LE(offset,16)
+  return Buffer.concat([...local,cd,end])
+}
+const zipBody=makeZip([{name:'skip.bin',data:multiPayload},{name:'docs/hello.txt',data:'Baran ZIP fixture',deflate:true},{name:'../escape.txt',data:'unsafe'},{name:'CON.txt',data:'unsafe'}])
+const badZipBody=makeZip([{name:'broken.txt',data:'CRC mismatch',bad:true}])
+let zipReadBytes=0,zipTag='"zip-v1"';
 const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
 const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
 const requests = []
@@ -46,6 +62,15 @@ await new Promise(done=>rateServer.listen(0,"127.0.0.1",done));
 const rateOrigin=`http://127.0.0.1:${rateServer.address().port}`;
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'], userAgent:req.headers['user-agent'],language:req.headers['accept-language'] })
+  if(url.pathname==='/zip-candidate.zip'||url.pathname==='/zip-invalid.zip'){
+    const body=url.pathname==='/zip-candidate.zip'?zipBody:badZipBody,tag=url.pathname==='/zip-candidate.zip'?zipTag:'"zip-invalid"';
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:body.length-1;
+    if(start<0||end>=body.length||end<start){res.writeHead(416);res.end();return}
+    const headers={ETag:tag,'Content-Type':'application/zip','Content-Length':end-start+1};
+    if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+body.length;
+    zipReadBytes+=end-start+1;res.writeHead(match?206:200,headers);res.end(body.subarray(start,end+1));return;
+  }
   if(url.pathname==='/block-queue'||url.pathname==='/block-stall'){
     const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
     const start=match?+match[1]:0,end=match?+match[2]:largePayload.length-1;
@@ -503,6 +528,31 @@ try {
   assert.ok(requests.filter(r=>r.path==='/site-rule').every(r=>r.userAgent==='Baran-Site-Fixture'&&r.language==='fa-IR'))
   await invoke('connected','siteRulesSave',{rules:[]})
   console.log('PASS native: exact-origin site rule headers and validation')
+  const remoteZip={url:origin+'/zip-candidate.zip'}
+  zipReadBytes=0;const directory=await invoke('connected','zipPreview',remoteZip)
+  assert.equal(directory.entries.length,4)
+  assert.equal(directory.entries.find(e=>e.name==='../escape.txt').selectable,false)
+  assert.equal(directory.entries.find(e=>e.name==='CON.txt').selectable,false)
+  const chosen=directory.entries.find(e=>e.name==='docs/hello.txt')
+  await assert.rejects(invoke('connected','zipExtract',{...remoteZip,fingerprint:directory.fingerprint,ids:[2],destination:downloads}),/unsafe/)
+  zipTag='"zip-v2"'
+  await assert.rejects(invoke('connected','zipExtract',{...remoteZip,fingerprint:directory.fingerprint,ids:[chosen.id],destination:downloads}),/changed since preview/)
+  zipTag='"zip-v1"'
+  const extracted=await invoke('connected','zipExtract',{...remoteZip,fingerprint:directory.fingerprint,ids:[chosen.id],destination:downloads})
+  assert.equal(await readFile(join(extracted.directory,'docs','hello.txt'),'utf8'),'Baran ZIP fixture')
+  assert.ok(zipReadBytes<zipBody.length,'remote ZIP must not fetch skipped member')
+  await assert.rejects(stat(join(extracted.directory,'skip.bin')))
+  const invalidZip={url:origin+'/zip-invalid.zip'}
+  const broken=await invoke('connected','zipPreview',invalidZip)
+  await assert.rejects(invoke('connected','zipExtract',{...invalidZip,fingerprint:broken.fingerprint,ids:[0],destination:downloads}),/CRC32/)
+  await invoke('updateSettings',{archiveTestEnabled:false})
+  const localZipTask=await invoke('addDownload',{url:remoteZip.url,kind:'http',fileName:'local-preview.zip'})
+  await waitTask(localZipTask.id)
+  await invoke('updateSettings',{archiveTestEnabled:true})
+  const localSource={taskId:localZipTask.id},localPreview=await invoke('connected','zipPreview',localSource)
+  const localOutput=await invoke('connected','zipExtract',{...localSource,fingerprint:localPreview.fingerprint,ids:[1],destination:downloads})
+  assert.equal(await readFile(join(localOutput.directory,'docs','hello.txt'),'utf8'),'Baran ZIP fixture')
+  console.log('PASS native: remote ZIP range-only preview and selection, ETag/CRC validation, traversal/device path rejection and local extraction')
   // Each hash is computed independently from the expected fixture bytes.
   const announced=await invoke('addDownload',{url:origin+'/server-digest-good',kind:'http',fileName:'server-digest-good.bin'})
   const announcedDone=await waitTask(announced.id);assert.equal(announcedDone.sourceChecksumVerified,true);assert.equal(announcedDone.sourceSha256,createHash('sha256').update(payload).digest('hex'))

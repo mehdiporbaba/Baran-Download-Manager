@@ -779,8 +779,9 @@
         "crates/engine/tests/remotezip.rs"
       ],
       "baran_target": "new RemoteArchive",
-      "status": "planned",
-      "acceptance_fa": "Zip64، range، CRC، محدودیت entry/metadata، traversal و overlaps"
+      "status": "candidate-source",
+      "acceptance_fa": "Zip64، range، CRC، محدودیت entry/metadata، traversal و overlaps",
+      "evidence": "Bounded classic-ZIP central directory preview from strong-ETag HTTP ranges, selected members only, version fingerprint, per-range length/validator and CRC checks. ZIP64, split and encrypted ZIP unsupported; UI and integration fixture added."
     },
     {
       "id": "L05",
@@ -793,8 +794,9 @@
         "crates/extract/src/volumes.rs"
       ],
       "baran_target": "new ArchiveExtraction",
-      "status": "planned",
-      "acceptance_fa": "staging sandbox، no symlink/ADS/traversal، bomb limits، prompt password، no delete unless explicit"
+      "status": "candidate-source",
+      "acceptance_fa": "staging sandbox، no symlink/ADS/traversal، bomb limits، prompt password، no delete unless explicit",
+      "evidence": "Local completed ZIP preview and selected regular-file extraction in unique staging folder, CRC32/size/path validation, rejects device names, duplicates, links and reparse destinations, Mark of Web. No passwords, RAR/7z extraction, bomb limit beyond bounded classic-ZIP selection; CI pending."
     },
     {
       "id": "L06",

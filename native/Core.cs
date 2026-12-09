@@ -19,6 +19,7 @@ namespace Baran {
     readonly object automationGate=new object();
     AutomationPipe automation;
     readonly HttpDownload http;
+    readonly ZipWorkbench zip;
     readonly RateLimiter throttle = new RateLimiter();
     readonly Dictionary<string, DownloadRecord> records = new Dictionary<string, DownloadRecord>();
     readonly object gate = new object();
@@ -41,6 +42,7 @@ namespace Baran {
       Mobile = new MobileControl(this, root);
       Inbox = new Links(Network, () => Emit(J.Obj("type", "links:changed")), profile);
       Media = new Media(Store, Network, root); Torrent = new Torrents(Store, root, testing);
+      zip=new ZipWorkbench(Network,Store);
       http = new HttpDownload(Network, Store, throttle, Patch); throttle.Set(EffectiveHttpLimit());
       foreach (var value in Store.Tasks) {
         var data = new Dictionary<string, object>(value);
@@ -489,6 +491,11 @@ namespace Baran {
           }
           Schedule();return J.Obj("updated",ids.Length);
         }
+        case "zipPreview": case "zipExtract": {
+          string id=J.Str(input,"taskId");object local=id.Length==0?null:Find(id).Data;
+          return await zip.Run(input,local,action=="zipExtract").ConfigureAwait(false);
+        }
+        case "zipCancel": zip.Cancel();return null;
         case "dataBudget": return Network.Usage.Snapshot();
         case "siteRulesSave": {
           var rules=SiteRule.ParseAll(J.Get(input,"rules")).Select(r=>r.Export()).ToArray();
@@ -506,7 +513,7 @@ namespace Baran {
           try {
             string[] ids;lock(gate)ids=records.Values.Where(row=>row.Work!=null&&!row.Work.IsCompleted).Select(row=>J.Str(row.Data,"id")).ToArray();
             foreach(string id in ids)await Pause(id).ConfigureAwait(false);
-            Inbox.CancelScan();
+            Inbox.CancelScan();await zip.Stop().ConfigureAwait(false);
             Media.ConfigureRouting(()=>Network.Configure(()=>Store.Patch(J.Obj("fusionRoutes",profiles.Select(p=>p.Export()).ToArray(),"proxyMode","direct"))));
             Emit(J.Obj("type","settings","settings",Store.Settings));return ConnectedStatus();
           } finally {lock(gate)routingChanging=false;Schedule();}
@@ -518,7 +525,7 @@ namespace Baran {
           if (Torrent.Ready) throw new Exception("Restart Baran before changing VPN binding after using torrents");
           string[] ids; lock (gate) ids = records.Values.Where(row => row.Work != null && !row.Work.IsCompleted).Select(row => J.Str(row.Data, "id")).ToArray();
           foreach (string value in ids) await Pause(value).ConfigureAwait(false);
-          Inbox.CancelScan(); Media.ConfigureRouting(() => Network.Configure(() => Store.Patch(J.Obj("vpnInterfaceId", id, "proxyMode", "direct"))));
+          Inbox.CancelScan();await zip.Stop().ConfigureAwait(false); Media.ConfigureRouting(() => Network.Configure(() => Store.Patch(J.Obj("vpnInterfaceId", id, "proxyMode", "direct"))));
           Emit(J.Obj("type", "settings", "settings", Store.Settings)); return ConnectedStatus();
         }
         default: throw new Exception("Unsupported connected service action");
@@ -530,6 +537,7 @@ namespace Baran {
     }
     public async Task Stop() {
       if (closed) return; closed = true; SyncAutomation(); timer.Dispose(); Mobile.Dispose(); Inbox.CancelScan();
+      await zip.Stop().ConfigureAwait(false);
       Task checking; lock(archiveGate){archiveStop.Cancel();checking=archiveWork;}
       if(checking!=null)await checking.ConfigureAwait(false);
       DownloadRecord[] values; lock (gate) values = records.Values.ToArray();

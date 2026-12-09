@@ -1,5 +1,9 @@
 # Baran project memory
 
+## Roadmap execution — bounded ZIP workbench (2026-12-09)
+
+L04/L05 candidate adds remote classic-ZIP directory range reader and local completed ZIP preview, selected extraction with CRC32, version/size/path validation and isolated staging/publish. Explicit limits and unsupported encryption/ZIP64/multipart/RAR/7z. New UI and synthetic ZIP fixtures; CI pending. See docs/ROADMAP-ZIP-WORKBENCH.md. No old release, main or signed XPI modified.
+
 ## Roadmap execution — HTTP budgets and site rules (2026-12-09)
 
 PR #4 baseline d671d8ee passed native CI 48268106763, validation 48268106851 and Gitleaks 48268106715. Logs explicitly verify protected request state and CLI/MCP; no installed multi-client claim. This candidate implements E11 direct HTTP body-byte quotas with shared reservations, persistent local-calendar counters and safe resumable holds, plus E12 exact-origin headers/proxy/connection rules (no VPN/fusion override). Quotas do not cover all wire traffic; crash interval and metered interfaces remain open. New CI pending. Main b2ffa057, release v2.1.4 and signed extension untouched. See docs/ROADMAP-NETWORK-POLICIES.md.
