@@ -1,5 +1,9 @@
 # Baran project memory
 
+## RPC transport follow-up (2026-12-09)
+
+fb7df100 compiled, source validation and security passed; native 48295511909 failed in new RPC HTTP fixture on response content-length mismatch after prior CLI/MCP tests. Candidate fix drains bounded POST body before Host/Origin rejection, sends response as one buffer, rotates secret on existing loopback listener without TCP rebinding, and labels test errors. Full native and adaptive fixtures still require successful run; no success claim from the prior failed gate.
+
 ## Roadmap execution — adaptive tail and bounded hedge (2026-12-09)
 
 cb27d54b compiled native app/installer, but test:native stopped at duplicate `multi` declaration (48294492538). Corrected fixture in this batch. E02 now has optional cooperative tail split and one bounded SHA-256/ETag prefix race, with private buffers, loser cancellation, quotas, nonoverlapping durable plan; both off by default. No accepted mirror combined; no claim of general in-flight hedging or real dual uplinks. Headless checks actual available control. New CI pending. See docs/ROADMAP-ADAPTIVE-TAIL.md.

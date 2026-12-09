@@ -104,12 +104,19 @@ namespace Baran {
         if(closed)throw new InvalidOperationException("Baran is shutting down");
         bool enabled=J.Bool(input,"enabled");int port=(int)J.Num(input,"port",6800);
         if(port<1024||port>65535)throw new ArgumentException("Invalid local RPC port");
-        // Revoke the old endpoint before accepting a new configuration.
-        Store.Patch(J.Obj("rpcEnabled",false));await rpc.Stop().ConfigureAwait(false);
+        // Rotation on the same bound port does not rely on Windows TCP
+        // rebinding after recently closed connections.
+        if(enabled&&rpc.IsPort(port)){
+          if(J.Bool(input,"rotate")){string key=LocalRpc.NewSecret();rpcVault.Write(key);rpc.Rotate(key);}
+          return rpc.Status(true);
+        }
+        lock(gate)Store.Patch(J.Obj("rpcEnabled",false));await rpc.Stop().ConfigureAwait(false);
         if(enabled){
           string key=rpcVault.Read();if(!LocalRpc.ValidSecret(key)||J.Bool(input,"rotate")){key=LocalRpc.NewSecret();rpcVault.Write(key);}
-          try{rpc.Start(port,key);Store.Patch(J.Obj("rpcEnabled",true,"rpcPort",port));}
-          catch{throw;}
+          rpc.Start(port,key);
+          Exception saveFailure=null;
+          try{lock(gate)Store.Patch(J.Obj("rpcEnabled",true,"rpcPort",port));}catch(Exception e){saveFailure=e;}
+          if(saveFailure!=null){await rpc.Stop().ConfigureAwait(false);throw saveFailure;}
         }
         Emit(J.Obj("type","settings","settings",Store.Settings));return rpc.Status(true);
       }finally{rpcSettings.Release();}

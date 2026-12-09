@@ -401,7 +401,7 @@
       "baran_target": "new HttpBlockScheduler",
       "status": "candidate-source",
       "acceptance_fa": "برنده واحد یا frontier کنترل‌شده؛ loser cancel؛ عدم دوباره‌شماری، هزینهٔ ترافیک اضافی محدود",
-      "evidence": "Optional cooperative adaptive tail split at a stopped response/write frontier, idle workers request disjoint ranges, durable sorted plan before assignment, 32 split cap. Separate one-time 128 KiB prefix hedge with strong ETag and full SHA-256, bounded two requests and private buffers, body budget and route limits account both, loser canceled/drained before commit. No mirrors combined with these controls, no arbitrary in-flight block duplication; CI pending."
+      "evidence": "Optional cooperative adaptive tail split at a stopped response/write frontier, idle workers request disjoint ranges, durable sorted plan before assignment, 32 split cap. Separate one-time 128 KiB prefix hedge with strong ETag and full SHA-256, bounded two requests and private buffers, body budget and route limits account both, loser canceled/drained before commit. No mirrors combined with these controls, no arbitrary in-flight block duplication; CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI."
     },
     {
       "id": "E03",
@@ -1045,7 +1045,7 @@
       "baran_target": "native/Torrents.cs;new RpcAdapter",
       "status": "candidate-source",
       "acceptance_fa": "loopback default، secret، no CORS by default، stable GID، supported method matrix",
-      "evidence": "Opt-in localhost-only JSON-RPC POST, DPAPI separate random secret, exact Host and no Origin/CORS, bounded requests/concurrency, stable deterministic GID, status/list/global stats, single HTTP add and bounded torrent metainfo add, pause/resume and bounded authenticated multicall. No arbitrary options, delete, WebSocket, arbitrary engine RPC, full compatibility or external-client acceptance. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending."
+      "evidence": "Opt-in localhost-only JSON-RPC POST, DPAPI separate random secret, exact Host and no Origin/CORS, bounded requests/concurrency, stable deterministic GID, status/list/global stats, single HTTP add and bounded torrent metainfo add, pause/resume and bounded authenticated multicall. No arbitrary options, delete, WebSocket, arbitrary engine RPC, full compatibility or external-client acceptance. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI."
     },
     {
       "id": "R05",
@@ -1060,7 +1060,7 @@
       "baran_target": "native/Core.cs",
       "status": "candidate-source",
       "acceptance_fa": "هسته بدون UI، packaging جدا، graceful shutdown، auth/recovery؛ Linux نیازمند port",
-      "evidence": "Windows production --headless entry reuses same Core, application singleton and persisted opt-in CLI/RPC; no WebView initialization or browser capture; same-user ACL stop event and graceful Core.Stop. Windows service/NAS/Docker/Linux packaging and long-run acceptance remain open. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending."
+      "evidence": "Windows production --headless entry reuses same Core, application singleton and persisted opt-in CLI/RPC; no WebView initialization or browser capture; same-user ACL stop event and graceful Core.Stop. Windows service/NAS/Docker/Linux packaging and long-run acceptance remain open. CI pending. cb27d54b Windows build succeeded; integration stopped before execution due duplicate test variable, corrected in this batch. CI pending. fb7df100 built; native 48295511909 failed at RPC HTTP response length before adaptive/headless checks. Transport correction candidate pending CI."
     },
     {
       "id": "D01",

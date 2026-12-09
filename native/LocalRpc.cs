@@ -32,10 +32,12 @@ namespace Baran {
         var server=new TcpListener(IPAddress.Loopback,port);server.Server.ExclusiveAddressUse=true;
         try{server.Start(16);}catch{server.Stop();error="Local RPC port is unavailable";throw new IOException(error);}
         listener=server;secret=key;endpoint="http://127.0.0.1:"+port+"/jsonrpc";error="";
-        stop=new CancellationTokenSource();var token=stop.Token;loop=Task.Run(()=>Accept(server,key,port,token));
+        stop=new CancellationTokenSource();var token=stop.Token;loop=Task.Run(()=>Accept(server,port,token));
       }
     }
-    async Task Accept(TcpListener server,string key,int port,CancellationToken token){
+    public bool IsPort(int port){lock(gate)return listener!=null&&((IPEndPoint)listener.LocalEndpoint).Port==port;}
+    public void Rotate(string key){if(!ValidSecret(key))throw new ArgumentException("Invalid RPC secret");lock(gate){if(listener==null)throw new InvalidOperationException("RPC is stopped");secret=key;}}
+    async Task Accept(TcpListener server,int port,CancellationToken token){
       while(!token.IsCancellationRequested){
         TcpClient client=null;
         try{client=await server.AcceptTcpClientAsync().ConfigureAwait(false);}
@@ -44,7 +46,7 @@ namespace Baran {
         lock(gate){
           clients.RemoveAll(t=>t.IsCompleted);
           if(token.IsCancellationRequested){client.Close();slots.Release();continue;}
-          var current=client;clients.Add(Task.Run(async()=>{try{await Serve(current,key,port,token).ConfigureAwait(false);}finally{slots.Release();}}));
+          var current=client;clients.Add(Task.Run(async()=>{try{await Serve(current,port,token).ConfigureAwait(false);}finally{slots.Release();}}));
         }
       }
     }
@@ -77,18 +79,19 @@ namespace Baran {
         string name=line.Substring(0,colon);if(!Regex.IsMatch(name,@"^[A-Za-z0-9-]+$")||headers.ContainsKey(name))throw new InvalidDataException("Duplicate or invalid HTTP header");
         headers.Add(name,line.Substring(colon+1).Trim());
       }
-      string host,type;
-      if(!headers.TryGetValue("Host",out host)||(host!="127.0.0.1:"+port&&host!="localhost:"+port)||headers.ContainsKey("Origin")||headers.ContainsKey("Transfer-Encoding")||headers.ContainsKey("Expect"))throw new UnauthorizedAccessException("Local RPC host/origin rejected");
-      if(!headers.TryGetValue("Content-Type",out type)||!type.Split(';')[0].Trim().Equals("application/json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Use application/json");
+      if(headers.ContainsKey("Transfer-Encoding")||headers.ContainsKey("Expect"))throw new InvalidDataException("Unsupported HTTP framing");
       return headers;
     }
     static async Task Reply(Stream stream,int status,object result,CancellationToken token){
       byte[] body=Encoding.UTF8.GetBytes(J.Encode(result));
       if(body.Length>Limit){status=413;body=Encoding.UTF8.GetBytes("{\"error\":\"response too large\"}");}
       var header=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+" Response\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: "+body.Length+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n");
-      await stream.WriteAsync(header,0,header.Length,token).ConfigureAwait(false);await stream.WriteAsync(body,0,body.Length,token).ConfigureAwait(false);
+      // Send header and body together. A bounded request body has already
+      // been drained before policy rejection, so close cannot reset unread data.
+      byte[] message=new byte[header.Length+body.Length];Buffer.BlockCopy(header,0,message,0,header.Length);Buffer.BlockCopy(body,0,message,header.Length,body.Length);
+      await stream.WriteAsync(message,0,message.Length,token).ConfigureAwait(false);await stream.FlushAsync(token).ConfigureAwait(false);
     }
-    async Task Serve(TcpClient client,string key,int port,CancellationToken cancellation){
+    async Task Serve(TcpClient client,int port,CancellationToken cancellation){
       using(client)using(var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation)){
         deadline.CancelAfter(20000);
         using(deadline.Token.Register(client.Close)){
@@ -100,6 +103,15 @@ namespace Baran {
             string length;int size;
             if(!headers.TryGetValue("Content-Length",out length)||!Int32.TryParse(length,NumberStyles.None,CultureInfo.InvariantCulture,out size)||size<1||size>Limit){await Reply(stream,400,J.Obj("error","Invalid content length"),deadline.Token).ConfigureAwait(false);return;}
             var bytes=new byte[size];await ReadExactly(stream,bytes,deadline.Token).ConfigureAwait(false);
+            string host,type;
+            if(!headers.TryGetValue("Host",out host)||(host!="127.0.0.1:"+port&&host!="localhost:"+port)||headers.ContainsKey("Origin")){
+              await Reply(stream,403,J.Obj("error","Invalid local RPC host or origin"),deadline.Token).ConfigureAwait(false);return;
+            }
+            if(!headers.TryGetValue("Content-Type",out type)||!type.Split(';')[0].Trim().Equals("application/json",StringComparison.OrdinalIgnoreCase)){
+              await Reply(stream,400,J.Obj("error","Use application/json"),deadline.Token).ConfigureAwait(false);return;
+            }
+            string key;lock(gate)key=secret;
+            deadline.Token.ThrowIfCancellationRequested();
             object request=null;try{request=J.Decode(new UTF8Encoding(false,true).GetString(bytes));}catch{}
             object id=J.Get(request,"id"),result;
             if(!(request is Dictionary<string,object>)||J.Str(request,"jsonrpc")!="2.0"||!J.Map(request).ContainsKey("id")||!(id==null||id is string||id is int||id is long||id is decimal))result=Failure(null,-32600,"Invalid request");

@@ -367,8 +367,10 @@ try {
   const freePort=createTcpServer();await new Promise(ok=>freePort.listen(0,'127.0.0.1',ok));const rpcPort=freePort.address().port;await new Promise(ok=>freePort.close(ok))
   const rpc=await invoke('connected','rpcConfigure',{enabled:true,port:rpcPort});assert.equal(rpc.running,true);assert.match(rpc.secret,/^[a-f0-9]{64}$/)
   const rpcCall=async(method,params=[],extra={})=>{
-    const response=await fetch(rpc.url,{method:'POST',headers:{'Content-Type':'application/json',...extra},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})})
-    return {status:response.status,body:await response.json()}
+    try{
+      const response=await fetch(rpc.url,{method:'POST',headers:{'Content-Type':'application/json',...extra},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})})
+      return {status:response.status,body:await response.json()}
+    }catch(error){throw new Error('RPC fixture '+method+(extra.Origin?' origin rejection':'')+' failed: '+error.message,{cause:error})}
   }
   assert.equal((await rpcCall('aria2.getVersion',['token:wrong'])).body.error.code,1)
   const key='token:'+rpc.secret
