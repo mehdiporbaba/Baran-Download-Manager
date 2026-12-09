@@ -24,13 +24,30 @@ const payload = Buffer.alloc(256 * 1024)
 const multiPayload = Buffer.alloc(2 * 1024 * 1024)
 let seeded = 0x125ad73b; for(let i=0;i<multiPayload.length;i++){seeded ^= seeded<<13;seeded ^= seeded>>>17;seeded ^= seeded<<5;multiPayload[i]=seeded&255}
 for (let i = 0; i < payload.length; i++) payload[i] = (i * 31 + i % 251) % 256
+const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
+const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
 const requests = []
 let remoteTorrentMetadata, origin, redirectReceived = [], budgetActive=0, budgetPeak=0, refusedAt=0, retriedAt=0;
 const redirectTarget=createServer((req,res)=>{redirectReceived.push(req.headers);res.writeHead(200,{'Content-Length':payload.length,'Content-Type':'application/octet-stream'});res.end(payload)})
 await new Promise(done=>redirectTarget.listen(0,'127.0.0.1',done))
 const otherOrigin=`http://127.0.0.1:${redirectTarget.address().port}`;
+const rateServer=createServer((req,res)=>{
+  const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||"");
+  const start=match?+match[1]:0,end=match?+match[2]:multiPayload.length-1;
+  if(end!==0&&!refusedAt){refusedAt=Date.now();res.writeHead(429,{"Retry-After":"1"});res.end();return}
+  if(end!==0&&!retriedAt)retriedAt=Date.now();
+  const headers={ETag:'"rate-only-fixture"',"Content-Length":end-start+1};if(match)headers["Content-Range"]="bytes "+start+"-"+end+"/"+multiPayload.length;
+  res.writeHead(match?206:200,headers);res.end(multiPayload.subarray(start,end+1));
+});
+await new Promise(done=>rateServer.listen(0,"127.0.0.1",done));
+const rateOrigin=`http://127.0.0.1:${rateServer.address().port}`;
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'] })
+  if(url.pathname.startsWith('/real-rar/')){
+    const name=decodeURIComponent(url.pathname.slice('/real-rar/'.length));const body=rarBodies.get(name);
+    if(!body){res.writeHead(404);res.end();return}
+    res.writeHead(200,{'Content-Length':body.length,'Content-Type':'application/octet-stream'});res.end(body);return
+  }
   if(url.pathname==='/redirect-private'){res.writeHead(302,{Location:otherOrigin+'/file'});res.end();return}
   if(url.pathname.startsWith('/budget-')){
     const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
@@ -310,6 +327,21 @@ try {
   assert.equal((await waitTask(noTool.id)).archiveVerification,'unverified_missing_tool')
   await invoke('updateSettings',{archiveToolPath:''})
   console.log('PASS native: archive-verdict process fixture, damaged staging preserved, missing tool/password/multipart explicit')
+  const real7z=join(process.env.ProgramFiles||'C:\\Program Files','7-Zip','7z.exe')
+  const have7z=await stat(real7z).then(s=>s.isFile(),()=>false);
+  if(have7z){
+    await invoke('updateSettings',{archiveToolPath:real7z});
+    const names=['Multi.Release.part1.rar','Multi.Release.part2.rar','Multi.Release.part3.rar'];
+    const added=[]; for(const name of names)added.push(await invoke('addDownload',{url:origin+'/real-rar/'+encodeURIComponent(name),kind:'http',fileName:name}));
+    for(const row of added) await waitTask(row.id,'completed',20000);
+    let verifiedSet=false;const until=Date.now()+20000;
+    while(Date.now()<until){const s=await invoke('snapshot');const members=s.tasks.filter(t=>added.some(a=>a.id===t.id));if(members.length===added.length&&members.every(t=>t.archiveVerification==='group_verified')){verifiedSet=true;break}await new Promise(done=>setTimeout(done,150))}
+    assert.ok(verifiedSet,'real multipart codec must verify '+names[0]);
+    await invoke('updateSettings',{archiveToolPath:''});
+    console.log('PASS native: actual 7-Zip verifies pinned multipart RAR set');
+  }else{
+    console.log('SKIP native: real 7-Zip unavailable; real RAR codec acceptance remains open');
+  }
   const redirected=await invoke('addDownload',{url:origin+'/redirect-private',kind:'http',fileName:'redirect-safe.bin',headers:{'X-Fixture-Secret':'local-test-only','Cookie':'fixture=private','Authorization':'Bearer fixture-only','Referer':origin+'/private'}});
   assert.deepEqual(await readFile((await waitTask(redirected.id)).filePath),payload);
   assert.ok(redirectReceived.length>=2);
@@ -319,7 +351,7 @@ try {
   const bounded=[]; for(let i=0;i<5;i++)bounded.push(await invoke('addDownload',{url:origin+'/budget-'+i,kind:'http',fileName:'budget-'+i+'.bin',connections:4}));
   for(const item of bounded)assert.deepEqual(await readFile((await waitTask(item.id,'completed',25000)).filePath),multiPayload)
   assert.ok(budgetPeak<=2,'shared host connection budget, including probes, must not be exceeded: '+budgetPeak)
-  const rate=await invoke('addDownload',{url:origin+'/budget-rate',kind:'http',fileName:'budget-rate.bin',connections:4})
+  const rate=await invoke('addDownload',{url:rateOrigin+'/budget-rate',kind:'http',fileName:'budget-rate.bin',connections:1})
   assert.deepEqual(await readFile((await waitTask(rate.id,'completed',25000)).filePath),multiPayload)
   assert.ok(refusedAt>0&&retriedAt-refusedAt>=950,'Retry-After must be respected')
   await invoke('updateSettings',{hostMaxConnections:16,maxConcurrent:2})
@@ -451,6 +483,7 @@ try {
   console.log('PASS native: scheduled HTTP torrent metadata respects time and web proxy before the local torrent engine starts')
 } finally {
   child.stdin.end(); const code = await Promise.race([exited, new Promise(done => setTimeout(() => { child.kill(); done(-1) }, 10000).unref())])
+  rateServer.closeAllConnections(); await new Promise(done=>rateServer.close(done));
   redirectTarget.closeAllConnections(); await new Promise(done=>redirectTarget.close(done));
   server.closeAllConnections(); await new Promise(done => server.close(done))
   proxy.closeAllConnections(); await new Promise(done => proxy.close(done))

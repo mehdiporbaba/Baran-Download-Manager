@@ -217,8 +217,9 @@
         "M:crates/extract/src/volumes.rs"
       ],
       "baran_target": "new ArchiveCoordinator",
-      "status": "planned",
-      "acceptance_fa": "RAR قدیمی و partN، ZIP spanned، 7z.001، نام همسان در پوشه/مبدأ دیگر؛ عدم اعلام خرابی برای مجموعه ناقص"
+      "status": "candidate-source",
+      "acceptance_fa": "RAR قدیمی و partN، ZIP spanned، 7z.001، نام همسان در پوشه/مبدأ دیگر؛ عدم اعلام خرابی برای مجموعه ناقص",
+      "evidence": "Coordinator verifies contiguous completed task-owned multipart sets in separate lane, origin/folder/name scope, file stamps, one result per generation; pinned MIT multipart RAR fixture tested if real 7-Zip installed. Atomic group pre-publication and other format acceptance remain open."
     },
     {
       "id": "I05",

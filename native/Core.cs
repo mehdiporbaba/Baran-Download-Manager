@@ -25,6 +25,9 @@ namespace Baran {
     readonly Dictionary<string, long> previous = new Dictionary<string, long>();
     readonly List<object> history = new List<object>();
     bool dirty; long saved; int ticking; bool closed;
+    readonly object archiveGate=new object();
+    readonly CancellationTokenSource archiveStop=new CancellationTokenSource();
+    Task archiveWork; long archivePoll;
     public Func<string, object[], Task<object>> Ui;
     public Action RevealBrowserImport;
     public string Runtime = "WebView2", Version = "2.1.4";
@@ -137,7 +140,8 @@ namespace Baran {
       catch (Exception error) { if (row.Cancel.IsCancellationRequested) MarkPaused(row); else Patch(row, J.Obj("status", "error", "error", error.Message, "speed", 0, "eta", 0, "connections", 0)); }
       finally { Save(); }
       if (J.Str(row.Data, "status") == "completed") {
-        bool uncheckedFile = !J.Bool(row.Data,"sizeVerified",true) || J.Str(row.Data,"archiveVerification").StartsWith("unverified",StringComparison.Ordinal);
+        string archive=J.Str(row.Data,"archiveVerification");
+        bool uncheckedFile = !J.Bool(row.Data,"sizeVerified",true) || archive.StartsWith("unverified",StringComparison.Ordinal) || archive=="group_damaged";
         Emit(J.Obj("type", "toast", "level", uncheckedFile ? "info" : "success", "message", (uncheckedFile ? "Downloaded (verification incomplete): " : "Completed: ") + J.Str(row.Data, "name")));
       }
     }
@@ -217,9 +221,33 @@ namespace Baran {
       }
       lock (gate) records.Remove(id); Emit(J.Obj("type", "task:remove", "id", id)); Save();
     }
+    void CheckArchiveSets(DownloadRecord[] tasks) {
+      lock(archiveGate) {
+        if(closed||archiveStop.IsCancellationRequested||(archiveWork!=null&&!archiveWork.IsCompleted)||J.Now()-archivePoll<3000)return;
+        archivePoll=J.Now();
+        archiveWork=Task.Run(async()=>{
+          try {
+            var settings=Store.Settings;
+            var set=ArchiveSet.Next(tasks,settings);
+            if(set==null)return;
+            string result=await ArchiveIntegrity.TestGroup(set.First,set.Size,settings,archiveStop.Token).ConfigureAwait(false);
+            if(!set.Unchanged(settings)||archiveStop.IsCancellationRequested)return;
+            string verdict=result=="verified"?"group_verified":result=="damaged"?"group_damaged":result;
+            lock(gate) {
+              if(closed||set.Rows.Any(row=>!records.ContainsKey(J.Str(row.Data,"id"))||!Object.ReferenceEquals(records[J.Str(row.Data,"id")],row)||J.Str(row.Data,"status")!="completed"))return;
+              foreach(var row in set.Rows)Patch(row,J.Obj("archiveVerification",verdict,"archiveGroupStamp",set.Stamp));
+              Save();
+            }
+            if(verdict=="group_damaged")Toast("error","Multipart archive test found damaged data; files were preserved.");
+            else if(verdict=="group_verified")Toast("info","Multipart archive set passed verification.");
+          }catch(OperationCanceledException){}catch(Exception){if(!closed)Toast("info","Multipart archive test could not be completed; files were preserved.");}
+        });
+      }
+    }
     async Task Tick() {
       if (closed) return; Schedule();
       long down = 0, up = 0; DownloadRecord[] tasks; lock (gate) tasks = records.Values.ToArray();
+      CheckArchiveSets(tasks);
       foreach (var row in tasks) {
         string id = J.Str(row.Data, "id"); long downloaded = J.Num(row.Data, "downloaded"), last;
         if (!previous.TryGetValue(id, out last)) last = downloaded;
@@ -372,10 +400,12 @@ namespace Baran {
     }
     public async Task Stop() {
       if (closed) return; closed = true; timer.Dispose(); Mobile.Dispose(); Inbox.CancelScan();
+      Task checking; lock(archiveGate){archiveStop.Cancel();checking=archiveWork;}
+      if(checking!=null)await checking.ConfigureAwait(false);
       DownloadRecord[] values; lock (gate) values = records.Values.ToArray();
       foreach (var row in values) if (row.Cancel != null) row.Cancel.Cancel();
       await Task.WhenAll(values.Where(row => row.Work != null).Select(row => row.Work)).ConfigureAwait(false);
-      Save(); Inbox.Dispose(); Torrent.Dispose(); Network.Dispose();
+      Save(); Inbox.Dispose(); Torrent.Dispose(); Network.Dispose(); archiveStop.Dispose();
     }
     public void Dispose() { Stop().GetAwaiter().GetResult(); }
   }

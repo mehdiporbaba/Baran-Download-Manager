@@ -7,9 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace Baran {
-  // Stage-one archive test: read-only, before publication of a single direct-download archive.
-  // Multipart groups need a separate coordinator; never call an incomplete set damaged merely
-  // because its siblings are not present. No PATH/CWD lookup or automatic tool download.
+  // Read-only single archive checks and explicitly known multipart sets.
+  // No PATH/CWD lookup or automatic tool download.
   public static class ArchiveIntegrity {
     static readonly SemaphoreSlim testing = new SemaphoreSlim(1,1);
     static bool Multipart(string name) { return Regex.IsMatch(name, @"(?:\.part\d+\.rar|\.(?:zip|7z)\.\d{3,}|\.r\d{2,}|\.z\d{2,})$", RegexOptions.IgnoreCase); }
@@ -25,7 +24,7 @@ namespace Baran {
           !Path.GetFullPath(path).StartsWith(@"\\");
       } catch { return false; }
     }
-    static string Tool(object settings) {
+    internal static string Tool(object settings) {
       string chosen = J.Str(settings, "archiveToolPath");
       if (chosen.Length > 0) return ValidToolPath(chosen) && File.Exists(chosen) ? Path.GetFullPath(chosen) : "";
       foreach (var dir in new [] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }) {
@@ -58,15 +57,41 @@ namespace Baran {
       if (code == 2 && (msg.Contains("crc failed") || msg.Contains("data error") || msg.Contains("headers error") || msg.Contains("unexpected end") || msg.Contains("can not open") && msg.Contains("archive") || msg.Contains("is not archive"))) return "damaged";
       return "unverified_tool_error";
     }
+    static bool HeaderIndicatesVolume(string part,string final) {
+      string ext=Path.GetExtension(final).ToLowerInvariant();
+      if(ext!=".rar"&&ext!=".zip") return false;
+      using(var stream=File.OpenRead(part)) {
+        if(ext==".rar") {
+          byte[] bytes=new byte[13]; int count=stream.Read(bytes,0,bytes.Length);
+          return count==13&&bytes[0]==0x52&&bytes[1]==0x61&&bytes[2]==0x72&&bytes[3]==0x21&&bytes[4]==0x1a&&bytes[5]==0x07&&bytes[6]==0&&bytes[9]==0x73&&(bytes[10]&1)!=0;
+        }
+        int n=(int)Math.Min(65557,stream.Length); byte[] tail=new byte[n];
+        stream.Position=stream.Length-n; int read=0; while(read<n){int got=stream.Read(tail,read,n-read);if(got==0)break;read+=got;}
+        for(int i=read-22;i>=0;i--) if(tail[i]==0x50&&tail[i+1]==0x4b&&tail[i+2]==0x05&&tail[i+3]==0x06) {
+          int comment=tail[i+20]|tail[i+21]<<8;
+          if(i+22+comment!=read) continue;
+          return (tail[i+4]|tail[i+5]|tail[i+6]|tail[i+7])!=0;
+        }
+      }
+      return false;
+    }
     public static async Task<string> Test(string part, string final, object settings, CancellationToken token) {
       if (!J.Bool(settings,"archiveTestEnabled",true)) return "unverified_disabled";
-      if (Multipart(final) || File.Exists(Path.ChangeExtension(final,".r00")) || File.Exists(Path.ChangeExtension(final,".z01")) || File.Exists(final+".001")) return "unverified_multipart";
+      if (Multipart(final) || HeaderIndicatesVolume(part,final) || File.Exists(Path.ChangeExtension(final,".r00")) || File.Exists(Path.ChangeExtension(final,".z01")) || File.Exists(final+".001")) return "unverified_multipart";
       if (new FileInfo(part).Length > J.Num(settings,"archiveTestMaxMiB",4096) * 1048576L) return "unverified_limit";
+      return await TestTool(part,final,settings,token,false).ConfigureAwait(false);
+    }
+    public static async Task<string> TestGroup(string first,long total,object settings,CancellationToken token) {
+      if(!J.Bool(settings,"archiveTestEnabled",true)) return "unverified_disabled";
+      if(total>J.Num(settings,"archiveTestMaxMiB",4096)*1048576L) return "unverified_limit";
+      return await TestTool(first,first,settings,token,true).ConfigureAwait(false);
+    }
+    static async Task<string> TestTool(string part,string final,object settings,CancellationToken token,bool group) {
       string tool = Tool(settings);
       if (tool.Length == 0) return "unverified_missing_tool";
       await testing.WaitAsync(token).ConfigureAwait(false);
       try {
-        var info = new ProcessStartInfo(tool, "t " + Format(part,final) + " -y -bd -bso0 -bse2 -bsp0 -p -sccUTF-8 -- " + J.Quote(Path.GetFullPath(part))) {
+        var info = new ProcessStartInfo(tool, "t " + (group?"":Format(part,final)) + " -y -bd -bso0 -bse2 -bsp0 -p -sccUTF-8 -- " + J.Quote(Path.GetFullPath(part))) {
           UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=Path.GetDirectoryName(tool),
           RedirectStandardInput=true, RedirectStandardOutput=true, RedirectStandardError=true,
           StandardOutputEncoding=Encoding.UTF8, StandardErrorEncoding=Encoding.UTF8
@@ -84,7 +109,9 @@ namespace Baran {
             int code = await done.Task.ConfigureAwait(false); process.WaitForExit();
             token.ThrowIfCancellationRequested();
             if (limit.IsCancellationRequested) return "unverified_tool_error";
-            return Classify(code, diagnostic.ToString());
+            string report=diagnostic.ToString();
+            if(group && code!=0 && (report.IndexOf("unexpected end",StringComparison.OrdinalIgnoreCase)>=0 || report.IndexOf("missing volume",StringComparison.OrdinalIgnoreCase)>=0)) return "unverified_multipart";
+            return Classify(code, report);
           }
         }
       } catch (OperationCanceledException) { token.ThrowIfCancellationRequested(); return "unverified_tool_error"; }

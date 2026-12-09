@@ -9,6 +9,8 @@ export function integrityNotices(task: DownloadTask, lang: string): string[] {
   if (task.webMarkStatus === 'unavailable') result.push(fa ? 'ثبت نشان منشأ اینترنت ممکن نبود' : 'Internet provenance mark unavailable')
   const labels: Record<string, [string,string]> = {
     verified: ['سلامت ساختار آرشیو بررسی شد', 'Archive tested'],
+    group_verified: ['مجموعهٔ آرشیو چندپارته بررسی شد', 'Multipart archive set tested'],
+    group_damaged: ['مجموعهٔ آرشیو معیوب؛ فایل‌ها حفظ شدند', 'Damaged multipart set; files kept'],
     damaged: ['آرشیو معیوب؛ فایل موقت حفظ شد', 'Damaged archive; partial kept'],
     unverified_missing_tool: ['آرشیو بررسی نشد؛ 7-Zip نصب نیست', 'Archive unchecked: 7-Zip missing'],
     unverified_multipart: ['آرشیو چندپارته؛ بررسی مجموعه باقی است', 'Multipart archive: set unchecked'],
