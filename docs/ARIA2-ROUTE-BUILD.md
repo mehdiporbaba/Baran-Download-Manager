@@ -44,6 +44,12 @@ The route gate is responsible for actual DNS/peer/tracker/listener source observ
 
 The native packaging job may consume the successful artifact from the same workflow commit, validate its source correspondence and generate `AriaRouteBuildPin` constants for the manifest, upstream commit and patch. The application must validate those compiled pins and the live RPC protocol before submitting a route-bound torrent. An editable manifest by itself does not enable the transport.
 
+## Verified integrated candidate
+
+Source `3594151229bdbafba513c70f58f6fecefb070fdb` passed [the combined Windows pipeline](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939024): transport job `148621453612` and application job `148623150650`. Exact compilation-cache reuse was verified, followed by 44 parser checks, actual socket/DNS/peer/tracker/DHT/listener tests, two byte-exact private swarm transfers and strict TLS refusal with zero AIA/CDP retrieval. The packaged app then passed 46 route-policy assertions using the real pinned engine. The complete application, integration, checksum and artifact gates passed.
+
+The accepted manifest digest is `cfac8840a5ec487e30b90d9bc511235b94bbb74284e9fde84fb0829171a512d3`; the engine digest is `9772401b8fd4d086e13df323d7419a62316a35679895dc4d43c3f90c044da7df`. The same-run artifact and its proof are validated by `native/aria2-package.ps1` before it generates compile-time pins. This is one-adapter CI evidence; physical dual-uplink/public-swarm/interface-loss acceptance and release publication remain separate.
+
 ## Primary build references
 
 - [aria2 1.37.0 build instructions](https://github.com/aria2/aria2/blob/02f2d0d8472b3c38c29b4dba8c75ebd5fdd2899a/README.rst): static builds, c-ares, Expat and Windows TLS.
