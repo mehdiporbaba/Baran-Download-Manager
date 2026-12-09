@@ -211,7 +211,7 @@ namespace Baran {
         if (source.Length > 48 * 1024 * 1024) throw new Exception("Torrent file exceeds 32 MB");
         if (source.Length > 0) { string folder = Path.Combine(Store.Root, "torrent-inputs"); Directory.CreateDirectory(folder); string file = Path.Combine(folder, id + ".torrent"); File.WriteAllBytes(file, Convert.FromBase64String(source)); meta["torrentFile"] = file; if (url.Length == 0) data["url"] = "file:" + file; }
         else if (File.Exists(url)) { if (new FileInfo(url).Length > 32 * 1024 * 1024) throw new Exception("Torrent file exceeds 32 MB"); string folder = Path.Combine(Store.Root, "torrent-inputs"); Directory.CreateDirectory(folder); string file = Path.Combine(folder, id + ".torrent"); File.Copy(url, file); meta["torrentFile"] = file; }
-        data["torrent"] = meta; data["fileIndices"] = J.Get(input, "fileIndices");
+        data["torrent"] = meta; data["fileIndices"] = Torrents.FileIndices(J.Get(input,"fileIndices"));data["seedMinutes"]=Torrents.SeedMinutes(input,Store.Settings);data["seedRatioPercent"]=Torrents.SeedRatio(input,Store.Settings);
       }
       lock (gate) { data["order"] = records.Count == 0 ? 1 : records.Values.Max(row => J.Num(row.Data, "order")) + 1; records[id] = new DownloadRecord(data); dirty = true; }
       Emit(J.Obj("type", "task:add", "task", data)); Save(); Schedule(); return data;
@@ -505,8 +505,19 @@ namespace Baran {
       switch (action) {
         case "status": return ConnectedStatus();
         case "installTool": {
-          await ToolInstaller.Install(J.Str(input, "name"), Store, Network).ConfigureAwait(false);
+          await Media.InstallManaged(J.Str(input,"name")).ConfigureAwait(false);
           Emit(J.Obj("type", "stats", "stats", Stats())); return J.Obj("ok", true);
+        }
+        case "rollbackTool": await Media.InstallManaged(J.Str(input,"name"),true).ConfigureAwait(false);Emit(J.Obj("type","stats","stats",Stats()));return J.Obj("ok",true);
+        case "galleryPreview": return await Media.GalleryPreview(J.Str(input,"url")).ConfigureAwait(false);
+        case "galleryCollect": {
+          var assets=Media.GallerySelection(J.Str(input,"previewId"),J.Get(input,"ids"));
+          int count=Inbox.Add(assets.Select(a=>J.Str(a,"url")),"public-gallery");
+          foreach(var item in Inbox.List()){
+            var asset=assets.FirstOrDefault(a=>J.Str(a,"url")==J.Str(item,"url"));
+            if(asset!=null)Inbox.Patch(J.Str(item,"id"),J.Obj("fileName",J.Str(asset,"fileName")));
+          }
+          return J.Obj("added",count);
         }
         case "openChromiumExtensionFolder": return await Ui("openChromiumExtensionFolder", new object[0]).ConfigureAwait(false);
         case "debridSave": debrid.Save(J.Str(input, "provider", "real-debrid"), J.Str(input, "token").Trim()); return ConnectedStatus();

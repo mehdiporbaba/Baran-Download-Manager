@@ -18,6 +18,7 @@ namespace Baran {
     public bool Ready { get { return process != null && !process.HasExited; } }
     public Torrents(StateStore state, string root, bool test) { store = state; executable = Path.Combine(root, "bin", "aria2c.exe"); testing = test; }
     public async Task Start() {
+      if(J.List(J.Get(store.Settings,"fusionRoutes")).Length>0)throw new InvalidOperationException("Torrent peers are blocked in HTTP fusion mode");
       if (J.Str(store.Settings, "vpnInterfaceId").Length > 0) throw new Exception("Torrents are blocked while VPN HTTP binding is enabled; peer and DNS binding is not yet supported");
       await startGate.WaitAsync().ConfigureAwait(false);
       try {
@@ -62,11 +63,28 @@ namespace Baran {
       }
     }
     public async Task Limits() { if (Ready) await Rpc("changeGlobalOption", J.Obj("max-overall-download-limit", J.Num(store.Settings, "torrentDownloadLimit").ToString(), "max-overall-upload-limit", J.Num(store.Settings, "torrentUploadLimit").ToString())).ConfigureAwait(false); }
+    public static int[] FileIndices(object raw){
+      if(raw==null)return new int[0];
+      if(!(raw is object[])&&!(raw is System.Collections.ArrayList)&&!(raw is int[]))throw new ArgumentException("Expected torrent file indices");
+      var values=raw is int[]?((int[])raw).Cast<object>().ToArray():J.List(raw);
+      if(values.Length>4096)throw new ArgumentException("At most 4096 torrent file selections");
+      var result=new List<int>();
+      foreach(var value in values){long n;if(!Int64.TryParse(Convert.ToString(value),out n)||n<0||n>99999)throw new ArgumentException("Invalid torrent file index");result.Add((int)n);}
+      return result.Distinct().OrderBy(x=>x).ToArray();
+    }
+    public static long SeedMinutes(object input,object settings){
+      long n=J.Num(input,"seedMinutes",J.Bool(settings,"seedAfterComplete")?Int32.MaxValue:0);
+      if(n<0||(n>525600&&n!=Int32.MaxValue))throw new ArgumentException("Invalid torrent seeding duration");return n;
+    }
+    public static long SeedRatio(object input,object settings){
+      long n=J.Num(input,"seedRatioPercent",0);
+      if(n<0||n>10000)throw new ArgumentException("Invalid torrent seed ratio");return n;
+    }
     public async Task<string> Add(DownloadRecord record) {
       await Start().ConfigureAwait(false);
-      var options = J.Obj("dir", J.Str(record.Data, "dir"), "seed-time", J.Bool(store.Settings, "seedAfterComplete") ? "2147483647" : "0", "seed-ratio", "0", "bt-save-metadata", "true", "bt-prioritize-piece", J.Bool(J.Get(record.Data, "torrent"), "sequential", true) ? "head=64M,tail=1M" : "");
-      object[] indices = J.List(J.Get(record.Data, "fileIndices"));
-      if (indices.Length > 0) options["select-file"] = String.Join(",", indices.Select(i => (Convert.ToInt32(i) + 1).ToString()));
+      var options = J.Obj("dir", J.Str(record.Data, "dir"), "seed-time", SeedMinutes(record.Data,store.Settings).ToString(System.Globalization.CultureInfo.InvariantCulture), "seed-ratio", (SeedRatio(record.Data,store.Settings)/100.0).ToString(System.Globalization.CultureInfo.InvariantCulture), "bt-save-metadata", "true", "bt-prioritize-piece", J.Bool(J.Get(record.Data, "torrent"), "sequential", true) ? "head=64M,tail=1M" : "");
+      var indices=FileIndices(J.Get(record.Data,"fileIndices"));
+      if(indices.Length>0)options["select-file"]=String.Join(",",indices.Select(i=>(i+1).ToString()));
       var torrent = J.Get(record.Data, "torrent"); string file = J.Str(torrent, "torrentFile");
       string gid;
       if (!String.IsNullOrEmpty(file) && File.Exists(file)) gid = Convert.ToString(await Rpc("addTorrent", Convert.ToBase64String(File.ReadAllBytes(file)), new object[0], options).ConfigureAwait(false));

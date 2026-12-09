@@ -78,11 +78,15 @@ export function AddDownloadModal(): React.JSX.Element {
   const [queueId,setQueueId] = useState('main')
   const [priority,setPriority] = useState(0)
   const [subtitles, setSubtitles] = useState(false)
+  const [subtitleLanguages,setSubtitleLanguages]=useState('')
+  const [embedChapters,setEmbedChapters]=useState(false)
   const [embedThumb, setEmbedThumb] = useState(false)
   const [torrentPath, setTorrentPath] = useState<string | null>(null)
   const [torrentData, setTorrentData] = useState<string | null>(null)
   const [torrentName, setTorrentName] = useState('')
   const [sequential, setSequential] = useState(true)
+  const [seedMinutes,setSeedMinutes]=useState(0)
+  const [seedRatio,setSeedRatio]=useState(0)
   const [dragOver, setDragOver] = useState(false)
   const [scheduleAt, setScheduleAt] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -111,11 +115,13 @@ export function AddDownloadModal(): React.JSX.Element {
     setQueueId('main')
     setPriority(0)
     setSubtitles(false)
+    setSubtitleLanguages('');setEmbedChapters(false)
     setEmbedThumb(false)
     setTorrentPath(null)
     setTorrentData(null)
     setTorrentName('')
     setSequential(true)
+    setSeedMinutes(settings.seedAfterComplete?1440:0);setSeedRatio(settings.seedAfterComplete?100:0)
     setScheduleAt('')
     setDir(settings.downloadDir)
     setUseDestinationRules(false)
@@ -359,7 +365,7 @@ export function AddDownloadModal(): React.JSX.Element {
             quality: option.label,
             audioOnly,
             audioFormat: audioOnly && option.ext === 'mp3' ? 'mp3' : undefined,
-            subtitles,
+            subtitles, subtitleLanguages,embedChapters,
             thumbnail: embedThumb,
             videoId: videoIdFrom(yt.url),
             duration: yt.duration,
@@ -381,7 +387,8 @@ export function AddDownloadModal(): React.JSX.Element {
           data: !torrentPath && !magnet.trim() ? torrentData || undefined : undefined,
           name: torrentName || undefined,
           dir,
-          sequential
+          sequential,
+          ...(window.pulse.connected?{seedMinutes,seedRatioPercent:seedRatio}:{})
         })
         finish(task.id)
       }
@@ -802,6 +809,9 @@ export function AddDownloadModal(): React.JSX.Element {
                     />
                     {t.add.thumbnail}
                   </label>
+                  {subtitles&&<label className="text-xs">{lang==='fa'?'زبان زیرنویس':'Subtitle languages'}<input dir="ltr" className="field px-2 py-1 w-32" placeholder="en,fa" value={subtitleLanguages} onChange={e=>setSubtitleLanguages(e.target.value)}/></label>}
+                  <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={embedChapters} onChange={e=>setEmbedChapters(e.target.checked)}/>{lang==='fa'?'درج فصل‌ها (FFmpeg)':'Embed chapters (FFmpeg)'}</label>
+                  {yt.chapters&&yt.chapters.length>0&&<details className="basis-full text-xs"><summary>{lang==='fa'?'فصل‌های رسانه':'Media chapters'} ({yt.chapters.length})</summary>{yt.chapters.map((chapter,i)=><div key={i} dir="auto">{chapter.start}s – {chapter.end}s · {chapter.title}</div>)}</details>}
                   {selectedOption?.audioOnly ? (
                     <span className="chip border-warn/25! text-[9px]! text-warn!">{t.add.audioOnly}</span>
                   ) : null}
@@ -908,6 +918,7 @@ export function AddDownloadModal(): React.JSX.Element {
         ) : null}
       </div>
 
+      {window.pulse.connected&&tab==='torrent'&&<div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-2 text-xs"><label>{lang==='fa'?'سقف زمان سید (دقیقه)':'Seed time (min)'}<input type="number" min={0} max={525600} className="field ms-2 w-24 px-2 py-1" value={seedMinutes} onChange={e=>setSeedMinutes(Number(e.target.value))}/></label><label>{lang==='fa'?'نسبت سید (%)':'Seed ratio (%)'}<input type="number" min={0} max={10000} className="field ms-2 w-24 px-2 py-1" value={seedRatio} onChange={e=>setSeedRatio(Number(e.target.value))}/></label></div>}
       {window.pulse.connected&&<div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-line px-6 py-2 text-xs"><label className="flex items-center gap-2">{lang==='fa'?'صف دانلود':'Queue'}<select className="field px-2 py-1" value={queueId} onChange={e=>setQueueId(e.target.value)}><option value="main">{lang==='fa'?'صف اصلی':'Main queue'}</option>{(settings.queueRules??[]).map(q=><option key={q.id} value={q.id}>{q.name}</option>)}</select></label><label className="flex items-center gap-2">{lang==='fa'?'اولویت':'Priority'}<select className="field px-2 py-1" value={priority} onChange={e=>setPriority(Number(e.target.value))}><option value={-5}>{lang==='fa'?'کم':'Low'}</option><option value={0}>{lang==='fa'?'عادی':'Normal'}</option><option value={5}>{lang==='fa'?'زیاد':'High'}</option></select></label></div>}
       <div className="shrink-0 border-t border-line/70 px-6 py-2"><ScheduleField value={scheduleAt} onChange={setScheduleAt} fa={lang === 'fa'} /></div>
       <div className="flex shrink-0 items-center gap-2 border-t border-line/70 bg-panel/60 px-6 py-3">

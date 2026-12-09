@@ -88,5 +88,19 @@ class AdvancedFixture {
     using (var zip = ZipFile.Open(archive, ZipArchiveMode.Update)) zip.CreateEntry("other/ffmpeg.exe");
     bad = false; try { ToolInstaller.Extract(archive, stage, new [] { "ffmpeg.exe" }); } catch { bad = true; } Assert(bad, "Reject duplicate executable entries");
     Console.WriteLine("PASS advanced: digest verification and constrained ZIP extraction, missing/duplicate entry rejection");
+    string managedRoot=Path.Combine(root,"managed-test"),one=Path.Combine(root,"managed-one"),two=Path.Combine(root,"managed-two");
+    var managedState=new StateStore(managedRoot);string managed=Path.Combine(managedRoot,"bin");
+    Directory.CreateDirectory(one);Directory.CreateDirectory(two);
+    File.WriteAllText(Path.Combine(one,"yt-dlp.exe"),"MZ-old");File.WriteAllText(Path.Combine(two,"yt-dlp.exe"),"MZ-new");
+    ToolInstaller.Publish(one,managed,"yt-dlp",J.Obj("version","1"));
+    ToolInstaller.Publish(two,managed,"yt-dlp",J.Obj("version","2"));
+    Assert(File.ReadAllText(ToolInstaller.ActiveBinary(managedState,"yt-dlp"))=="MZ-new","New managed generation");
+    await ToolInstaller.Rollback("yt-dlp",managedState);
+    Assert(File.ReadAllText(ToolInstaller.ActiveBinary(managedState,"yt-dlp"))=="MZ-old","Previous managed generation restored");
+    Assert(Media.SubtitleLanguages("en,fa,en")=="en,fa","Literal subtitle selection");
+    bool invalidLanguage=false;try{Media.SubtitleLanguages("all.*");}catch(ArgumentException){invalidLanguage=true;}Assert(invalidLanguage,"Reject subtitle regex");
+    Assert(Torrents.FileIndices(new object[]{2,0,2}).SequenceEqual(new[]{0,2}),"Unique torrent file indices");
+    bool invalidIndex=false;try{Torrents.FileIndices(new object[]{-1});}catch(ArgumentException){invalidIndex=true;}Assert(invalidIndex,"Reject negative torrent index");
+    Console.WriteLine("PASS advanced: atomic managed tool generations and rollback, literal subtitles, validated torrent selection");
   }
 }

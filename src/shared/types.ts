@@ -116,6 +116,8 @@ export interface YoutubeMeta {
   audioOnly?: boolean
   audioFormat?: 'm4a' | 'mp3'
   subtitles?: boolean
+  subtitleLanguages?: string
+  embedChapters?: boolean
   embedThumbnail?: boolean
   videoId?: string
   playlist?: boolean
@@ -154,6 +156,7 @@ export interface YoutubeProbe {
   isPlaylist: boolean
   playlistCount?: number
   entries?: Array<{ url: string; title: string; duration?: number; thumbnail?: string; index: number }>
+  chapters?: Array<{title:string;start:number;end:number}>
   formats: YoutubeFormatOption[]
 }
 
@@ -291,6 +294,8 @@ export interface AddDownloadInput {
     audioOnly?: boolean
     audioFormat?: 'm4a' | 'mp3'
     subtitles?: boolean
+    subtitleLanguages?: string
+    embedChapters?: boolean
     thumbnail?: boolean
     videoId?: string
     duration?: number
@@ -368,6 +373,8 @@ export interface AddTorrentInput {
   name?: string
   dir?: string
   sequential?: boolean
+  seedMinutes?: number
+  seedRatioPercent?: number
   fileIndices?: number[]
 }
 
