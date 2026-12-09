@@ -558,6 +558,44 @@ try {
   const digestDate=await invoke('addDownload',{url:origin+'/date-bound-digest',kind:'http',fileName:'date-digest.bin',connections:3})
   const digestDateDone=await waitTask(digestDate.id);assert.equal(digestDateDone.validatorMode,'date-sha256');assert.equal(digestDateDone.checksum,dateHash)
   console.log('PASS native: Last-Modified range resume only with pinned whole-file SHA-256, changed dates refused, no-hash fallback, probe elapsed time')
+  const feedMagnet='magnet:?xt=urn:btih:'+'1'.repeat(40)
+  const feedServer=createServer((req,res)=>{
+    res.setHeader('Content-Type','application/xml')
+    if(req.url==='/bad'){res.end('<!DOCTYPE rss [<!ENTITY x SYSTEM "file:///C:/Windows/win.ini">]><rss><channel><item><title>&x;</title></item></channel></rss>');return}
+    if(req.url==='/atom'){res.end('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Episode Atom</title><link rel="enclosure" href="'+feedMagnet+'"/></entry></feed>');return}
+    res.end('<rss version="2.0"><channel><item><title>Episode 1</title><link>'+feedMagnet+'</link></item><item><title>Episode Sample</title><link>magnet:?xt=urn:btih:'+'2'.repeat(40)+'</link></item><item><title>Other</title><link>magnet:?xt=urn:btih:'+'3'.repeat(40)+'</link></item><item><title>Episode Outside</title><link>https://example.invalid/a.torrent</link></item></channel></rss>')
+  })
+  await new Promise(ok=>feedServer.listen(0,'127.0.0.1',ok))
+  try{
+    const feedOrigin='http://127.0.0.1:'+feedServer.address().port
+    const preview=await invoke('connected','feedPreview',{url:feedOrigin+'/rss'});assert.equal(preview.length,3)
+    const atom=await invoke('connected','feedPreview',{url:feedOrigin+'/atom'});assert.equal(atom[0].uri,feedMagnet)
+    await assert.rejects(invoke('connected','feedPreview',{url:feedOrigin+'/bad'}))
+    const sq={id:'subscription-fixture',name:'Subscription fixture',enabled:false,maxConcurrent:1,days:127,startMinute:0,endMinute:0}
+    await invoke('connected','queueSave',sq)
+    const rule={id:'fixture-feed',name:'Fixture',url:feedOrigin+'/rss',include:'Episode',exclude:'Sample',queueId:sq.id,enabled:true,interval:15}
+    await assert.rejects(invoke('connected','feedRulesSave',{rules:[{...rule,include:''}]}),/include phrase/)
+    await invoke('connected','feedRulesSave',{rules:[rule]})
+    await invoke('connected','subscriptionScan')
+    const watchFolder=join(profile,'watch-fixture');await mkdir(watchFolder)
+    const metainfo=Buffer.concat([Buffer.from('d4:infod6:lengthi1e4:name11:fixture.bin12:piece lengthi16384e6:pieces20:'),createHash('sha1').update(Buffer.from([1])).digest(),Buffer.from('ee')])
+    await writeFile(join(watchFolder,'fixture.torrent'),metainfo)
+    await writeFile(join(watchFolder,'duplicate.torrent'),metainfo)
+    await new Promise(ok=>setTimeout(ok,2200))
+    await invoke('connected','torrentWatchSave',{folder:watchFolder,queueId:sq.id,enabled:true})
+    await invoke('connected','subscriptionScan')
+    await invoke('connected','subscriptionScan')
+    const state=await invoke('snapshot')
+    const imported=state.tasks.filter(x=>x.queueId===sq.id)
+    assert.equal(imported.length,2)
+    assert.ok(imported.every(x=>x.status==='queued'&&x.subscriptionKey))
+    assert.ok(imported.some(x=>x.url===feedMagnet))
+    assert.equal((await invoke('connected','subscriptionStatus')).seen,2)
+    assert.deepEqual(await readFile(join(watchFolder,'fixture.torrent')),metainfo)
+    await invoke('connected','feedRulesSave',{rules:[]})
+    await invoke('connected','torrentWatchSave',{folder:watchFolder,queueId:sq.id,enabled:false})
+    console.log('PASS native: RSS/Atom preview, DTD blocked, opt-in literal feed rules, held queue and watch-folder infohash dedup with source retained')
+  }finally{feedServer.closeAllConnections();await new Promise(ok=>feedServer.close(ok))}
   const remoteZip={url:origin+'/zip-candidate.zip'}
   zipReadBytes=0;const directory=await invoke('connected','zipPreview',remoteZip)
   assert.equal(directory.entries.length,4)

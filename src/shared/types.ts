@@ -39,7 +39,13 @@ export interface DownloadQueueRule {
 
 export interface SiteRule { origin: string; maxConnections: number; userAgent: string; accept: string; acceptLanguage: string; referer: string; proxy: string }
 
+export interface FeedRule {
+  id: string; name: string; url: string; include: string; exclude: string; queueId: string; enabled: boolean; interval: number
+}
+export interface TorrentWatch {folder: string; queueId: string; enabled: boolean}
 export interface Settings {
+  feedRules?: FeedRule[]
+  torrentWatch?: TorrentWatch
   downloadDir: string
   maxConcurrent: number
   connections: number

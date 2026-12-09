@@ -12,7 +12,7 @@ namespace Baran {
     const string Field = "_baranProtectedV1";
     static readonly string[] TaskFields = {"url","finalUrl","headers","mirrors","thumbnail","youtube","error"};
     static readonly string[] LinkFields = {"url","finalUrl","source","headers","error"};
-    static readonly string[] SettingFields = {"githubToken","proxy","cookiesFile","siteRules"};
+    static readonly string[] SettingFields = {"githubToken","proxy","cookiesFile","siteRules","feedRules","torrentWatch"};
     static readonly string[] PartFields = {"finalUrl"};
     static readonly object gate = new object();
     static readonly Dictionary<string,Tuple<string,string>> cache = new Dictionary<string,Tuple<string,string>>();

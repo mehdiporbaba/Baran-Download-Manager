@@ -21,6 +21,7 @@ namespace Baran {
     readonly HttpDownload http;
     readonly FtpTransport ftp;
     readonly ZipWorkbench zip;
+    readonly SubscriptionMonitor subscriptions;
     readonly RateLimiter throttle = new RateLimiter();
     readonly Dictionary<string, DownloadRecord> records = new Dictionary<string, DownloadRecord>();
     readonly object gate = new object();
@@ -54,6 +55,7 @@ namespace Baran {
         if (J.Str(data, "kind") == "torrent") { var meta = new Dictionary<string, object>(J.Map(J.Get(data, "torrent"))); meta["seeding"] = false; meta["uploadSpeed"] = 0; data["torrent"] = meta; data.Remove("nativeGid"); }
         records[J.Str(data, "id")] = new DownloadRecord(data);
       }
+      subscriptions=new SubscriptionMonitor(Store,Network,EnqueueSubscription,SubscriptionsAllowed);
       timer = new Timer(state => { if (Interlocked.Exchange(ref ticking, 1) == 0) Task.Run(async () => { try { await Tick().ConfigureAwait(false); } catch (Exception error) { Toast("error", error.Message); } finally { Interlocked.Exchange(ref ticking, 0); } }); }, null, 1000, 1000);
       SyncWake(); SyncAutomation();
     }
@@ -122,7 +124,13 @@ namespace Baran {
       if (hash.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(hash, "^[a-f0-9]{64}$")) throw new Exception("Enter a complete 64-character SHA-256 digest");
       return hash;
     }
-    public Dictionary<string, object> Add(object input, bool torrent = false) {
+    bool SubscriptionsAllowed(){return !closed&&!routingChanging&&!Network.Vpn.Enabled&&!Network.Fusion.Enabled&&J.Str(Store.Settings,"proxyMode")=="direct";}
+    bool EnqueueSubscription(object input,string key){lock(gate){
+      if(!SubscriptionsAllowed()||!QueueRule.Book(Store.Settings).ContainsKey(J.Str(input,"queueId","main")))throw new InvalidOperationException("Subscription route or queue changed");
+      if(records.Values.Any(r=>J.Str(r.Data,"subscriptionKey")==key))return false;
+      Add(input,true,key);return true;
+    }}
+    public Dictionary<string, object> Add(object input, bool torrent = false, string subscriptionKey = null) {
       if ((Network.Vpn.Enabled || Network.Fusion.Enabled) && (torrent || new [] { "youtube" }.Contains(J.Str(input, "kind")) || MediaUrlSafe(J.Str(input, "url")))) throw new Exception("Only HTTP downloads are available while VPN interface binding is enabled");
       long? start = StartAt(input); string url = J.Str(input, torrent ? "uri" : "url").Trim();
       string kind = torrent ? "torrent" : J.Str(input, "kind", "auto");
@@ -149,6 +157,7 @@ namespace Baran {
       var data = J.Obj("id", id, "kind", kind, "url", url, "name", J.Str(input, "title", name), "fileName", name, "dir", directory,
         "status", "queued", "size", 0, "downloaded", 0, "speed", 0, "eta", 0, "connections", 0, "createdAt", J.Now(), "updatedAt", J.Now(),
         "category", Category(name), "headers", J.Get(input, "headers"), "maxConnections", J.Num(input, "connections", J.Num(Store.Settings, "connections")), "thumbnail", J.Get(input, "thumbnail"), "startAt", start, "speedLimit", speedLimit, "expectedSha256", expectedHash, "mirrors",mirrors,"queueId",queueId,"priority",priority);
+      if(subscriptionKey!=null)data["subscriptionKey"]=subscriptionKey;
       if (kind == "youtube") { var youtube = new Dictionary<string, object>(J.Map(J.Get(input, "youtube"))); youtube["formatId"] = J.Get(youtube, "selector"); youtube["embedThumbnail"] = J.Bool(youtube, "thumbnail"); data["youtube"] = youtube; }
       if (torrent) {
         var meta = J.Obj("infoHash", "", "peers", 0, "seeds", 0, "uploadSpeed", 0, "uploaded", 0, "ratio", 0, "files", new object[0], "sequential", J.Bool(input, "sequential", true), "seeding", false);
@@ -329,6 +338,7 @@ namespace Baran {
     }
     async Task Tick() {
       if(closed)return;
+      subscriptions.Tick();
       if(!Network.Usage.Exhausted)lock(gate){foreach(var row in records.Values.Where(r=>J.Str(r.Data,"status")=="paused"&&J.Bool(r.Data,"quotaHeld")&&(r.Work==null||r.Work.IsCompleted)).ToArray())Patch(row,J.Obj("status","queued","quotaHeld",false,"error",null));}
       await ApplyQueueWindows().ConfigureAwait(false); Schedule();
       long down = 0, up = 0; DownloadRecord[] tasks; lock (gate) tasks = records.Values.ToArray();
@@ -386,7 +396,7 @@ namespace Baran {
         case "clearCompleted": { string[] ids; lock (gate) ids = records.Values.Where(row => J.Str(row.Data, "status") == "completed").Select(row => J.Str(row.Data, "id")).ToArray(); foreach (string id in ids) await Remove(id, false).ConfigureAwait(false); return null; }
         case "updateSettings": {
           var patch = J.Map(arg(0));
-          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes") || patch.ContainsKey("queueRules")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
+          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes") || patch.ContainsKey("queueRules") || patch.ContainsKey("feedRules") || patch.ContainsKey("torrentWatch")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
           Network.ApplySettings(()=>Store.Patch(patch)); SyncAutomation(); throttle.Set(EffectiveHttpLimit()); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
@@ -500,6 +510,19 @@ namespace Baran {
           }
           Schedule();return J.Obj("updated",ids.Length);
         }
+        case "subscriptionStatus": return subscriptions.Status();
+        case "subscriptionScan": return await subscriptions.ScanNow().ConfigureAwait(false);
+        case "feedPreview": return await subscriptions.Preview(J.Str(input,"url"),CancellationToken.None).ConfigureAwait(false);
+        case "feedRulesSave": {
+          var rules=FeedRule.ParseAll(J.Get(input,"rules"));
+          lock(gate){if(rules.Any(r=>!QueueRule.Book(Store.Settings).ContainsKey(r.QueueId)))throw new ArgumentException("Select an existing queue");Store.Patch(J.Obj("feedRules",rules.Select(r=>r.Export()).ToArray()));Save();}
+          Emit(J.Obj("type","settings","settings",Store.Settings));return null;
+        }
+        case "torrentWatchSave": {
+          var watch=TorrentWatch.Parse(input);if(watch.Enabled)watch.CheckFolder();
+          lock(gate){if(!QueueRule.Book(Store.Settings).ContainsKey(watch.QueueId))throw new ArgumentException("Select an existing queue");Store.Patch(J.Obj("torrentWatch",watch.Export()));Save();}
+          Emit(J.Obj("type","settings","settings",Store.Settings));return null;
+        }
         case "zipPreview": case "zipExtract": {
           string id=J.Str(input,"taskId");object local=id.Length==0?null:Find(id).Data;
           return await zip.Run(input,local,action=="zipExtract").ConfigureAwait(false);
@@ -546,6 +569,7 @@ namespace Baran {
     }
     public async Task Stop() {
       if (closed) return; closed = true; SyncAutomation(); timer.Dispose(); Mobile.Dispose(); Inbox.CancelScan();
+      await subscriptions.Stop().ConfigureAwait(false);
       await zip.Stop().ConfigureAwait(false);
       Task checking; lock(archiveGate){archiveStop.Cancel();checking=archiveWork;}
       if(checking!=null)await checking.ConfigureAwait(false);

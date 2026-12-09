@@ -116,3 +116,7 @@ User reports browser cold start briefly opens Baran then completely terminates i
 - Opt-in separate same-user named pipe, restricted actions and sanitized results; `baran-cli.exe` and stdio MCP shipped by native build. No delete, remote port, settings dispatcher, external AI or telemetry. Real CLI/MCP protocol fixture added; pending CI and installed client acceptance. See docs/ROADMAP-LOCAL-AUTOMATION.md.
 
 - Native CI 48267755899 caught C#5 unsupported await in catch in AutomationPipe. Changed retry backoff to outside catch; validation and Gitleaks passed on 3cfd7724. Re-run native CI on fix.
+
+## 2026-12-09 — subscriptions candidate
+
+- a429ef72 native CI 48290186060 passed pinned Last-Modified+SHA-256 resume, changed-date refusal and elapsed probe timing. RSS/Atom and watch-folder candidate: local feed preview, explicit literal rules and queue, native polling while running, bounded parser and metainfo, persistent infohash dedup, no source deletion; automatic additions blocked in proxy/bound mode. T02/T03 are not complete tracker/blocklist or move-storage acceptance. See docs/ROADMAP-SUBSCRIPTIONS.md. Native CI pending. No main merge or release publication.
