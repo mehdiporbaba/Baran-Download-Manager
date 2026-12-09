@@ -54,6 +54,21 @@ class AdvancedFixture {
       hub = new DebridProviders(root, network, routes);
       Assert(J.List(J.Get(await hub.Resolve("torbox", "", true), "links")).Length == 1, "TorBox polls existing job without creating another");
       await work;
+      string magnet="magnet:?xt=urn:btih:"+new string('a',40);
+      var cloudWork=Serve(server,token,
+        new Exchange("POST /torrents/addMagnet ","magnet="+Uri.EscapeDataString(magnet),"{\"id\":\"cloud-fixture\"}"),
+        new Exchange("GET /torrents/info/cloud-fixture ",null,"{\"status\":\"waiting_files_selection\",\"files\":[{\"id\":1,\"path\":\"/legal.zip\",\"bytes\":100,\"selected\":0}]}"),
+        new Exchange("GET /torrents/info/cloud-fixture ",null,"{\"status\":\"waiting_files_selection\",\"files\":[{\"id\":1,\"path\":\"/legal.zip\",\"bytes\":100,\"selected\":0}]}"),
+        new Exchange("POST /torrents/selectFiles/cloud-fixture ","files=1",""),
+        new Exchange("GET /torrents/info/cloud-fixture ",null,"{\"status\":\"downloaded\",\"links\":[\"https://example.com/cloud.zip\"]}"),
+        new Exchange("POST /unrestrict/link ",null,"{\"download\":\"https://cdn.example/cloud.zip\",\"filename\":\"cloud.zip\",\"filesize\":100}")
+      );
+      Assert(J.Str(await hub.Cloud("start",J.Obj("magnet",magnet,"confirm",true)),"id")=="cloud-fixture","Cloud job created");
+      hub=new DebridProviders(root,network,routes);
+      Assert(J.List(J.Get(await hub.Cloud("inspect",J.Obj()),"files")).Length==1,"Cloud job recovered");
+      await hub.Cloud("select",J.Obj("ids",new object[]{1},"confirm",true));
+      Assert(J.Num(await hub.Cloud("collect",J.Obj("confirm",true),links=>{Assert(J.Str(links[0],"fileName")=="cloud.zip","Cloud link resolved");return links.Length;}),"added")==1,"Cloud links collected");
+      await cloudWork;
       Assert(!J.Encode(hub.Status()).Contains(token) && !File.ReadAllText(Path.Combine(root, "debrid-jobs.json")).Contains(token), "No token in status/jobs");
       bool rejected = false; try { DebridProviders.Link("https://cdn.example/?key=" + token, "a", 1, token); } catch { rejected = true; } Assert(rejected, "Reject provider credential in returned URL");
       foreach (string id in DebridProviders.Ids) { hub.Save(id, ""); Assert(!J.Bool(hub.Status().First(item => J.Str(item, "id") == id), "configured"), "Independent credential removal"); }
@@ -102,5 +117,18 @@ class AdvancedFixture {
     Assert(Torrents.FileIndices(new object[]{2,0,2}).SequenceEqual(new[]{0,2}),"Unique torrent file indices");
     bool invalidIndex=false;try{Torrents.FileIndices(new object[]{-1});}catch(ArgumentException){invalidIndex=true;}Assert(invalidIndex,"Reject negative torrent index");
     Console.WriteLine("PASS advanced: atomic managed tool generations and rollback, literal subtitles, validated torrent selection");
+    string revision=new string('a',40);
+    var tree=J.Obj("tree",new object[]{J.Obj("type","blob","mode","100644","path","dir/data.txt","size",1),J.Obj("type","blob","mode","120000","path","link","size",2)});
+    Assert(RepositoryFiles.Parse("github","owner/repo",revision,tree).Length==1,"Immutable public repo excludes symlinks");
+    foreach(string path in new[]{"../bad","C:/bad","a/../b","a\\b","NUL.txt","a:stream","a/COM¹","a/","a//b"})Assert(!RepositoryFiles.SafeRelative(path),"Unsafe path rejected: "+path);
+    var hf=RepositoryFiles.Parse("huggingface","owner/model",revision,new object[]{J.Obj("type","file","path","weights.bin","size",100,"lfs",J.Obj("oid",new string('b',64)))});
+    Assert(J.Str(hf[0],"sha256")==new string('b',64),"LFS content digest");
+    var update=J.Obj("tag_name","v9.0.0","assets",new object[]{J.Obj("name","Baran-Download-Manager-Native-Setup-9.0.0-x64.exe","browser_download_url","https://github.com/mehdiporbaba/Baran-Download-Manager/releases/download/v9.0.0/Baran-Download-Manager-Native-Setup-9.0.0-x64.exe","digest","sha256:"+new string('c',64),"size",1024)});
+    Assert(J.Bool(AppUpdate.Parse(update,"2.1.4"),"available"),"New stable official asset");
+    Assert(!J.Bool(AppUpdate.Parse(update,"9.0.0"),"available"),"Never downgrade");
+    // Deterministic parser corpus, with bounded iteration count and no network.
+    var random=new Random(54321);
+    for(int n=0;n<1000;n++){string path="a"+random.Next()+"/../"+random.Next();Assert(!RepositoryFiles.SafeRelative(path),"Traversal corpus rejected");}
+    Console.WriteLine("PASS advanced: repository manifest limits, update policy, cloud job and deterministic traversal corpus");
   }
 }

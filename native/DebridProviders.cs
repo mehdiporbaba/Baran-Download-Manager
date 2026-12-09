@@ -53,12 +53,63 @@ namespace Baran {
       if (id == "alldebrid") { var user = J.Get(data, "user"); return J.Obj("username", J.Str(user, "username"), "type", J.Bool(user, "isPremium") ? "premium" : "free"); }
       return J.Obj("username", id == "premiumize" ? J.Str(data, "customer_id") : "TorBox", "type", id == "premiumize" ? (J.Num(data, "premium_until") > J.Now()/1000 ? "premium" : "standard") : J.Str(data, "plan"));
     }
+    static string CloudId(object job){
+      string id=J.Str(job,"id");
+      if(J.Str(job,"kind")!="cloud-torrent"||!System.Text.RegularExpressions.Regex.IsMatch(id,@"^[A-Za-z0-9_-]{1,80}$"))throw new InvalidOperationException("No valid Real-Debrid cloud torrent job");
+      return id;
+    }
+    object CloudJob(){lock(jobs)return jobs.ContainsKey("real-debrid")?jobs["real-debrid"]:null;}
+    async Task<object> CloudApi(string route,string form=null){
+      string token=vaults["real-debrid"].Read();if(token.Length==0)throw new InvalidOperationException("Connect your Real-Debrid account first");
+      string raw=await network.Api(endpoints["real-debrid"]+route,J.Obj("Authorization","Bearer "+token),form).ConfigureAwait(false);
+      if(String.IsNullOrWhiteSpace(raw))return J.Obj();
+      object result=J.Decode(raw);if(J.Get(result,"error")!=null)throw new InvalidOperationException("Real-Debrid cloud request failed; inspect your account");return result;
+    }
+    public async Task<object> Cloud(string action,object input,Func<object[],int> collect=null){
+      await gate.WaitAsync().ConfigureAwait(false);
+      try{
+        object job=CloudJob();
+        if(action=="start"){
+          if(job!=null)throw new InvalidOperationException("A provider job already exists");
+          string magnet=J.Str(input,"magnet");
+          if(!J.Bool(input,"confirm")||magnet.Length>8192||!System.Text.RegularExpressions.Regex.IsMatch(magnet,@"^magnet:\?")||!System.Text.RegularExpressions.Regex.IsMatch(magnet,@"(?:\?|&)xt=urn:btih:(?:[a-fA-F0-9]{40}|[A-Z2-7]{32})(?:&|$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase)||magnet.Any(Char.IsControl))throw new ArgumentException("Confirm authorized magnet submission and quota use");
+          var created=await CloudApi("torrents/addMagnet","magnet="+Uri.EscapeDataString(magnet)).ConfigureAwait(false);
+          string id=J.Str(created,"id");CloudId(J.Obj("kind","cloud-torrent","id",id));
+          Pending("real-debrid",J.Obj("kind","cloud-torrent","id",id));
+          return J.Obj("id",id,"status","submitted");
+        }
+        string jobId=CloudId(job);
+        var info=await CloudApi("torrents/info/"+Uri.EscapeDataString(jobId)).ConfigureAwait(false);
+        var files=J.List(J.Get(info,"files"));
+        if(files.Length>1000)throw new InvalidOperationException("Cloud torrent exceeds file listing limit");
+        if(action=="select"){
+          if(!J.Bool(input,"confirm")||J.Str(info,"status")!="waiting_files_selection")throw new InvalidOperationException("Confirm selection for a waiting cloud torrent");
+          var ids=J.List(J.Get(input,"ids")).Select(x=>Convert.ToInt32(x)).Distinct().ToArray();
+          if(ids.Length==0||ids.Length>1000||ids.Any(x=>x<=0||!files.Any(file=>J.Num(file,"id")==x)))throw new ArgumentException("Select valid torrent files");
+          await CloudApi("torrents/selectFiles/"+Uri.EscapeDataString(jobId),"files="+Uri.EscapeDataString(String.Join(",",ids))).ConfigureAwait(false);
+          return J.Obj("id",jobId,"status","selection-submitted");
+        }
+        if(action=="collect"){
+          if(!J.Bool(input,"confirm")||J.Str(info,"status")!="downloaded"||collect==null)throw new InvalidOperationException("Cloud torrent is not ready or collection not confirmed");
+          var links=J.List(J.Get(info,"links"));if(links.Length==0||links.Length>1000)throw new InvalidOperationException("Unexpected cloud link count");
+          var result=new List<object>();string token=vaults["real-debrid"].Read();
+          foreach(var link in links){
+            var resolved=await real.Request("unrestrict/link",J.Url(Convert.ToString(link)).AbsoluteUri).ConfigureAwait(false);
+            result.Add(Link(J.Str(resolved,"url"),J.Str(resolved,"fileName"),J.Num(resolved,"size"),token));
+          }
+          int count=collect(result.ToArray());Pending("real-debrid",null);return J.Obj("added",count,"status","collected");
+        }
+        if(action!="inspect")throw new ArgumentException("Unknown cloud operation");
+        return J.Obj("id",jobId,"status",J.Str(info,"status"),"progress",J.Num(info,"progress"),"files",files.Select(file=>J.Obj("id",J.Num(file,"id"),"name",J.SafeName(Path.GetFileName(J.Str(file,"path"))),"size",J.Num(file,"bytes"),"selected",J.Num(file,"selected")==1)).ToArray());
+      }finally{gate.Release();}
+    }
     public async Task<object> Resolve(string id, string input, bool checkPending = false) {
       Id(id); await gate.WaitAsync().ConfigureAwait(false);
       try {
         string token = vaults[id].Read(); if (token.Length == 0) throw new Exception("Connect your " + id + " account first");
         string url = checkPending ? "" : J.Url(input).AbsoluteUri;
         object job; lock (jobs) job = jobs.ContainsKey(id) ? jobs[id] : null;
+        if(J.Str(job,"kind")=="cloud-torrent")throw new InvalidOperationException("Use the cloud torrent controls for this job");
         if (!checkPending && job != null) throw new Exception("Check or forget the existing pending provider job before creating another");
         if (checkPending && job == null) throw new Exception("No pending provider job");
         var links = new List<object>();

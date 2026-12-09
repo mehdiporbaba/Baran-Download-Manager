@@ -7,6 +7,7 @@ import { Subscriptions } from './Subscriptions'
 import { RpcSettings } from './RpcSettings'
 import { PortableTools } from './PortableTools'
 import { PublicGallery } from './PublicGallery'
+import { RepositoryTools } from './RepositoryTools'
 
 type FusionProfile = { id: string; name: string; color: string; speedLimit: number }
 type FusionStat = FusionProfile & { bytes: number; speed: number; active: number; up: boolean }
@@ -66,6 +67,7 @@ export function ConnectedServices(): React.JSX.Element {
     <RpcSettings />
     <PortableTools />
     <PublicGallery />
+    <RepositoryTools />
     <section className={box}>
       <h3 className="font-semibold text-ink">Debrid</h3>
       <label className="block">{fa ? 'سرویس حساب' : 'Account provider'}<select className={input} disabled={busy} value={provider} onChange={event => { setProvider(event.target.value); setToken(''); setAccount(''); setLink('') }}>{Object.entries(providers).map(([id, info]) => <option key={id} value={id}>{info[0]}</option>)}</select></label>

@@ -14,6 +14,7 @@ namespace Baran {
     public readonly Torrents Torrent;
     public readonly MobileControl Mobile;
     readonly DebridProviders debrid;
+    readonly RepositoryFiles repositoryFiles;
     readonly WakeScheduler wake;
     readonly bool testing;
     readonly object automationGate=new object();
@@ -43,6 +44,7 @@ namespace Baran {
       this.testing = testing;
       emit = notify; Store = new StateStore(profile); Network = new NativeNetwork(Store);
       debrid = new DebridProviders(profile, Network);
+      repositoryFiles=new RepositoryFiles(Network);
       wake = new WakeScheduler(Path.Combine(root, "Baran Download Manager.exe"), testing);
       Mobile = new MobileControl(this, root);
       Inbox = new Links(Network, () => Emit(J.Obj("type", "links:changed")), profile);
@@ -523,6 +525,20 @@ namespace Baran {
         case "debridSave": debrid.Save(J.Str(input, "provider", "real-debrid"), J.Str(input, "token").Trim()); return ConnectedStatus();
         case "debridAccount": return await debrid.Account(J.Str(input, "provider", "real-debrid")).ConfigureAwait(false);
         case "debridForget": debrid.Complete(J.Str(input, "provider", "real-debrid")); return ConnectedStatus();
+        case "repositoryPreview": return await repositoryFiles.Preview(J.Str(input,"provider"),J.Str(input,"repository")).ConfigureAwait(false);
+        case "repositoryQueue": return repositoryFiles.Queue(this,input);
+        case "updateCheck": return await AppUpdate.Check(Network,Version).ConfigureAwait(false);
+        case "updateQueue": {
+          if(!J.Bool(input,"confirm"))throw new InvalidOperationException("Confirm download only");
+          var update=await AppUpdate.Check(Network,Version).ConfigureAwait(false);
+          if(!J.Bool(update,"available"))throw new InvalidOperationException("No newer stable release");
+          return Add(J.Obj("kind","http","url",J.Str(update,"url"),"fileName",J.Str(update,"name"),"expectedSha256",J.Str(update,"sha256")));
+        }
+        case "debridCloud": return await debrid.Cloud(J.Str(input,"action"),input,links=>{
+          int count=Inbox.Add(links.Select(link=>J.Str(link,"url")),"real-debrid-cloud");
+          foreach(var link in links)foreach(var item in Inbox.List())if(J.Str(item,"url")==J.Str(link,"url"))Inbox.Patch(J.Str(item,"id"),J.Obj("fileName",J.Str(link,"fileName"),"size",J.Num(link,"size")));
+          return count;
+        }).ConfigureAwait(false);
         case "debridCollect": {
           string provider = J.Str(input, "provider", "real-debrid");
           var result = await debrid.Resolve(provider, J.Str(input, "url"), J.Bool(input, "checkPending")).ConfigureAwait(false);
