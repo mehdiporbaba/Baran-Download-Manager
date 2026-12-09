@@ -43,3 +43,7 @@ Official references:
 - <https://support.mozilla.org/en-US/kb/add-on-signing-in-firefox>
 - <https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/>
 - <https://extensionworkshop.com/documentation/publish/submitting-an-add-on/>
+
+## Source candidate 1.0.4 (2026-12-09)
+
+Browser capture rules, explicit authorized one-link session review, and visible media selection change the source. 1.0.3 signed bytes and native pin are unchanged; candidate 1.0.4 is unsigned and must undergo Mozilla permission/privacy review and genuine signing before public Firefox installation. Do not substitute the existing 1.0.3 package or disable signature verification. Source CI packages 1.0.4 separately; the existing desktop publish guard refuses a new unsigned Firefox source version.

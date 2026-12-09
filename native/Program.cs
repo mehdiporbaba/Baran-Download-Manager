@@ -208,6 +208,19 @@ namespace Baran {
       }
     }
     Task<object> Ui(string method, object[] args) {
+      // Shell I/O can hang on an unplugged disk, UNC share or slow volume.
+      // Keep filesystem probes and shell process launch outside the UI thread.
+      if(method=="openTask"||method=="revealTask"||method=="revealDir"||method=="openExternal"){
+        return Task.Run<object>(()=>{string first=args.Length>0?Convert.ToString(args[0]):"";
+          if(method=="openExternal"){External(first);return null;}
+          if(method=="revealDir"){if(Directory.Exists(first))Process.Start(new ProcessStartInfo(first){UseShellExecute=true});return null;}
+          var task=core.Find(first).Data;string file=J.Str(task,"filePath"),dir=J.Str(task,"dir");
+          if(method=="openTask"&&File.Exists(file))Process.Start(new ProcessStartInfo(file){UseShellExecute=true});
+          else if(File.Exists(file))Process.Start("explorer.exe","/select,"+J.Quote(file));
+          else if(Directory.Exists(dir))Process.Start(new ProcessStartInfo(dir){UseShellExecute=true});
+          return null;
+        });
+      }
       var result = new TaskCompletionSource<object>();
       BeginInvoke(new Action(() => {
         try {
@@ -217,15 +230,7 @@ namespace Baran {
             case "dragWindow": ReleaseCapture(); SendMessage(Handle, 0xA1, new IntPtr(2), IntPtr.Zero); break;
             case "applySettings": ApplySettings(); break;
             case "windowControl": if (first == "close") Close(); else if (first == "hide") Hide(); else if (first == "minimize") WindowState = FormWindowState.Minimized; else if (first == "maximize") WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; break;
-            case "openExternal": External(first); break;
             case "readClipboard": value = Clipboard.ContainsText() ? Clipboard.GetText() : ""; break;
-            case "revealDir": if (Directory.Exists(first)) Process.Start(new ProcessStartInfo(first) { UseShellExecute = true }); break;
-            case "openTask": case "revealTask": {
-              var task = core.Find(first).Data; string file = J.Str(task, "filePath"), dir = J.Str(task, "dir");
-              if (method == "openTask" && File.Exists(file)) Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
-              else if (File.Exists(file)) Process.Start("explorer.exe", "/select," + J.Quote(file));
-              else if (Directory.Exists(dir)) Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true }); break;
-            }
             case "chooseDir": using (var dialog = new FolderBrowserDialog { SelectedPath = first, Description = "Choose download folder" }) { if (dialog.ShowDialog(this) == DialogResult.OK) value = dialog.SelectedPath; } break;
             case "chooseTorrentFile": case "chooseCookiesFile": using (var dialog = new OpenFileDialog { Filter = method == "chooseTorrentFile" ? "Torrent files|*.torrent" : "Cookies text|*.txt|All files|*.*" }) {
               if (dialog.ShowDialog(this) == DialogResult.OK) value = dialog.FileName;

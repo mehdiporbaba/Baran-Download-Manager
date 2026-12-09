@@ -70,7 +70,7 @@ document.getElementById('sessionSend').addEventListener('click',async()=>{
     const u=new URL(input.value.trim())
     if(u.protocol!=='https:'||u.username||u.password)throw new Error('Choose an HTTPS link.')
     if(!document.getElementById('sessionConsent').checked)throw new Error('Confirm the one-link cookie transfer first.')
-    const allowed=await api.permissions.request({permissions:['cookies'],origins:[u.origin+'/*']})
+    const allowed=await api.permissions.request({permissions:['cookies'],origins:[u.origin+'/*'],...(globalThis.browser?{data_collection:['authenticationInfo']}: {})})
     if(!allowed)throw new Error('Session permission denied.')
     const result=await api.runtime.sendMessage({action:'sessionCollect',url:u.href})
     if(!result?.ok)throw new Error(result?.error||'Session import failed.')

@@ -411,7 +411,7 @@ export interface PulseAPI {
   installFirefoxExtension?(): Promise<{ opened: boolean }>
   /** Native-only, explicitly scoped connected-service actions. */
   connected?(action: string, input?: unknown): Promise<unknown>
-  registerBrowserHost(browser: 'chrome' | 'edge' | 'firefox', extensionId?: string): Promise<void>
+  registerBrowserHost(browser: 'chrome' | 'edge' | 'firefox' | 'brave' | 'vivaldi' | 'opera', extensionId?: string): Promise<void>
   replaceUrl(id: string, url: string): Promise<void>
   instagramCollect(url: string): Promise<number>
   installGallery(): Promise<void>

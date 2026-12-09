@@ -41,7 +41,7 @@ async function collectSession(value) {
   target.hash = ''
   const [tab] = await api.tabs.query({active:true,currentWindow:true})
   if (!tab?.id || tab.incognito || !tab.url || new URL(tab.url).origin !== target.origin) throw new Error('Open the same HTTPS site in a normal browser tab first.')
-  const permission = {permissions:['cookies'],origins:[target.origin+'/*']}
+  const permission = {permissions:['cookies'],origins:[target.origin+'/*'],...(globalThis.browser?{data_collection:['authenticationInfo']}: {})}
   if (!await api.permissions.contains(permission)) throw new Error('Session permission was not granted.')
   const stores = await api.cookies.getAllCookieStores()
   const store = stores.find(s => s.tabIds.includes(tab.id))

@@ -40,7 +40,7 @@ export function SettingsModal(): React.JSX.Element {
   const [installing, setInstalling] = useState(false)
   const [managedTool, setManagedTool] = useState('')
   const [customLimit, setCustomLimit] = useState('')
-  const [browser, setBrowser] = useState<'firefox' | 'chrome' | 'edge'>('firefox')
+  const [browser, setBrowser] = useState<'firefox' | 'chrome' | 'edge' | 'brave' | 'vivaldi' | 'opera'>('firefox')
   const [extensionId, setExtensionId] = useState('')
   const [connectingBrowser, setConnectingBrowser] = useState(false)
   const fa = settings.language === 'fa'
@@ -145,7 +145,7 @@ export function SettingsModal(): React.JSX.Element {
               <Group title={fa ? 'نصب و اتصال افزونه' : 'Install and connect the extension'} hint={fa ? 'فایرفاکس: فایل امضاشده همراه باران است؛ دکمهٔ نصب اتصال را هم ثبت می‌کند. تأیید نهایی نصب در خود مرورگر انجام می‌شود.' : 'Firefox: the signed extension is bundled with Baran. Install also registers the connection; confirm the final Add prompt in Firefox.'}>
                 <div className="flex flex-wrap gap-2">
                   <select aria-label={fa ? 'مرورگر' : 'Browser'} className="field px-3 py-2" value={browser} onChange={e => setBrowser(e.target.value as typeof browser)}>
-                    <option value="firefox">Firefox</option><option value="chrome">Chrome</option><option value="edge">Edge</option>
+                    <option value="firefox">Firefox</option><option value="chrome">Chrome</option><option value="edge">Edge</option>{window.pulse.connected&&<><option value="brave">Brave</option><option value="vivaldi">Vivaldi</option><option value="opera">Opera</option></>}
                   </select>
                   {browser === 'firefox' && <button type="button" className="btn btn-primary" disabled={connectingBrowser || !window.pulse.installFirefoxExtension || system?.platform !== 'win32'} onClick={() => {
                     setConnectingBrowser(true)
