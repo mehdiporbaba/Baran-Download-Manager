@@ -187,7 +187,7 @@ namespace Baran {
     Task<object> Ui(string method, object[] args) {
       // File existence checks and shell launches can block for seconds on a sleeping
       // disk or UNC share. Keep them off the WinForms/WebView2 message thread.
-      if(new [] {"openTask","revealTask","revealDir","openExternal","openChromiumExtensionFolder"}.Contains(method))return Task.Run<object>(()=>{
+      if(new [] {"openTask","revealTask","revealDir","openExternal","openChromiumExtensionFolder"}.Contains(method))return Task.Run(new Func<object>(()=>{
         string first=args.Length>0?Convert.ToString(args[0]):"";
         if(method=="openExternal"){External(first);return null;}
         if(method=="revealDir"){if(Directory.Exists(first))Process.Start(new ProcessStartInfo(first){UseShellExecute=true});return null;}
@@ -201,7 +201,7 @@ namespace Baran {
         else if(File.Exists(file))Process.Start("explorer.exe","/select,"+J.Quote(file));
         else if(Directory.Exists(dir))Process.Start(new ProcessStartInfo(dir){UseShellExecute=true});
         return null;
-      });
+      }));
       var result = new TaskCompletionSource<object>();
       BeginInvoke(new Action(() => {
         try {

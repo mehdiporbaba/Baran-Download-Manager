@@ -11,7 +11,7 @@ namespace Baran {
   // HTTP only. Opt-in adapter selection never silently adds the default route.
   // The chosen adapter owns the actual bound TCP and DNS sockets in VpnBinding.
   public sealed class BondedRoutePool {
-    sealed class State {public string Name; public int Active,Failures; public long RetryAt,LastPick;}
+    sealed class State {public string Name; public int Active,Failures; public long RetryAt,LastPick; public readonly RateLimiter Limiter=new RateLimiter();}
     public sealed class Lease : IDisposable {
       BondedRoutePool owner; readonly string id;
       public string Id {get{return id;}}
@@ -19,6 +19,7 @@ namespace Baran {
       internal Lease(BondedRoutePool owner,string id,string name){this.owner=owner;this.id=id;Name=name;}
       public void Failed(){var pool=owner;if(pool!=null)pool.Failed(id);}
       public void Succeeded(){var pool=owner;if(pool!=null)pool.Succeeded(id);}
+      public Task Consume(int bytes,CancellationToken token){var pool=owner;return pool==null?Task.FromResult(0):pool.Consume(id,bytes,token);}
       public void Dispose(){var pool=Interlocked.Exchange(ref owner,null);if(pool!=null)pool.Release(id);}
     }
     readonly object gate=new object();
@@ -36,6 +37,22 @@ namespace Baran {
       return ids;
     }
     public string[] Selected {get{return ReadIds(store.Settings);}}
+    public static Dictionary<string,object> ValidateLimits(object raw,string[] ids) {
+      if(raw!=null&&!(raw is Dictionary<string,object>))throw new InvalidDataException("Invalid per-network speed limits");
+      var result=new Dictionary<string,object>(StringComparer.OrdinalIgnoreCase);
+      foreach(var entry in J.Map(raw)){
+        if(!ids.Contains(entry.Key,StringComparer.OrdinalIgnoreCase))throw new InvalidDataException("Speed limit refers to an unselected network");
+        long value;
+        if(!Int64.TryParse(Convert.ToString(entry.Value),out value)||value<0||value>1099511627776L)throw new InvalidDataException("Invalid per-network speed limit");
+        result[entry.Key]=value;
+      }
+      return result;
+    }
+    Task Consume(string id,int bytes,CancellationToken token) {
+      RateLimiter limiter;
+      lock(gate){var s=Get(id);limiter=s.Limiter;limiter.Set(J.Num(J.Get(store.Settings,"routeSpeedLimits"),id));}
+      return limiter.Consume(bytes,token);
+    }
     State Get(string id) {
       State s;
       if(!states.TryGetValue(id,out s)){

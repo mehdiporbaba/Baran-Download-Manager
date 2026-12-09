@@ -78,14 +78,19 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Disposition': 'attachment; filename="google-fixture.html"', 'Content-Length': Buffer.byteLength(text) }); res.end(text); return;
   }
   if (url.pathname==='/html-disguised.zip' || url.pathname==='/allowed.html') { const html='<html><body>Authorized page fixture</body></html>';res.writeHead(200,{'Content-Type':'text/html','Content-Length':Buffer.byteLength(html)});res.end(html);return }
-  if(url.pathname==='/work-queue'||url.pathname==='/recover-stall'){
-    const body=url.pathname==='/work-queue'?planPayload:multiPayload;
+  if(url.pathname==='/work-queue'||url.pathname==='/split-tail'||url.pathname==='/recover-stall'){
+    const body=url.pathname==='/recover-stall'?multiPayload:planPayload;
     const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
     const start=match?+match[1]:0,end=match?+match[2]:body.length-1;
     const headers={ETag:'"work-queue-fixture"','Content-Length':end-start+1};
     if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+body.length;
     res.writeHead(match?206:200,headers);
     if(url.pathname==='/recover-stall'&&end!==0&&!stalledOnce){stalledOnce=true;res.flushHeaders();res.write(body.subarray(start,start+8192));return;}
+    if(url.pathname==='/split-tail'&&start===0&&end>0){
+      let cursor=start;
+      const send=()=>{if(res.destroyed)return;if(cursor>end){res.end();return}const next=Math.min(end+1,cursor+65536);const slice=body.subarray(cursor,next);cursor=next;if(res.write(slice))setTimeout(send,40);else res.once('drain',()=>setTimeout(send,40))};
+      send();return;
+    }
     res.end(body.subarray(start,end+1));return;
   }
   if (url.pathname === '/stall-body') {
@@ -475,6 +480,13 @@ try {
   assert.ok(requests.some(r=>r.path==='/recover-stall'&&r.range?.startsWith('bytes=8192-')),'resume exact offset after watchdog');
   await invoke('updateSettings',{bodyIdleSeconds:30});
   console.log('PASS native: bounded block work queue and stalled-body retry preserve exact file bytes')
+  const split=await invoke('addDownload',{url:origin+'/split-tail',kind:'http',fileName:'split-tail.bin',connections:2});
+  const splitDone=await waitTask(split.id,'completed',30000);
+  assert.deepEqual(await readFile(splitDone.filePath),planPayload);
+  assert.ok(splitDone.segments.length>3,'idle worker must split remaining active tail');
+  for(let i=1;i<splitDone.segments.length;i++)assert.equal(splitDone.segments[i-1].end,splitDone.segments[i].start);
+  assert.ok(splitDone.segments.every(s=>s.position===s.end),'all disjoint split ranges complete');
+  console.log('PASS native: safe active-tail splitting retains exact bytes and contiguous ranges')
   await invoke('updateSettings',{globalSpeedLimit:65536})
   const globalMulti=await invoke('addDownload',{url:`${origin}/multi-limit`,kind:'http',fileName:'global-multi.bin',connections:8})
   await waitTask(globalMulti.id,'downloading'); await new Promise(done=>setTimeout(done,200)); await invoke('pauseTask',globalMulti.id); await invoke('resumeTask',globalMulti.id)

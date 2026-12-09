@@ -25,6 +25,23 @@ namespace Baran {
       }
       return result.ToArray();
     }
+    // Called only under the transfer gate. Never split inside the range
+    // reserved for a write that has not completed yet.
+    public static object SplitTail(object[] blocks,Dictionary<object,long> active,out object[] updated) {
+      updated=blocks;
+      if(blocks.Length>=MaxBlocks)return null;
+      var candidate=active.Select(p=>new{Block=p.Key,Safe=Math.Max(J.Num(p.Key,"position"),p.Value),End=J.Num(p.Key,"end")})
+        .Where(p=>p.End-p.Safe>=2L*1024*1024).OrderByDescending(p=>p.End-p.Safe).FirstOrDefault();
+      if(candidate==null)return null;
+      int index=Array.IndexOf(blocks,candidate.Block);
+      if(index<0)return null;
+      long middle=candidate.Safe+(candidate.End-candidate.Safe)/2;
+      if(middle<=candidate.Safe||middle>=candidate.End)return null;
+      var tail=J.Obj("start",middle,"position",middle,"end",candidate.End);
+      J.Map(candidate.Block)["end"]=middle;
+      var list=blocks.ToList();list.Insert(index+1,tail);updated=list.ToArray();
+      return tail;
+    }
     public static bool Valid(long size,object[] blocks,int maximum) {
       if(size<0||blocks.Length==0||blocks.Length>maximum)return false;
       long expected=0;

@@ -398,8 +398,9 @@
         "e2e/hedge.spec.ts"
       ],
       "baran_target": "new HttpBlockScheduler",
-      "status": "planned",
-      "acceptance_fa": "برنده واحد یا frontier کنترل‌شده؛ loser cancel؛ عدم دوباره‌شماری، هزینهٔ ترافیک اضافی محدود"
+      "status": "candidate-source",
+      "acceptance_fa": "برنده واحد یا frontier کنترل‌شده؛ loser cancel؛ عدم دوباره‌شماری، هزینهٔ ترافیک اضافی محدود",
+      "evidence": "Idle worker splits the largest eligible active tail under the transfer gate, beyond reserved in-flight write bytes. The old response stops at new ownership boundary. No speculative hedge/racing yet. Exact-byte and contiguity fixture."
     },
     {
       "id": "E03",
@@ -413,8 +414,9 @@
         "M:crates/engine/src/ram.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Network.cs",
-      "status": "planned",
-      "acceptance_fa": "HDD کند، RAM محدود، بودجه مشترک buffer، رفع افت سرعت بدون ادعای معیار upstream"
+      "status": "candidate-source",
+      "acceptance_fa": "HDD کند، RAM محدود، بودجه مشترک buffer، رفع افت سرعت بدون ادعای معیار upstream",
+      "evidence": "Large-file adaptive admission starts at bounded worker count and reduces new admissions on repeated slow write samples, recovers on completed blocks. HDD/SSD lab, memory budget and full throughput acceptance remain."
     },
     {
       "id": "E04",
@@ -515,8 +517,9 @@
         "M:crates/engine/src/limiter.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Torrents.cs",
-      "status": "partial",
-      "acceptance_fa": "تعویض زنده، cap مشترک، عدم بدهی retry لغوشده، سرعت تورنت/رسانه در محدوده"
+      "status": "candidate-source",
+      "acceptance_fa": "تعویض زنده، cap مشترک، عدم بدهی retry لغوشده، سرعت تورنت/رسانه در محدوده",
+      "evidence": "Shared per-selected-adapter HTTP body speed cap, live cap-only updates, global HTTP slow mode and existing per-file/global caps; torrent/media transport-wide controls remain open."
     },
     {
       "id": "E11",

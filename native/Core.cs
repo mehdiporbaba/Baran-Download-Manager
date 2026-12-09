@@ -18,6 +18,7 @@ namespace Baran {
     readonly bool testing;
     readonly HttpDownload http;
     readonly RateLimiter throttle = new RateLimiter();
+    static long EffectiveHttpLimit(object settings){long global=J.Num(settings,"globalSpeedLimit");if(!J.Bool(settings,"httpSlowMode"))return global;long slow=Math.Max(1024,J.Num(settings,"httpSlowLimit",524288));return global>0?Math.Min(global,slow):slow;}
     readonly Dictionary<string, DownloadRecord> records = new Dictionary<string, DownloadRecord>();
     readonly object gate = new object();
     readonly Action<object> emit;
@@ -39,7 +40,7 @@ namespace Baran {
       Mobile = new MobileControl(this, root);
       Inbox = new Links(Network, () => Emit(J.Obj("type", "links:changed")), profile);
       Media = new Media(Store, Network, root); Torrent = new Torrents(Store, root, testing);
-      http = new HttpDownload(Network, Store, throttle, Patch); throttle.Set(J.Num(Store.Settings, "globalSpeedLimit"));
+      http = new HttpDownload(Network, Store, throttle, Patch); throttle.Set(EffectiveHttpLimit(Store.Settings));
       foreach (var value in Store.Tasks) {
         var data = new Dictionary<string, object>(value);
         data["speed"] = 0; data["eta"] = 0; data["connections"] = 0;
@@ -327,8 +328,8 @@ namespace Baran {
         case "clearCompleted": { string[] ids; lock (gate) ids = records.Values.Where(row => J.Str(row.Data, "status") == "completed").Select(row => J.Str(row.Data, "id")).ToArray(); foreach (string id in ids) await Remove(id, false).ConfigureAwait(false); return null; }
         case "updateSettings": {
           var patch = J.Map(arg(0));
-          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("multiNetworkInterfaces") || patch.ContainsKey("downloadQueues")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
-          Store.Patch(patch); throttle.Set(J.Num(Store.Settings, "globalSpeedLimit")); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
+          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("multiNetworkInterfaces") || patch.ContainsKey("downloadQueues") || patch.ContainsKey("routeSpeedLimits")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
+          Store.Patch(patch); throttle.Set(EffectiveHttpLimit(Store.Settings)); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
         case "setTaskSpeedLimit": {
@@ -389,7 +390,7 @@ namespace Baran {
       return result;
     }
     public object MobileSnapshot() { lock (gate) return J.Obj("stats", J.Obj("downSpeed", J.Num(Stats(), "downSpeed"), "upSpeed", J.Num(Stats(), "upSpeed")), "tasks", records.Values.OrderByDescending(row => J.Num(row.Data, "createdAt")).Take(500).Select(row => J.Obj("id", J.Str(row.Data, "id"), "name", J.Str(row.Data, "name"), "status", J.Str(row.Data, "status"), "size", J.Num(row.Data, "size"), "downloaded", J.Num(row.Data, "downloaded"))).ToArray()); }
-    object ConnectedStatus() { return J.Obj("debridConfigured", debrid.Configured, "providers", debrid.Status(), "mobile", Mobile.Status(true), "interfaces", VpnBinding.Interfaces(), "vpnInterfaceId", J.Str(Store.Settings, "vpnInterfaceId"), "multiNetworkInterfaces",Network.Routes.Selected,"wakeEnabled", J.Bool(Store.Settings, "wakeToRun"), "wakeError", wakeError, "nextWake", NextWake()); }
+    object ConnectedStatus() { return J.Obj("debridConfigured", debrid.Configured, "providers", debrid.Status(), "mobile", Mobile.Status(true), "interfaces", VpnBinding.Interfaces(), "vpnInterfaceId", J.Str(Store.Settings, "vpnInterfaceId"), "multiNetworkInterfaces",Network.Routes.Selected,"routeSpeedLimits",J.Get(Store.Settings,"routeSpeedLimits"),"wakeEnabled", J.Bool(Store.Settings, "wakeToRun"), "wakeError", wakeError, "nextWake", NextWake()); }
     async Task<object> Connected(string action, object input) {
       switch (action) {
         case "status": return ConnectedStatus();
@@ -428,7 +429,7 @@ namespace Baran {
           var row=Find(J.Str(input,"id"));string id=QueuePolicy.TaskQueue(input);int priority=QueuePolicy.Priority(input);
           lock(gate) {
             QueuePolicy.Find(Store.Settings,id);
-            if(row.Refreshing||row.Work!=null&&!row.Work.IsCompleted)throw new InvalidDataException("Pause the download before changing its queue");
+            if(row.Refreshing||J.Str(row.Data,"status")!="completed"&&row.Work!=null&&!row.Work.IsCompleted)throw new InvalidDataException("Pause the download before changing its queue");
             Patch(row,J.Obj("queueId",id,"priority",priority));Save();
           }
           Schedule();return row.Data;
@@ -437,9 +438,13 @@ namespace Baran {
           var ids=BondedRoutePool.ReadIds(J.Obj("multiNetworkInterfaces",J.Get(input,"ids")));
           if(ids.Any(id=>!VpnBinding.Interfaces().Any(nic=>String.Equals(J.Str(nic,"id"),id,StringComparison.OrdinalIgnoreCase))))throw new Exception("Select installed network interfaces");
           if(ids.Length>0&&(Network.Vpn.Enabled||J.Str(Store.Settings,"proxyMode")!="direct"))throw new Exception("Disable exclusive VPN binding and select Direct proxy mode first");
+          var limits=BondedRoutePool.ValidateLimits(J.Get(input,"limits"),ids);
           lock(gate) {
-            if(records.Values.Any(row=>row.Refreshing||(row.Work!=null&&!row.Work.IsCompleted)))throw new Exception("Pause active transfers before changing the selected adapters");
-            Network.Configure(()=>Store.Patch(J.Obj("multiNetworkInterfaces",ids)));
+            var previous=new HashSet<string>(Network.Routes.Selected,StringComparer.OrdinalIgnoreCase);
+            bool same=previous.SetEquals(ids);
+            if(!same&&records.Values.Any(row=>row.Refreshing||(row.Work!=null&&!row.Work.IsCompleted)))throw new Exception("Pause active transfers before changing the selected adapters");
+            if(same)Store.Patch(J.Obj("routeSpeedLimits",limits));
+            else Network.Configure(()=>Store.Patch(J.Obj("multiNetworkInterfaces",ids,"routeSpeedLimits",limits)));
           }
           Emit(J.Obj("type","settings","settings",Store.Settings));return ConnectedStatus();
         }

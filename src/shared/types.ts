@@ -43,6 +43,10 @@ export interface Settings {
   connections: number
   hostMaxConnections?: number
   bodyIdleSeconds?: number
+  adaptiveHttpWorkers?: boolean
+  routeSpeedLimits?: Record<string,number>
+  httpSlowMode?: boolean
+  httpSlowLimit?: number
   multiNetworkInterfaces?: string[]
   downloadQueues?: QueueRule[]
   globalSpeedLimit: number

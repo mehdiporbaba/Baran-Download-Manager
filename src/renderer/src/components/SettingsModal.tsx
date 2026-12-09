@@ -267,6 +267,12 @@ export function SettingsModal(): React.JSX.Element {
 
           {tab === 'speed' ? (
             <div className="space-y-5">
+              {window.pulse.connected&&system?.platform==='win32'&&<section className="space-y-3 rounded-xl border border-line p-3 text-xs">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={merged.adaptiveHttpWorkers!==false} onChange={e=>set('adaptiveHttpWorkers',e.target.checked)}/>{fa?'تنظیم تطبیقی اتصال‌های فایل بزرگ':'Adaptive workers for large files'}</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={merged.httpSlowMode===true} onChange={e=>set('httpSlowMode',e.target.checked)}/>{fa?'حالت کم‌مصرف سرعت برای HTTP مستقیم':'Slow mode for direct HTTP'}</label>
+                <label className="flex items-center gap-2">{fa?'سقف حالت آهسته':'Slow mode limit'} (KiB/s)<input className="field w-32 px-2 py-1" type="number" min={1} max={1073741824} dir="ltr" value={(merged.httpSlowLimit??524288)/1024} onChange={e=>set('httpSlowLimit',Math.max(1,Math.floor(Number(e.target.value)||1))*1024)}/></label>
+                <p className="text-muted">{fa?'کمترین سقف فعال از سقف کلی، حالت آهسته و سقف فایل/شبکه رعایت می‌شود.':'The global, slow-mode, file and selected-network caps all apply.'}</p>
+              </section>
               <p className="text-[11px] text-muted">{settings.language === 'fa' ? 'سقف HTTP و ویدیو از سقف‌های تورنت مستقل است. مقدار صفر یعنی نامحدود.' : 'HTTP/video limits are separate from torrent limits. Zero means unlimited.'}</p>
               <div className="grid grid-cols-2 gap-3 rounded-xl border border-line p-4">
                 {(['torrentDownloadLimit', 'torrentUploadLimit'] as const).map(key => <label key={key} className="space-y-2 text-[11px]">

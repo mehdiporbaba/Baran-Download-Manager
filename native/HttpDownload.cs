@@ -181,13 +181,24 @@ namespace Baran {
         var pending=new Queue<object>(segments.Where(s=>J.Num(meta,"size")==0||J.Num(s,"position")<J.Num(s,"end")));
         int requested=(int)Math.Max(1,Math.Min(32,J.Num(task.Data,"maxConnections",J.Num(store.Settings,"connections",8))));
         int workerCount=finishedTransfer?0:Math.Min(pending.Count,J.Bool(meta,"resumable")?requested:1);
-        patch(task,J.Obj("connections",workerCount));
+        var active=new Dictionary<object,long>();
+        bool dynamic=version==2&&canResume&&workerCount>1;
+        bool adaptive=dynamic&&savedSize>=16L*1024*1024&&J.Bool(store.Settings,"adaptiveHttpWorkers",true);
+        int target=adaptive?Math.Min(4,workerCount):workerCount,slowWrites=0;
+        long recoverAt=0;
+        Func<long> clock=()=> (long)(Stopwatch.GetTimestamp()*1000.0/Stopwatch.Frequency);
+        patch(task,J.Obj("connections",0));
         Func<object, Task> download = async item => {
           var segment = J.Map(item); int attempt = 0;
-          while (J.Num(meta, "size") == 0 || J.Num(segment, "position") < J.Num(segment, "end")) {
+          while (true) {
             transfer.Token.ThrowIfCancellationRequested();
-            long start = J.Num(segment, "position"), end = J.Num(segment, "end");
-            bool ranged = J.Num(meta, "size") > 0 && J.Bool(meta, "resumable");
+            long start,end;bool ranged;
+            lock(gate) {
+              start=J.Num(segment,"position");end=J.Num(segment,"end");
+              if(J.Num(meta,"size")>0&&start>=end)return;
+              ranged=J.Num(meta,"size")>0&&J.Bool(meta,"resumable");
+              active[item]=start;
+            }
             // Never append the beginning of a whole-file retry at an existing offset.
             if (!ranged && start > 0) throw new InvalidDataException("A whole-file transfer was interrupted. The partial file was kept; safe resume is unavailable.");
             var headers = NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),J.Str(meta,"finalUrl"),NativeNetwork.Headers(J.Get(task.Data,"headers")));
@@ -225,6 +236,7 @@ namespace Baran {
                 using(idle.Token.Register(response.Close)) {
                   output.Position = start; var buffer = new byte[65536];
                   while (true) {
+                    lock(gate){if(ranged&&J.Num(segment,"end")<end&&J.Num(segment,"position")>=J.Num(segment,"end"))break;}
                     int count;
                     idle.CancelAfter((int)Math.Max(1,Math.Min(120,J.Num(store.Settings,"bodyIdleSeconds",30)))*1000);
                     try { count=await input.ReadAsync(buffer,0,buffer.Length,idle.Token).ConfigureAwait(false); }
@@ -232,17 +244,34 @@ namespace Baran {
                     finally { if(!idle.IsCancellationRequested)idle.CancelAfter(Timeout.Infinite); }
                     transfer.Token.ThrowIfCancellationRequested();if(idle.IsCancellationRequested)throw new IOException("Download response body stalled");
                     if (count == 0) break;
-                    if (J.Num(meta, "size") > 0 && J.Num(segment, "position") + count > end) throw new InvalidDataException("The server sent bytes outside the requested range");
+                    long position;int useful;
+                    lock(gate) {
+                      position=J.Num(segment,"position");
+                      if(J.Num(meta,"size")>0&&count>end-position)throw new InvalidDataException("The server sent bytes outside the requested range");
+                      useful=ranged?(int)Math.Min(count,Math.Max(0,J.Num(segment,"end")-position)):count;
+                      active[item]=position+useful;
+                    }
+                    // Charge all body bytes read, including an unused tail from
+                    // a response whose owned range was split while it streamed.
+                    await route.Consume(count,transfer.Token).ConfigureAwait(false);
                     await task.Limiter.Consume(count, transfer.Token).ConfigureAwait(false);
                     await throttle.Consume(count, transfer.Token).ConfigureAwait(false);
-                    await output.WriteAsync(buffer, 0, count, transfer.Token).ConfigureAwait(false);
-                    lock (gate) {
-                      segment["position"]=J.Num(segment,"position")+count;
+                    long began=clock();
+                    if(useful>0)await output.WriteAsync(buffer,0,useful,transfer.Token).ConfigureAwait(false);
+                    long writeMs=clock()-began;bool stopAtSplit;
+                    lock(gate) {
+                      segment["position"]=position+useful;active[item]=position+useful;
                       if(route.Id.Length>0) {
-                        routeNames[route.Id]=route.Name;long bytes;routeBytes.TryGetValue(route.Id,out bytes);routeBytes[route.Id]=bytes+count;
+                        routeNames[route.Id]=route.Name;long bytes;routeBytes.TryGetValue(route.Id,out bytes);routeBytes[route.Id]=bytes+useful;
                       }
+                      if(adaptive&&useful>0) {
+                        slowWrites=writeMs>200?slowWrites+1:Math.Max(0,slowWrites-1);
+                        if(slowWrites>=3){target=Math.Max(1,target/2);recoverAt=clock()+10000;slowWrites=0;}
+                      }
+                      stopAtSplit=ranged&&J.Num(segment,"end")<end&&J.Num(segment,"position")>=J.Num(segment,"end");
                     }
                     save(false);
+                    if(stopAtSplit)break;
                   }
                   await output.FlushAsync(transfer.Token).ConfigureAwait(false);
                 }
@@ -257,11 +286,11 @@ namespace Baran {
                   lock (gate) { meta["size"] = got; segment["end"] = got; meta["sizeVerified"] = known; }
                   route.Succeeded();break;
                 }
-                if (J.Num(segment, "position") < end) throw new IOException("Incomplete range response");
+                lock(gate){if(J.Num(segment,"position")<J.Num(segment,"end"))throw new IOException("Incomplete range response");}
               }
               attempt = 0;route.Succeeded();
             } catch (InvalidDataException) { throw; }
-            catch (Exception) { transfer.Token.ThrowIfCancellationRequested();route.Failed(); if (++attempt > 5) throw; retry = true; }
+            catch (Exception) { transfer.Token.ThrowIfCancellationRequested();lock(gate)active[item]=J.Num(segment,"position");route.Failed(); if (++attempt > 5) throw; retry = true; }
             }
             if (retry) await Task.Delay(Math.Min(5000, 350 * (1 << attempt)), transfer.Token).ConfigureAwait(false);
           }
@@ -270,9 +299,29 @@ namespace Baran {
         var workers=Enumerable.Range(0,workerCount).Select(_=>Task.Run(async()=>{
           try {
             while(true){
-              transfer.Token.ThrowIfCancellationRequested();object block;
-              lock(gate){if(pending.Count==0)return;block=pending.Dequeue();}
-              await download(block).ConfigureAwait(false);
+              transfer.Token.ThrowIfCancellationRequested();object block=null;
+              lock(gate) {
+                if(active.Count<target) {
+                  if(pending.Count>0)block=pending.Dequeue();
+                  else if(dynamic) {
+                    object[] revised;
+                    block=ParallelPlan.SplitTail(J.List(J.Get(meta,"segments")),active,out revised);
+                    if(block!=null)meta["segments"]=revised;
+                  }
+                  if(block==null)return;
+                  active.Add(block,J.Num(block,"position"));patch(task,J.Obj("connections",active.Count));
+                }
+              }
+              if(block==null){await Task.Delay(80,transfer.Token).ConfigureAwait(false);continue;}
+              bool success=false;
+              try {await download(block).ConfigureAwait(false);success=true;}
+              finally {
+                lock(gate) {
+                  active.Remove(block);
+                  if(success&&adaptive&&clock()>=recoverAt&&target<workerCount&&slowWrites==0)target++;
+                  patch(task,J.Obj("connections",active.Count));
+                }
+              }
             }
           }catch(Exception error){Interlocked.CompareExchange(ref failure,error,null);transfer.Cancel();throw;}
         })).ToArray();

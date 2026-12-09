@@ -1,5 +1,9 @@
 # Baran project memory
 
+## Adaptive transfer and queue compile correction — 2026-12-09
+
+Queue/private-state candidate ab509bd6 passed source validation/Gitleaks but native build 48244264160 failed CS0121 (ambiguous Task.Run<object>); explicitly typed Func<object> fixes it. This batch adds exclusive active-tail splitting beyond in-flight write reservations, adaptive large-file worker admission from measured write latency, shared selected-adapter HTTP speed caps and slow mode. Exact-byte split fixture, real single-adapter shared-cap fixture and overnight queue checks added. No speculative duplicate hedging, traffic quota, actual dual-uplink performance or full disk benchmark claims. Queue/protected-state acceptance and new CI remain pending; old backups preserved, no main merge or release. Continue all ledger goals with evidence.
+
 ## Queue and protected-state candidate — 2026-12-09
 
 Parallel HTTP candidate 2348bd45 passed native CI 48243044804 and validation/security. This batch adds named queues, priority, per-queue limits and recurring local-time start windows; move inactive jobs, grouped Link Grabber completion, file-shell I/O off WinForms thread and DPAPI state protection for headers, GitHub token and query-bearing URLs. Native state and inbox version 2 retain legacy version 1 read compatibility; protected partials use v2. Legacy Electron refuses unsupported state rather than overwriting. Old backups may still contain plaintext; do not silently delete them. No claim all nested metadata/logs are protected, no recurring WakeToRun or queue power action, no stopping active nonresumable transfer at window end. New regression tests and CI pending. Preserve existing published binaries and Firefox signed extension. PR #3 remains draft pending verification; roadmap ledger is authoritative.

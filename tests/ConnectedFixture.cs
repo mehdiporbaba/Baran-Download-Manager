@@ -132,11 +132,26 @@ class ConnectedFixture {
         }
         await listenerJob;
       }finally{httpListener.Stop();}
+      store.Settings["routeSpeedLimits"]=J.Obj(nic.Id,32768);
+      var limitStart=System.Diagnostics.Stopwatch.StartNew();
+      using(var firstLease=await network.Routes.Enter(CancellationToken.None))
+      using(var secondLease=await network.Routes.Enter(CancellationToken.None)){
+        await Task.WhenAll(firstLease.Consume(32768,CancellationToken.None),secondLease.Consume(32768,CancellationToken.None));
+      }
+      Assert(limitStart.ElapsedMilliseconds>=1800,"Selected adapter cap shared across leases");
+      store.Settings["routeSpeedLimits"]=J.Obj();
       store.Settings["multiNetworkInterfaces"]=new object[0];
       var planned=ParallelPlan.Create(20L*1024*1024,2,true);
       Assert(planned.Length>2&&ParallelPlan.Valid(20L*1024*1024,planned,ParallelPlan.MaxBlocks),"Block plan and bounded worker independence");
       Assert(ParallelPlan.Valid(Int64.MaxValue,ParallelPlan.Create(Int64.MaxValue,32,true),ParallelPlan.MaxBlocks),"Overflow-safe large-file plan");
-      Console.WriteLine("PASS connected: real selected-adapter HTTP tunnel and bounded block-plan invariants");
+      var active=new Dictionary<object,long>();active[planned[0]]=J.Num(planned[0],"start")+65536;
+      object[] revised;var tail=ParallelPlan.SplitTail(planned,active,out revised);
+      Assert(tail!=null&&J.Num(tail,"start")>=active[planned[0]]&&ParallelPlan.Valid(20L*1024*1024,revised,ParallelPlan.MaxBlocks),"Split avoids reserved in-flight writes and preserves coverage");
+      var overnight=J.Obj("enabled",true,"daysMask",1,"startMinute",22*60,"endMinute",2*60);
+      Assert(QueuePolicy.Allows(overnight,new DateTime(2026,12,6,23,0,0)),"Sunday start window");
+      Assert(QueuePolicy.Allows(overnight,new DateTime(2026,12,7,1,0,0)),"Overnight window uses prior day");
+      Assert(!QueuePolicy.Allows(overnight,new DateTime(2026,12,7,3,0,0)),"Outside overnight window");
+      Console.WriteLine("PASS connected: real selected-adapter HTTP, shared speed cap, disjoint split and overnight queue invariants");
     }
     vault.Write(""); Assert(vault.Read() == "", "Token removal");
   }
