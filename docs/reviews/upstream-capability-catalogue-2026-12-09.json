@@ -341,7 +341,7 @@
       "baran_target": "native/Network.cs;native/Settings.cs",
       "status": "candidate-source",
       "acceptance_fa": "Cookie/Authorization هرگز به origin دیگر، DPAPI برای دادهٔ حساس، URL امضاشده در لاگ redact، مرور state قدیمی",
-      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain. Keep original link in Add modal so origin-scoped redirect logic sees original source; mirrors send no origin headers. DPAPI migration and complete log audit still pending."
+      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain. Keep original link in Add modal so origin-scoped redirect logic sees original source; mirrors send no origin headers. DPAPI migration and complete log audit still pending. Added scope-bound current-user DPAPI encoding for new task/settings/inbox/HTTP sidecar snapshots, legacy input migration on write; legacy backups and older tools' storage/logs still require separate review. New CI pending."
     },
     {
       "id": "I13",
@@ -503,9 +503,9 @@
         "crates/engine/tests/mirrors.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "آینهٔ متفاوت با اندازه برابر رد، drop آینه خراب، هیچ credential مبدأ ارسال نشود؛ نمونه به‌تنهایی تضمین کامل نیست",
-      "evidence": " Explicit mirrors with independent trusted SHA-256, three sample locations, independent ETag per origin, no source credentials, bounded source selection and rollback of failed mirror attempt. Fusion+mirrors simultaneous not delivered."
+      "evidence": " Explicit mirrors with independent trusted SHA-256, three sample locations, independent ETag per origin, no source credentials, bounded source selection and rollback of failed mirror attempt. Fusion+mirrors simultaneous not delivered. 3394a2d2 Windows native CI 48265805309 passed mirror integrity, queue gating/resume and slow cap tests; remaining acceptance gaps still open."
     },
     {
       "id": "E10",
@@ -518,9 +518,9 @@
         "M:crates/engine/src/limiter.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Torrents.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "تعویض زنده، cap مشترک، عدم بدهی retry لغوشده، سرعت تورنت/رسانه در محدوده",
-      "evidence": "Per-route HTTP response body rate caps plus existing per-file/global limits. Slow mode and media/torrent/per-network full coverage pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture. Live temporary HTTP slow cap independent of normal cap, existing per-file and per-route limits. Media/torrent full coverage pending."
+      "evidence": "Per-route HTTP response body rate caps plus existing per-file/global limits. Slow mode and media/torrent/per-network full coverage pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture. Live temporary HTTP slow cap independent of normal cap, existing per-file and per-route limits. Media/torrent full coverage pending. 3394a2d2 Windows native CI 48265805309 passed mirror integrity, queue gating/resume and slow cap tests; remaining acceptance gaps still open."
     },
     {
       "id": "E11",
@@ -660,9 +660,9 @@
         "M:crates/app/src/queue.rs"
       ],
       "baran_target": "native/Core.cs;renderer",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "صف‌های مستقل، محدودیت مشترک، retry انتهای صف، تورنت بدون peer صف را مسدود نکند",
-      "evidence": " Named queues, shared global cap, priority, start/stop and batch assignment; queue-held transfers resume only when eligible. Synchronization queue and retry/peer bypass policies pending."
+      "evidence": " Named queues, shared global cap, priority, start/stop and batch assignment; queue-held transfers resume only when eligible. Synchronization queue and retry/peer bypass policies pending. 3394a2d2 Windows native CI 48265805309 passed mirror integrity, queue gating/resume and slow cap tests; remaining acceptance gaps still open."
     },
     {
       "id": "Q02",
@@ -676,9 +676,9 @@
         "docs/queues-and-scheduler.md"
       ],
       "baran_target": "native/Connected.cs;native/Core.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "timezone و DST، restart، پایان دانلودها و verification قبل از Sleep/Hibernate/Shutdown با opt-in",
-      "evidence": " Recurring weekday/overnight windows in local Windows timezone, paused-by-queue state, next opening via UTC minute walk, existing opt-in WakeToRun. End-of-queue power actions and quota policies pending."
+      "evidence": " Recurring weekday/overnight windows in local Windows timezone, paused-by-queue state, next opening via UTC minute walk, existing opt-in WakeToRun. End-of-queue power actions and quota policies pending. 3394a2d2 Windows native CI 48265805309 passed mirror integrity, queue gating/resume and slow cap tests; remaining acceptance gaps still open."
     },
     {
       "id": "Q03",

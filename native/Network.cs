@@ -148,7 +148,7 @@ namespace Baran {
           if(attempt<2) continue;
           throw new InvalidDataException("Server busy during probe (HTTP "+status+"); retry later");
         }
-        if (status != 200 && status != 206) throw new Exception("HTTP " + status + " " + response.StatusDescription);
+        if (status != 200 && status != 206) throw new InvalidDataException("HTTP " + status);
         BrowserSessionPolicy.ValidateResponse(response.ResponseUri, response.ContentType);
         long size = response.ContentLength;
         string range = response.Headers["Content-Range"] ?? "";

@@ -29,7 +29,7 @@ namespace Baran {
         // Keep it paused rather than replaying stale queued work.
         foreach(var task in J.List(J.Get(data,"tasks")).Select(J.Map))
           if(new [] {"queued","connecting","downloading","verifying"}.Contains(J.Str(task,"status"))) task["status"]="paused";
-        J.Atomic(file,data); Recovered=true;
+        J.Atomic(file,ProtectedRequestState.Document(J.Get(data,"settings"),J.List(J.Get(data,"tasks")))); Recovered=true;
         File.AppendAllText(Path.Combine(root,"state-recovery.log"),DateTime.UtcNow.ToString("o")+" Restored previous valid state; pending jobs paused.\r\n");
       }
       // Preserve a one-time copy before a different runtime writes this profile.
@@ -48,6 +48,8 @@ namespace Baran {
         if(!(raw is object[])&&!(raw is System.Collections.ArrayList)) return null;
         var tasks=J.List(raw).Select(J.Map).ToArray();
         if(tasks.Any(t=>String.IsNullOrWhiteSpace(J.Str(t,"id")))||tasks.Select(t=>J.Str(t,"id")).Distinct().Count()!=tasks.Length) return null;
+        data["settings"]=ProtectedRequestState.LoadSettings(J.Get(data,"settings"));
+        data["tasks"]=tasks.Select(ProtectedRequestState.LoadTask).ToArray();
         return data;
       } catch(IOException) { return null; } catch(UnauthorizedAccessException) { return null; }
         catch(ArgumentException) { return null; } catch(InvalidOperationException) { return null; }
@@ -72,7 +74,7 @@ namespace Baran {
     public void Save() { lock (Gate) {
       string file=Path.Combine(Root,"pulse-state.json");
       bool rotate=File.Exists(file)&&J.Now()-lastBackup>=600000&&ReadValid(file)!=null;
-      J.Atomic(file,J.Obj("version",1,"settings",Settings,"tasks",Tasks),rotate?file+".bak":null);
+      J.Atomic(file,ProtectedRequestState.Document(Settings,Tasks),rotate?file+".bak":null);
       if(rotate) lastBackup=J.Now();
     } }
     public void Patch(Dictionary<string, object> patch) {

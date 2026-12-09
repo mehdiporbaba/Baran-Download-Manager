@@ -65,7 +65,7 @@ namespace Baran {
         limit.CancelAfter(30000);
         try{
           foreach(long offset in offsets)samples.Add(await Sample(network,primary,tag,offset,count,total,primaryHeaders,limit.Token).ConfigureAwait(false));
-        }catch(Exception error){token.ThrowIfCancellationRequested();if(!(error is IOException)&&!(error is WebException)&&!(error is OperationCanceledException)&&!(error is InvalidOperationException))throw;return result;}
+        }catch(Exception error){token.ThrowIfCancellationRequested();if(!(error is IOException)&&!(error is InvalidDataException)&&!(error is WebException)&&!(error is OperationCanceledException)&&!(error is InvalidOperationException))throw;return result;}
       }
       var seen=new HashSet<string>(StringComparer.Ordinal){primary};
       foreach(string input in urls){
@@ -78,7 +78,7 @@ namespace Baran {
             bool same=true;
             for(int i=0;i<offsets.Length;i++)if(!samples[i].SequenceEqual(await Sample(network,url,validator,offsets[i],count,total,null,limit.Token).ConfigureAwait(false))){same=false;break;}
             if(same)result.sources.Add(new Source{Url=url,Tag=validator,Primary=false});
-          }catch(Exception error){token.ThrowIfCancellationRequested();if(!(error is IOException)&&!(error is WebException)&&!(error is OperationCanceledException)&&!(error is InvalidOperationException))throw;}
+          }catch(Exception error){token.ThrowIfCancellationRequested();if(!(error is IOException)&&!(error is InvalidDataException)&&!(error is WebException)&&!(error is OperationCanceledException)&&!(error is InvalidOperationException))throw;}
         }
       }
       return result;

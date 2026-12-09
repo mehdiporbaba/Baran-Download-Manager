@@ -23,15 +23,15 @@ namespace Baran {
       var urls = new HashSet<string>();
       foreach (object value in J.List(J.Get(saved, "links")).Take(5000)) {
         try {
-          var item = new Dictionary<string, object>(J.Map(value)); string url = J.Url(J.Str(item, "url")).AbsoluteUri;
+          var item = ProtectedRequestState.LoadLink(value); string url = J.Url(J.Str(item, "url")).AbsoluteUri;
           if (!urls.Add(url)) continue;
           item["url"] = url; if (J.Str(item, "id").Length == 0) item["id"] = Guid.NewGuid().ToString("N");
           if (J.Str(item, "status") == "checking") item["status"] = "new";
           inbox.Add(item);
-        } catch { }
+        } catch (System.Security.Cryptography.CryptographicException) { throw; } catch { }
       }
     }
-    void Save() { persistTimer.Change(Timeout.Infinite, Timeout.Infinite); J.Atomic(file, J.Obj("version", 1, "links", inbox.ToArray())); }
+    void Save() { persistTimer.Change(Timeout.Infinite, Timeout.Infinite); J.Atomic(file, J.Obj("version", 1, "links", inbox.Select(ProtectedRequestState.SaveLink).ToArray())); }
     public object[] List() { lock (gate) return inbox.Select(link => (object)new Dictionary<string, object>(link)).ToArray(); }
     public Dictionary<string, object> Find(string id) { lock (gate) { var item = inbox.FirstOrDefault(row => J.Str(row, "id") == id); if (item == null) throw new Exception("Link is no longer in the inbox"); return item; } }
     public int Add(IEnumerable<string> values, string source = "paste") {

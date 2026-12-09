@@ -90,3 +90,7 @@ User reports browser cold start briefly opens Baran then completely terminates i
 
 - README source: docs/readme.json, rendered/validated with node scripts/readme.cjs --write then node scripts/readme.cjs. Release source: docs/releases/<tag>.json, node scripts/release-notes.cjs --write then --check. Every block is complete English/Persian; shared renderer supplies RTL and supported LTR spans. Structural checks do not prove semantic fidelity. All publishers use loadReleaseNotes(tag).
 - Publication, exact-source CI and main integration are complete. The main-triggered bilingual description sync also succeeded (run 44093463106), preserving published assets and flags. The live GUIDE now prioritizes complete current 2.1.0 instructions and marks old PowerShell/source-only instructions as archived. Track Chrome store/account, trusted Windows signing, deferred ports/torrent confinement and remaining manual acceptance in docs/WORK-ITEMS.md. Do not replace published assets for documentation corrections.
+
+## 2026-12-09 — protected request state candidate
+
+- 3394a2d2 native CI 48265805309 passed mirrors, named/recurring queues and Slow Mode. This candidate protects task request fields, settings token/proxy, inbox and HTTP sidecar final URL with current-user DPAPI. Legacy backups remain untouched; incompatible with old readers after migration. Additional fixture checks and installed acceptance remain pending. See docs/ROADMAP-PROTECTED-STATE.md.
