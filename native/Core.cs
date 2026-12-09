@@ -527,6 +527,10 @@ namespace Baran {
           string id=J.Str(input,"taskId");object local=id.Length==0?null:Find(id).Data;
           return await zip.Run(input,local,action=="zipExtract").ConfigureAwait(false);
         }
+        case "zipRepair": {
+          object local;lock(gate){var row=Find(J.Str(input,"taskId"));if(row.Work!=null&&!row.Work.IsCompleted)throw new InvalidOperationException("Wait for the ZIP download to stop");local=row.Data;}
+          return await zip.Repair(input,local).ConfigureAwait(false);
+        }
         case "zipCancel": zip.Cancel();return null;
         case "dataBudget": return Network.Usage.Snapshot();
         case "siteRulesSave": {

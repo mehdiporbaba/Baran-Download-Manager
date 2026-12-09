@@ -369,8 +369,9 @@
         "crates/extract/src/check.rs"
       ],
       "baran_target": "new ZipRepair",
-      "status": "planned",
-      "acceptance_fa": "فقط ZIP تک‌فایل با offset قابل اثبات؛ هویت نسخه و overlap؛ آزمون مجدد؛ RAR/7z solid دانلود مجدد"
+      "status": "candidate-source",
+      "acceptance_fa": "فقط ZIP تک‌فایل با offset قابل اثبات؛ هویت نسخه و overlap؛ آزمون مجدد؛ RAR/7z solid دانلود مجدد",
+      "evidence": "Bounded classic single ZIP repair for completed or full failed local data; exact central+EOCD hash and strong-ETag source, disjoint offsets/local headers, CRC scan, damaged compressed ranges only, independent trusted whole SHA-256 before separate publication; never overwrites original. Native fixture pending; ZIP64/split/descriptor/encrypted/unsupported layouts excluded."
     },
     {
       "id": "E01",
@@ -926,9 +927,9 @@
         "crates/torrent/src/blocklist.rs"
       ],
       "baran_target": "native/Torrents.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "opt-in feeds، dedup، regex bounded، tracker privacy، user rules",
-      "evidence": "Native RSS/Atom XML preview (no DTD, bounded, no redirect, same-origin .torrent or btih magnet); explicitly enabled literal include/exclude rule, named queue and interval; persistent infohash dedup. Tracker/blocklist policy and installed acceptance remain."
+      "evidence": "Native RSS/Atom XML preview (no DTD, bounded, no redirect, same-origin .torrent or btih magnet); explicitly enabled literal include/exclude rule, named queue and interval; persistent infohash dedup. Tracker/blocklist policy and installed acceptance remain. Native 48291714516 passed local RSS/Atom, DTD refusal, filters, held queue and watch infohash dedup; remaining acceptance unchanged."
     },
     {
       "id": "T03",
@@ -941,9 +942,9 @@
         "crates/app/src/torrent_ownership.rs"
       ],
       "baran_target": "native/Torrents.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "فقط فایل متعلق به وظیفه حذف شود، file selection، مسیر نامطمئن، recheck",
-      "evidence": "Opt-in nonrecursive local .torrent folder, stable files, structural bencode/size checks, durable infohash dedup, no source deletion. Torrent move/storage UI and installed acceptance remain."
+      "evidence": "Opt-in nonrecursive local .torrent folder, stable files, structural bencode/size checks, durable infohash dedup, no source deletion. Torrent move/storage UI and installed acceptance remain. Native 48291714516 passed local RSS/Atom, DTD refusal, filters, held queue and watch infohash dedup; remaining acceptance unchanged."
     },
     {
       "id": "N01",

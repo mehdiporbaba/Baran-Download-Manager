@@ -42,6 +42,9 @@ function makeZip(entries){
 }
 const zipBody=makeZip([{name:'skip.bin',data:multiPayload},{name:'docs/hello.txt',data:'Baran ZIP fixture',deflate:true},{name:'../escape.txt',data:'unsafe'},{name:'CON.txt',data:'unsafe'}])
 const badZipBody=makeZip([{name:'broken.txt',data:'CRC mismatch',bad:true}])
+const repairZip=makeZip([{name:'large.bin',data:multiPayload},{name:'repair.txt',data:'Repair this member'}])
+const repairBad=Buffer.from(repairZip),repairMemberOffset=30+'large.bin'.length+multiPayload.length+30+'repair.txt'.length
+repairBad[repairMemberOffset]^=0xff
 let zipReadBytes=0,zipTag='"zip-v1"';
 let modifiedDate='Tue, 01 Dec 2026 00:00:00 GMT';
 const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
@@ -71,8 +74,8 @@ const server = createServer((req, res) => {
     if(match)h['Content-Range']='bytes '+start+'-'+end+'/'+multiPayload.length;
     res.writeHead(match?206:200,h);res.end(multiPayload.subarray(start,end+1));return;
   }
-  if(url.pathname==='/zip-candidate.zip'||url.pathname==='/zip-invalid.zip'){
-    const body=url.pathname==='/zip-candidate.zip'?zipBody:badZipBody,tag=url.pathname==='/zip-candidate.zip'?zipTag:'"zip-invalid"';
+  if(['/zip-candidate.zip','/zip-invalid.zip','/zip-repair.zip','/zip-repair-bad.zip'].includes(url.pathname)){
+    const body=url.pathname==='/zip-candidate.zip'?zipBody:url.pathname==='/zip-repair.zip'?repairZip:url.pathname==='/zip-repair-bad.zip'?repairBad:badZipBody,tag=url.pathname==='/zip-candidate.zip'?zipTag:url.pathname.includes('repair')?'"repair-v1"':'"zip-invalid"';
     const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
     const start=match?+match[1]:0,end=match?+match[2]:body.length-1;
     if(start<0||end>=body.length||end<start){res.writeHead(416);res.end();return}
@@ -621,6 +624,19 @@ try {
   const localOutput=await invoke('connected','zipExtract',{...localSource,fingerprint:localPreview.fingerprint,ids:[1],destination:downloads})
   assert.equal(await readFile(join(localOutput.directory,'docs','hello.txt'),'utf8'),'Baran ZIP fixture')
   console.log('PASS native: remote ZIP range-only preview and selection, ETag/CRC validation, traversal/device path rejection and local extraction')
+  await invoke('updateSettings',{archiveTestEnabled:false})
+  const damagedZip=await invoke('addDownload',{url:origin+'/zip-repair-bad.zip',kind:'http',fileName:'repair-bad.zip'})
+  const damagedDone=await waitTask(damagedZip.id)
+  await invoke('updateSettings',{archiveTestEnabled:true})
+  const repairDigest=createHash('sha256').update(repairZip).digest('hex')
+  await assert.rejects(invoke('connected','zipRepair',{taskId:damagedZip.id,url:origin+'/zip-repair.zip',sha256:'0'.repeat(64)}),/SHA-256/)
+  assert.deepEqual(await readFile(damagedDone.filePath),repairBad)
+  zipReadBytes=0
+  const repairedZip=await invoke('connected','zipRepair',{taskId:damagedZip.id,url:origin+'/zip-repair.zip',sha256:repairDigest})
+  assert.equal(repairedZip.repairedEntries,1);assert.equal(repairedZip.repairedBytes,Buffer.byteLength('Repair this member'))
+  assert.deepEqual(await readFile(repairedZip.path),repairZip);assert.deepEqual(await readFile(damagedDone.filePath),repairBad)
+  assert.ok(zipReadBytes<repairZip.length,'repair must not fetch the intact large member')
+  console.log('PASS native: selective ZIP repair downloads damaged member only, proves full SHA-256 and preserves original on wrong digest and success')
   // An isolated passive FTP server, with real TCP control and data sockets.
   const ftpSockets=new Set(),ftpListeners=new Set(),ftpCommands=[];
   const ftpServer=createTcpServer(control=>{

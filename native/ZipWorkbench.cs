@@ -43,6 +43,16 @@ namespace Baran {
         return work;
       }
     }
+    public Task<object> Repair(object input,object local){
+      lock(gate){
+        if(active!=null)throw new InvalidOperationException("Another ZIP operation is running");
+        var cancel=new CancellationTokenSource(TimeSpan.FromMinutes(10));active=cancel;
+        work=Task.Run(async()=>{
+          try{return await RepairCore(input,local,cancel.Token).ConfigureAwait(false);}
+          finally{lock(gate){active=null;cancel.Dispose();}}
+        });return work;
+      }
+    }
     abstract class Source:IDisposable {
       public long Length;public string Identity;
       public abstract Task<byte[]> Read(long offset,int count,CancellationToken token);
@@ -122,7 +132,7 @@ namespace Baran {
       public string Name,Relative,Reason="";
       public object Export(){return J.Obj("id",Id,"name",Name,"size",Size,"compressed",Compressed,"selectable",Reason.Length==0,"reason",Reason);}
     }
-    sealed class Index {public long Central;public string Fingerprint;public Entry[] Entries;}
+    sealed class Index {public long Central,CentralLength;public string Fingerprint,DirectoryHash;public Entry[] Entries;}
     static async Task<Index> DirectoryOf(Source source,CancellationToken token){
       if(source.Length<22)throw new InvalidDataException("ZIP end record is missing");
       int tailSize=(int)Math.Min(source.Length,65557);long tailStart=source.Length-tailSize;
@@ -160,20 +170,98 @@ namespace Baran {
         sha.TransformBlock(prefix,0,prefix.Length,prefix,0);sha.TransformFinalBlock(central,0,central.Length);
         fingerprint=BitConverter.ToString(sha.Hash).Replace("-","").ToLowerInvariant();
       }
-      return new Index{Central=offset,Entries=entries.ToArray(),Fingerprint=fingerprint};
+      string directoryHash;
+      using(var sha=SHA256.Create()){
+        sha.TransformBlock(central,0,central.Length,central,0);sha.TransformFinalBlock(tail,end,tail.Length-end);directoryHash=BitConverter.ToString(sha.Hash).Replace("-","").ToLowerInvariant();
+      }
+      return new Index{Central=offset,CentralLength=length,Entries=entries.ToArray(),Fingerprint=fingerprint,DirectoryHash=directoryHash};
     }
     static readonly uint[] CrcTable=MakeTable();
     static uint[] MakeTable(){
       var table=new uint[256];for(uint i=0;i<256;i++){uint c=i;for(int bit=0;bit<8;bit++)c=(c&1)!=0?0xedb88320u^(c>>1):c>>1;table[i]=c;}return table;
     }
-    static async Task<byte[]> Member(Source source,Index index,Entry e,CancellationToken token){
+    static async Task<long> MemberOffset(Source source,Index index,Entry e,CancellationToken token){
       byte[] header=await source.Read(e.Offset,30,token).ConfigureAwait(false);
       if(U32(header,0)!=0x04034b50u||U16(header,6)!=e.Flags||U16(header,8)!=e.Method||U16(header,26)!=e.RawName.Length)throw new InvalidDataException("ZIP local and central headers differ");
       if((e.Flags&8)==0&&(U32(header,14)!=e.Crc||U32(header,18)!=e.Compressed||U32(header,22)!=e.Size))throw new InvalidDataException("ZIP local size/CRC differs from central directory");
       long start=e.Offset+30+U16(header,26)+U16(header,28);
       if(start>index.Central||e.Compressed>index.Central-start)throw new InvalidDataException("ZIP member overlaps its directory");
       if(!(await source.Read(e.Offset+30,e.RawName.Length,token).ConfigureAwait(false)).SequenceEqual(e.RawName))throw new InvalidDataException("ZIP member name differs from directory");
+      return start;
+    }
+    static async Task<byte[]> Member(Source source,Index index,Entry e,CancellationToken token){
+      long start=await MemberOffset(source,index,e,token).ConfigureAwait(false);
       return await source.Read(start,(int)e.Compressed,token).ConfigureAwait(false);
+    }
+    static async Task<bool> MemberValid(byte[] packed,Entry e,CancellationToken token){
+      try{
+        using(var memory=new MemoryStream(packed,false))
+        using(var decoded=e.Method==0?(Stream)memory:new DeflateStream(memory,CompressionMode.Decompress,true)){
+          byte[] bytes=new byte[65536];long total=0;uint crc=UInt32.MaxValue;
+          while(true){token.ThrowIfCancellationRequested();int n=await decoded.ReadAsync(bytes,0,bytes.Length,token).ConfigureAwait(false);if(n==0)break;
+            total+=n;if(total>e.Size)return false;
+            for(int i=0;i<n;i++)crc=CrcTable[(crc^bytes[i])&255]^(crc>>8);
+          }
+          return total==e.Size&&(crc^UInt32.MaxValue)==e.Crc;
+        }
+      }catch(InvalidDataException){return false;}catch(IOException){return false;}
+    }
+    async Task<object> RepairCore(object input,object local,CancellationToken token){
+      string expected=J.Str(input,"sha256").Trim().ToLowerInvariant(),id=J.Str(input,"taskId");
+      if(!Regex.IsMatch(expected,@"^[0-9a-f]{64}$"))throw new ArgumentException("Enter a trusted whole-file SHA-256 from the publisher");
+      if(id.Length==0||J.Str(local,"id")!=id)throw new ArgumentException("Choose a local ZIP download");
+      string original=Path.GetFullPath(J.Str(local,"filePath")),status=J.Str(local,"status");
+      if(!Path.GetExtension(original).Equals(".zip",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Only a classic single ZIP can be repaired");
+      string path=status=="completed"?original:original+".pulse-part";
+      if(status!="completed"&&(status!="error"||J.Num(local,"size")<=0||J.Num(local,"downloaded")!=J.Num(local,"size")))throw new InvalidOperationException("Choose a completed ZIP or a fully received failed ZIP");
+      string root=Path.GetDirectoryName(original);CheckFolders(root);
+      if(!File.Exists(path)||(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new FileNotFoundException("ZIP data is not available");
+      string tag=Guid.NewGuid().ToString("N");string temp=Path.Combine(root,".baran-repair-"+tag+".tmp"),final=Path.Combine(root,J.SafeName(Path.GetFileNameWithoutExtension(original))+" repaired-"+tag.Substring(0,12)+".zip");
+      bool created=false,published=false;
+      try{
+        using(var source=new Local(path)){
+          if(source.Length>512L*MiB)throw new InvalidDataException("Local ZIP repair limit is 512 MiB");
+          if(status!="completed"&&source.Length!=J.Num(local,"size"))throw new InvalidDataException("Saved ZIP is incomplete");
+          var probe=await network.Probe(J.Url(J.Str(input,"url")).AbsoluteUri,null,token).ConfigureAwait(false);
+          string etag=J.Str(probe,"etag");long size=J.Num(probe,"size");
+          if(!J.Bool(probe,"resumable")||size!=source.Length||!Regex.IsMatch(etag??"","^\"[^\"\\r\\n]*\"$"))throw new InvalidDataException("Repair source must confirm identical size, strong ETag and Range");
+          using(var remote=new Remote(network,J.Str(probe,"finalUrl"),etag,size)){
+            var localIndex=await DirectoryOf(source,token).ConfigureAwait(false);var remoteIndex=await DirectoryOf(remote,token).ConfigureAwait(false);
+            if(localIndex.Central!=remoteIndex.Central||localIndex.CentralLength!=remoteIndex.CentralLength||localIndex.DirectoryHash!=remoteIndex.DirectoryHash)throw new InvalidDataException("Remote ZIP directory/version differs; original preserved");
+            var entries=localIndex.Entries.OrderBy(e=>e.Offset).ToArray();
+            if(entries.Length==0||entries.Any(e=>e.Reason.Length>0||(e.Flags&8)!=0)||entries.Sum(e=>e.Size)>MaxOutput)throw new InvalidDataException("Repair requires bounded regular entries without descriptors, encryption or unsafe paths");
+            var fixes=new List<Tuple<Entry,long>>();
+            long previousEnd=0;
+            foreach(var e in entries){
+              token.ThrowIfCancellationRequested();long offset=await MemberOffset(source,localIndex,e,token).ConfigureAwait(false);
+              if(e.Offset<previousEnd)throw new InvalidDataException("Overlapping ZIP entries cannot be repaired");
+              previousEnd=offset+e.Compressed;
+              if(!await MemberValid(await source.Read(offset,(int)e.Compressed,token).ConfigureAwait(false),e,token).ConfigureAwait(false))fixes.Add(Tuple.Create(e,offset));
+            }
+            if(fixes.Sum(x=>x.Item1.Compressed)>128L*MiB)throw new InvalidDataException("Damaged ranges exceed repair limit; download a fresh copy");
+            using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,65536,true)){
+              created=true;
+              for(long pos=0;pos<source.Length;){int n=(int)Math.Min(MiB,source.Length-pos);byte[] bytes=await source.Read(pos,n,token).ConfigureAwait(false);await output.WriteAsync(bytes,0,n,token).ConfigureAwait(false);pos+=n;}
+              foreach(var fix in fixes){
+                var e=fix.Item1;long offset=fix.Item2;
+                long remoteOffset=await MemberOffset(remote,remoteIndex,remoteIndex.Entries[e.Id],token).ConfigureAwait(false);
+                if(remoteOffset!=offset||!(await source.Read(e.Offset,(int)(offset-e.Offset),token).ConfigureAwait(false)).SequenceEqual(await remote.Read(e.Offset,(int)(offset-e.Offset),token).ConfigureAwait(false)))throw new InvalidDataException("Remote ZIP local header/offset differs; original preserved");
+                byte[] packed=await remote.Read(offset,(int)e.Compressed,token).ConfigureAwait(false);
+                if(!await MemberValid(packed,e,token).ConfigureAwait(false))throw new InvalidDataException("Replacement member failed CRC32");
+                output.Position=offset;await output.WriteAsync(packed,0,packed.Length,token).ConfigureAwait(false);
+              }
+              output.Flush(true);output.Position=0;string actual;
+              using(var sha=SHA256.Create()){
+                byte[] bytes=new byte[65536];int n;while((n=await output.ReadAsync(bytes,0,bytes.Length,token).ConfigureAwait(false))>0){sha.TransformBlock(bytes,0,n,bytes,0);}
+                sha.TransformFinalBlock(new byte[0],0,0);actual=BitConverter.ToString(sha.Hash).Replace("-","").ToLowerInvariant();
+              }
+              if(actual!=expected)throw new InvalidDataException("Repaired ZIP SHA-256 does not match the trusted digest; original preserved");
+            }
+            token.ThrowIfCancellationRequested();CheckFolders(root);InternetMark.Apply(temp);File.Move(temp,final);published=true;
+            return J.Obj("path",final,"directory",root,"sha256",expected,"repairedEntries",fixes.Count,"repairedBytes",fixes.Sum(x=>x.Item1.Compressed));
+          }
+        }
+      }finally{if(created&&!published&&File.Exists(temp))try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
     }
     static void CheckFolders(string directory){
       var info=new DirectoryInfo(directory);while(info!=null){if(info.Exists&&(info.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("ZIP extraction into a reparse point is refused");info=info.Parent;}

@@ -120,3 +120,7 @@ User reports browser cold start briefly opens Baran then completely terminates i
 ## 2026-12-09 — subscriptions candidate
 
 - a429ef72 native CI 48290186060 passed pinned Last-Modified+SHA-256 resume, changed-date refusal and elapsed probe timing. RSS/Atom and watch-folder candidate: local feed preview, explicit literal rules and queue, native polling while running, bounded parser and metainfo, persistent infohash dedup, no source deletion; automatic additions blocked in proxy/bound mode. T02/T03 are not complete tracker/blocklist or move-storage acceptance. See docs/ROADMAP-SUBSCRIPTIONS.md. Native CI pending. No main merge or release publication.
+
+## 2026-12-09 — selective ZIP repair candidate
+
+- c7a84555 native CI 48291714516 succeeded, explicitly including RSS/Atom and watch folder fixture. I14 bounded ZIP repair uses matched central/EOCD, strong ETag, proven nonoverlap and offsets, CRC scan, failed member-only ranges, full trusted SHA-256 and separate non-overwriting publication. Original file and task retained. Native repair fixture pending. See docs/ROADMAP-ZIP-REPAIR.md; no main merge/release.
