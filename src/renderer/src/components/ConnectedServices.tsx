@@ -14,7 +14,7 @@ type FusionStat = FusionProfile & { bytes: number; speed: number; active: number
 interface Status {
   debridConfigured: boolean
   providers: Array<{ id: string; configured: boolean; pending: { id: string } | null }>
-  mobile: { running: boolean; url: string; token: string; addresses: string[] }
+  mobile: { running: boolean; url: string; token: string; addresses: string[]; tls?:boolean; fingerprint?:string; devices?:Array<{id:string;name:string;scope:string;expiresAt:number}> }
   interfaces: Array<{ id: string; name: string; up: boolean; addresses: string[] }>
   vpnInterfaceId: string
   fusionRoutes?: FusionProfile[]
@@ -32,6 +32,8 @@ export function ConnectedServices(): React.JSX.Element {
   const [token, setToken] = useState('')
   const [link, setLink] = useState('')
   const [address, setAddress] = useState('')
+  const [certificateThumbprint,setCertificateThumbprint]=useState(''),[allowHttp,setAllowHttp]=useState(false)
+  const [deviceName,setDeviceName]=useState(''),[deviceScope,setDeviceScope]=useState('read'),[deviceMinutes,setDeviceMinutes]=useState(60),[newDeviceToken,setNewDeviceToken]=useState('')
   const [vpn, setVpn] = useState('')
   const [fusion,setFusion] = useState<FusionProfile[]>([])
   const [account, setAccount] = useState('')
@@ -87,11 +89,24 @@ export function ConnectedServices(): React.JSX.Element {
     </section>
     <section className={box}>
       <h3 className="font-semibold">{fa ? 'کنترل از موبایل در شبکهٔ محلی' : 'Mobile control on your LAN'}</h3>
-      <p className="text-muted">{fa ? 'فقط روی شبکهٔ خصوصی قابل اعتماد فعال کن. این نسخه از HTTP بدون رمزگذاری استفاده می‌کند. دسترسی شامل مشاهدهٔ نام و وضعیت دانلودها، توقف/ادامه و ارسال لینک به لینک‌گیر است. فایروال یا Port forwarding خودکار تغییر نمی‌کند.' : 'Enable only on a trusted private network. This version uses unencrypted HTTP. Access is limited to task names/status, pause/resume and collecting links. Baran does not change the firewall or port forwarding.'}</p>
-      {!status.mobile.running ? <><select className={input} aria-label="Mobile bind address" value={address} onChange={event => setAddress(event.target.value)}><option value="">{fa ? 'انتخاب IP خصوصی' : 'Choose private IP'}</option>{status.mobile.addresses.map(ip => <option key={ip}>{ip}</option>)}</select><button className="btn btn-primary" disabled={busy || !address} onClick={() => void run(async () => { await api('mobileStart', { address }) })}>{fa ? 'فعال‌کردن کنترل موبایل' : 'Enable mobile control'}</button></> : <>
-        <p>{fa ? 'این نشانی را روی گوشیِ متصل به همان شبکه باز کن:' : 'Open this address on a phone on the same network:'}</p><p dir="ltr" className="select-text break-all text-brand">{status.mobile.url}</p>
-        <label className="block">{fa ? 'کد اتصال' : 'Pairing token'}<input className={input} dir="ltr" readOnly value={status.mobile.token} onFocus={event => event.target.select()} /></label>
-        <button className="btn btn-ghost" disabled={busy} onClick={() => void run(async () => { await api('mobileStop') })}>{fa ? 'توقف و باطل‌کردن کد اتصال' : 'Stop and revoke token'}</button>
+      <p className="text-muted">{fa?'HTTPS با گواهی سرورِ معتبر نصب‌شده در حساب فعلی ویندوز. گوشی باید نام یا IP گواهی را معتبر بداند؛ هش را نیز بررسی کن. باران اعتماد گواهی، فایروال یا مسیریابی را تغییر نمی‌دهد. HTTP فقط با تأیید صریح روی شبکهٔ خصوصی قابل اعتماد.':'HTTPS uses a valid server certificate installed for the current Windows user. Your phone must trust the certificate and match its hostname/IP; verify the fingerprint. Baran changes no trust store, firewall or routing. Legacy HTTP requires explicit consent.'}</p>
+      {!status.mobile.running ? <>
+        <select className={input} aria-label="Mobile bind address" value={address} onChange={event => setAddress(event.target.value)}><option value="">{fa?'انتخاب IP خصوصی':'Choose private IP'}</option>{status.mobile.addresses.map(ip=><option key={ip}>{ip}</option>)}</select>
+        <label>{fa?'اثر انگشت SHA-1 گواهی در Current User / Personal':'Certificate thumbprint (Current User / Personal)'}<input className={input} dir="ltr" value={certificateThumbprint} onChange={e=>setCertificateThumbprint(e.target.value)}/></label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={allowHttp} onChange={e=>setAllowHttp(e.target.checked)}/>{fa?'در صورت نبود گواهی، HTTP بدون رمزگذاری را صریحاً می‌پذیرم.':'Explicitly permit unencrypted legacy HTTP if no certificate is selected.'}</label>
+        <button className="btn btn-primary" disabled={busy||!address||(!certificateThumbprint.trim()&&!allowHttp)} onClick={()=>void run(async()=>{await api('mobileStart',{address,certificateThumbprint:certificateThumbprint.trim(),allowHttp});setNewDeviceToken('')})}>{fa?'فعال‌سازی کنترل موبایل':'Enable mobile control'}</button>
+      </>:<>
+        <p dir="ltr" className="select-text break-all text-brand">{status.mobile.url}</p>
+        <p>{status.mobile.tls?'TLS 1.2':'HTTP · '+(fa?'بدون رمزگذاری':'unencrypted')}</p>
+        {status.mobile.tls&&<p dir="ltr" className="break-all">SHA-256: {status.mobile.fingerprint}</p>}
+        {status.mobile.token&&<label className="block">{fa?'کد دستگاه اصلی (۸ ساعت)':'Primary pairing token (8 hours)'}<input className={input} dir="ltr" readOnly value={status.mobile.token} onFocus={e=>e.target.select()}/></label>}
+        {status.mobile.devices?.map(device=><div key={device.id} className="flex flex-wrap gap-2 items-center"><span dir="auto">{device.name} · {device.scope} · {new Date(device.expiresAt).toLocaleString()}</span><button className="btn btn-ghost" disabled={busy} onClick={()=>void run(async()=>{await api('mobileDeviceRevoke',{id:device.id});setNewDeviceToken('')})}>{fa?'ابطال دستگاه':'Revoke'}</button></div>)}
+        <input aria-label={fa?'نام دستگاه':'Device name'} className={input} value={deviceName} maxLength={60} onChange={e=>setDeviceName(e.target.value)}/>
+        <select aria-label={fa?'مجوز دستگاه':'Device scope'} className={input} value={deviceScope} onChange={e=>setDeviceScope(e.target.value)}><option value="read">{fa?'فقط مشاهده':'Read only'}</option><option value="review">{fa?'مشاهده و ارسال لینک':'Read and collect'}</option><option value="control">{fa?'کنترل صف':'Queue control'}</option></select>
+        <label>{fa?'مدت اعتبار (دقیقه)':'Expiry (minutes)'}<input type="number" min={1} max={1440} value={deviceMinutes} onChange={e=>setDeviceMinutes(Number(e.target.value))} className={input}/></label>
+        <button className="btn btn-ghost" disabled={busy||!deviceName.trim()||deviceMinutes<1||deviceMinutes>1440} onClick={()=>void run(async()=>{const device=await api('mobileDeviceAdd',{name:deviceName.trim(),scope:deviceScope,minutes:deviceMinutes}) as {token:string};setNewDeviceToken(device.token);setDeviceName('')})}>{fa?'ایجاد کد دستگاه':'Create device token'}</button>
+        {newDeviceToken&&<label>{fa?'کد جدید (فقط این نمایش)':'New token (shown once)'}<input className={input} dir="ltr" readOnly value={newDeviceToken} onFocus={e=>e.target.select()}/><button className="btn btn-ghost" onClick={()=>setNewDeviceToken('')}>{fa?'پنهان‌کردن':'Hide'}</button></label>}
+        <button className="btn btn-ghost" disabled={busy} onClick={()=>void run(async()=>{await api('mobileStop');setNewDeviceToken('')})}>{fa?'توقف و ابطال همه کدها':'Stop and revoke all tokens'}</button>
       </>}
     </section>
     <section className={box}>

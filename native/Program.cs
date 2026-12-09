@@ -82,6 +82,7 @@ namespace Baran {
       }
     }
     public Shell(string directory, string profile, bool test, bool background) {
+      AccessibleName="Baran Download Manager"; web.AccessibleName="Baran download list and controls";
       root = directory; testing = test; backgroundStart = background;
       placement = new WindowPlacement(profile);
       Text = "Baran Download Manager"; FormBorderStyle = FormBorderStyle.None; BackColor = Color.FromArgb(15, 23, 42);

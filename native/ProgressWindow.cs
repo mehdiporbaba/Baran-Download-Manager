@@ -39,6 +39,7 @@ namespace Baran {
     public ProgressWindow(Core app, string directory, CoreWebView2Environment runtime, string id, Icon icon, Rectangle area) {
       core = app; root = directory; environment = runtime; taskId = id;
       Text = "Baran Download Manager"; Icon = icon;
+      bool persian=J.Str(core.Store.Settings,"language")=="fa";AccessibleName=persian?"پیشرفت دانلود":"Download progress";web.AccessibleName=AccessibleName;loadingFile.AccessibleName=persian?"نام فایل":"File name";
       BackColor = ViewStartup.Background(core.Store.Settings); web.DefaultBackgroundColor = BackColor;
       StartPosition = FormStartPosition.Manual; Bounds = ProgressPlacement.Fit(area);
       MinimumSize = new Size(Math.Min(420, Width), Math.Min(360, Height));

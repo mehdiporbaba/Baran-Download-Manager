@@ -25,7 +25,7 @@ namespace Baran {
       return "";
     }
     public Dictionary<string, object> Status(string name) {
-      string file = Binary(name), version = "";
+      string file,version="";try{file=Binary(name);}catch{return J.Obj("available",false,"path","","version","","error","Managed tool generation is invalid; inspect tool settings");}
       if (file.Length > 0 && Path.GetDirectoryName(file).Equals(Path.Combine(store.Root, "bin"), StringComparison.OrdinalIgnoreCase)) {
         string stamp = Path.Combine(store.Root, "bin", name + ".source.json");
         try { if (File.Exists(stamp)) version = J.Str(J.Decode(File.ReadAllText(stamp)), "version"); } catch { }

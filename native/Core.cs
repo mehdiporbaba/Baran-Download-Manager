@@ -548,7 +548,9 @@ namespace Baran {
           if (!J.Bool(result, "pending")) debrid.Complete(provider);
           return J.Obj("added", count, "pending", J.Bool(result, "pending"));
         }
-        case "mobileStart": return Mobile.Start(J.Str(input, "address"), testing);
+        case "mobileStart": return Mobile.Start(J.Str(input,"address"),testing,J.Str(input,"certificateThumbprint"),J.Bool(input,"allowHttp"));
+        case "mobileDeviceAdd": return Mobile.AddDevice(input);
+        case "mobileDeviceRevoke": return Mobile.Revoke(J.Str(input,"id"));
         case "mobileStop": Mobile.Dispose(); return Mobile.Status();
         case "wake": {
           bool enable = J.Bool(input, "enabled"); wake.Sync(enable, NextWake()); Store.Patch(J.Obj("wakeToRun", enable)); wakeError = ""; Save(); return ConnectedStatus();

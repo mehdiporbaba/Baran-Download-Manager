@@ -518,3 +518,28 @@ select {
   background-clip: text;
   color: transparent;
 }
+
+
+/* Keyboard and OS accessibility preferences: no change to default theme. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--c-brand);
+  outline-offset: 3px;
+}
+.skip-to-main {
+  position: fixed; inset-inline-start: 1rem; top: .5rem; z-index: 999;
+  padding: .65rem 1rem; background: var(--c-panel); color: var(--c-text);
+  border: 2px solid var(--c-brand); border-radius: .5rem;
+  transform: translateY(-200%);
+}
+.skip-to-main:focus { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+@media (forced-colors: active) {
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid Highlight; }
+  .btn, .field, .chip, .icon-btn { border: 1px solid ButtonText; }
+  .row-selected { outline: 2px solid Highlight; }
+  .btn-primary { background: ButtonFace; color: ButtonText; box-shadow: none; }
+  .text-gradient { background: none; color: CanvasText; }
+  .modal-backdrop { background: Canvas; backdrop-filter: none; }
+}

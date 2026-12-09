@@ -120,6 +120,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div className="app-bg flex h-full flex-col overflow-hidden text-ink">
+      <a className="skip-to-main" href="#baran-main" onClick={e=>{e.preventDefault();document.getElementById("baran-main")?.focus()}}>{settings.language==='fa'?'رفتن به محتوای اصلی':'Skip to main content'}</a>
       <TitleBar menuOpen={menuVisible} onToggleMenu={() => { if (!pinnedSidebar) { setSidebarOpen(!sidebarOpen); setSidebarHovered(false); setSidebarFocused(false) } }} />
       <div className="relative flex min-h-0 flex-1">
         {menuVisible && <div id="baran-navigation" className={pinnedSidebar ? 'flex shrink-0' : 'absolute inset-y-0 start-0 z-20 flex border-e border-line bg-panel shadow-2xl'}
@@ -128,7 +129,7 @@ export function App(): React.JSX.Element {
           onKeyDown={event => { if (event.key === 'Escape' && !pinnedSidebar) { setSidebarOpen(false); document.querySelector<HTMLButtonElement>('[aria-controls="baran-navigation"]')?.focus() } }}>
           <Sidebar />
         </div>}
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main id="baran-main" tabIndex={-1} aria-label={settings.language==='fa'?'محتوای اصلی':'Main content'} className="flex min-w-0 flex-1 flex-col">
           <TopBar />
           <div className={view === 'links' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}><LinkGrabber /></div>
           {view === 'home' ? <Home /> : view === 'instagram' ? <InstagramDownloader /> : view === 'links' ? null : view === 'github' ? (
