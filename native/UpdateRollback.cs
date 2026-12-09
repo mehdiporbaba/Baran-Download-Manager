@@ -14,7 +14,7 @@ namespace Baran {
   public static class UpdateRollback {
     const long MaxBytes=128L*1024*1024;
     const int MaxFiles=4096,MaxManifest=2*1024*1024;
-    static readonly string[] RootFiles={"Baran Download Manager.exe","baran-cli.exe","baran-update.exe","HtmlAgilityPack.dll","Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll","WebView2Loader.dll","icon.ico","bridge.js","mobile.html","runtime-components.json"};
+    static readonly string[] RootFiles={"Baran Download Manager.exe","baran-cli.exe","baran-update.exe","Uninstall.exe","HtmlAgilityPack.dll","Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll","WebView2Loader.dll","icon.ico","bridge.js","mobile.html","runtime-components.json"};
     static readonly string[] Folders={"ui","bin","native-host","extensions","licenses"};
     static string Root(string value){
       if(String.IsNullOrWhiteSpace(value)||!Path.IsPathRooted(value))throw new InvalidDataException("An absolute rollback root is required");

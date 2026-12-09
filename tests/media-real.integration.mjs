@@ -20,6 +20,7 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Baran;
@@ -39,7 +40,7 @@ class RealMediaFixture {
         store.Settings["ytDlpPath"]=System.Reflection.Assembly.GetExecutingAssembly().Location;
         store.Settings["ffmpegPath"]=Environment.GetEnvironmentVariable("BARAN_REAL_FFMPEG");
         string url=args[3];var probe=await media.Probe(url);
-        if(J.List(J.Get(probe,"chapters")).Length!=2)throw new Exception("Actual helper chapter probe failed");
+        if(J.List(J.Get(probe,"chapters")).Length!=2)throw new Exception("Actual helper chapter probe failed: "+J.Encode(J.Obj("title",J.Str(probe,"title"),"chapters",J.Get(probe,"chapters"),"isPlaylist",J.Bool(probe,"isPlaylist"),"formats",J.List(J.Get(probe,"formats")).Length)));
         var task=new DownloadRecord(J.Obj("id",Guid.NewGuid().ToString("N"),"dir",args[2],"fileName","fixture.mp4","url",url,"youtube",J.Obj("selector","fixture-video+fixture-audio","subtitles",true,"subtitleLanguages","fa,en","embedChapters",true)));
         bool postprocess=false;
         await media.Download(task,CancellationToken.None,(item,patch)=>{lock(item.Data){foreach(var pair in patch)item.Data[pair.Key]=pair.Value;if(J.Str(patch,"status")=="verifying")postprocess=true;}});
@@ -50,7 +51,15 @@ class RealMediaFixture {
     string executable=Environment.GetEnvironmentVariable("BARAN_REAL_YTDLP"),info=Environment.GetEnvironmentVariable("BARAN_REAL_INFO");
     if(!File.Exists(executable)||!File.Exists(info))throw new Exception("Missing real helper fixture paths");
     var command=new List<string>();foreach(string arg in args){if(arg=="--")break;command.Add(arg);}command.Add("--load-info-json");command.Add(info);
-    using(var child=Process.Start(new ProcessStartInfo(executable,String.Join(" ",command.Select(J.Quote))){UseShellExecute=false,CreateNoWindow=true})){child.WaitForExit();return child.ExitCode;}
+    // A Windows CREATE_NO_WINDOW child does not reliably inherit a redirected
+    // parent's standard handles. Forward both pipes explicitly so production
+    // Media.Run receives the real helper's JSON and progress events.
+    Console.OutputEncoding=new UTF8Encoding(false);
+    using(var child=new Process{StartInfo=new ProcessStartInfo(executable,String.Join(" ",command.Select(J.Quote))){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8}}){
+      child.OutputDataReceived+=(sender,eventArgs)=>{if(eventArgs.Data!=null)Console.WriteLine(eventArgs.Data);};
+      child.ErrorDataReceived+=(sender,eventArgs)=>{if(eventArgs.Data!=null)Console.Error.WriteLine(eventArgs.Data);};
+      child.Start();child.BeginOutputReadLine();child.BeginErrorReadLine();child.WaitForExit();return child.ExitCode;
+    }
   }
 }`
 await writeFile(join(root, 'RealMediaFixture.cs'), source)

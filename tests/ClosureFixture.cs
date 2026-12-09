@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -105,7 +107,33 @@ class ClosureFixture {
     public override long Seek(long offset,SeekOrigin origin){throw new NotSupportedException();}public override void SetLength(long value){throw new NotSupportedException();}public override void Write(byte[] buffer,int offset,int count){throw new NotSupportedException();}
     protected override void Dispose(bool disposing){if(disposing)inner.Dispose();base.Dispose(disposing);}
   }
-  static void Updates(string profile){
+  static void SignedManifest(object metadata,string installer,string thumbprint,string selfSignedAnchor){
+    using(var store=new X509Store(StoreName.My,StoreLocation.CurrentUser)){
+      store.Open(OpenFlags.ReadOnly);
+      var matches=store.Certificates.Find(X509FindType.FindByThumbprint,thumbprint,false);
+      Check(matches.Count==1,"Ephemeral fixture signing certificate is missing or ambiguous");
+      using(var certificate=matches[0]){
+        Check(certificate.HasPrivateKey&&certificate.Subject.StartsWith("CN=Baran Closure Fixture ",StringComparison.Ordinal),"Expected the isolated fixture signing key");
+        byte[] content=new UTF8Encoding(false).GetBytes(J.Encode(metadata));
+        var cms=new SignedCms(new ContentInfo(content),false);
+        var signer=new CmsSigner(SubjectIdentifierType.IssuerAndSerialNumber,certificate){IncludeOption=X509IncludeOption.EndCertOnly};
+        cms.ComputeSignature(signer,true);byte[] encoded=cms.Encode();string fingerprint=Hash(certificate.RawData);
+        var parsed=UpdatePackage.Manifest(encoded,fingerprint,"2.1.4");
+        Check(J.Str(parsed,"version")=="2.1.5"&&J.Str(parsed,"sha256")==J.Str(metadata,"sha256")&&J.Num(parsed,"size")==J.Num(metadata,"size"),"Genuine attached CMS signature did not verify its exact manifest");
+        string wrong=(fingerprint[0]=='0'?"1":"0")+fingerprint.Substring(1);
+        Reject<CryptographicException>(()=>UpdatePackage.Manifest(encoded,wrong,"2.1.4"),"Signed manifest accepted a different publisher fingerprint");
+        int start=-1;
+        for(int i=0;i<=encoded.Length-content.Length;i++){bool same=true;for(int n=0;n<content.Length;n++)if(encoded[i+n]!=content[n]){same=false;break;}if(same){start=i;break;}}
+        Check(start>=0,"Attached CMS fixture content could not be located");
+        byte[] tampered=(byte[])encoded.Clone();tampered[start+content.Length/2]^=1;
+        Reject<CryptographicException>(()=>UpdatePackage.Manifest(tampered,fingerprint,"2.1.4"),"Modified attached CMS content passed signature verification");
+        using(var anchor=new X509Certificate2(X509Certificate.CreateFromSignedFile(selfSignedAnchor)))Check(Hash(anchor.RawData)==fingerprint,"Self-signed trust-anchor fixture was not signed by its ephemeral certificate");
+        Reject<CryptographicException>(()=>UpdatePackage.Verify(installer,encoded,selfSignedAnchor,"2.1.4"),"A self-signed application became a trusted update publisher");
+      }
+    }
+    Console.WriteLine("PASS genuine CMS fixture: attached signature and matching fingerprint accepted, wrong signer/content tamper rejected; self-signed application remains untrusted");
+  }
+  static void Updates(string profile,string thumbprint,string selfSignedAnchor){
     byte[] bytes=Enumerable.Range(0,65536).Select(i=>(byte)((i*29+17)%251)).ToArray();
     var metadata=Metadata(bytes);
     Check(J.Str(UpdatePackage.Metadata(J.Decode(J.Encode(metadata)),"2.1.4"),"version")=="2.1.5","Valid newer update metadata was rejected");
@@ -164,6 +192,7 @@ class ClosureFixture {
     elapsed.Stop();Check(elapsed.ElapsedMilliseconds<30000,"Bounded manifest mutation run exceeded 30 seconds");
 
     Directory.CreateDirectory(profile);string installer=Path.Combine(profile,J.Str(metadata,"fileName"));File.WriteAllBytes(installer,bytes);
+    SignedManifest(metadata,installer,thumbprint,selfSignedAnchor);
     string manifestPath=Path.Combine(profile,"manifest-read-"+Guid.NewGuid().ToString("N")+".fixture");
     try{
       using(var output=new FileStream(manifestPath,FileMode.CreateNew,FileAccess.Write,FileShare.None)){}
@@ -213,8 +242,8 @@ class ClosureFixture {
   }
   static int Main(string[] args){
     try{
-      if(args.Length!=1)throw new ArgumentException("Supply the isolated fixture profile path");
-      string profile=Path.GetFullPath(args[0]);Background();Protection();Updates(profile);FileBaseline(profile);
+      if(args.Length!=3)throw new ArgumentException("Supply the isolated fixture profile, certificate thumbprint and self-signed fixture path");
+      string profile=Path.GetFullPath(args[0]);Background();Protection();Updates(profile,args[1],Path.GetFullPath(args[2]));FileBaseline(profile);
       Console.WriteLine("PASS closure fixtures: "+checks+" assertions; isolated synthetic data only");return 0;
     }catch(Exception error){Console.Error.WriteLine(error);return 1;}
   }

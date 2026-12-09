@@ -13,6 +13,12 @@ class BaranUpdate {
     }
     return false;
   }
+  static void RestoreRegisteredVersion(string app,string version){
+    using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\BaranDownloadManagerNative",true)){
+      if(key==null)return;string location=Convert.ToString(key.GetValue("InstallLocation",""));
+      if(!String.IsNullOrEmpty(location)&&String.Equals(Path.GetFullPath(location).TrimEnd(Path.DirectorySeparatorChar),Path.GetDirectoryName(app).TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase))key.SetValue("DisplayVersion",new Version(version).ToString(3),Microsoft.Win32.RegistryValueKind.String);
+    }
+  }
   // This helper never accepts installer switches or downloads anything.
   // Both binaries and the attached manifest must share its trusted signer.
   static int Main(string[] args){
@@ -20,7 +26,7 @@ class BaranUpdate {
       if(args.Length!=4)return 2;
       int parent;if(!Int32.TryParse(args[0],out parent)||parent<=0)return 2;
       string installer=Path.GetFullPath(args[1]),manifest=Path.GetFullPath(args[2]),app=Path.GetFullPath(args[3]);
-      string version=System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString();
+      string version=System.Reflection.AssemblyName.GetAssemblyName(app).Version.ToString();
       if(Path.GetDirectoryName(installer)!=Path.GetDirectoryName(manifest)||Path.GetFileName(manifest)!="manifest.p7s"||new FileInfo(manifest).Length>128*1024)return 2;
       string own=System.Reflection.Assembly.GetExecutingAssembly().Location;
       if(J.Str(ToolTrust.Inspect(own,true),"certificateSha256")!=J.Str(ToolTrust.Inspect(app,true),"certificateSha256"))return 3;
@@ -29,9 +35,13 @@ class BaranUpdate {
         if(!process.WaitForExit(60000))return 4;
       }}catch(ArgumentException){}
       using(var locked=new FileStream(installer,FileMode.Open,FileAccess.Read,FileShare.Read)){
-        var verified=UpdatePackage.Verify(installer,UpdatePackage.ReadManifest(manifest),app,version);
-        if(Running(app))throw new InvalidOperationException("Close Baran before installing the update.");
-        var snapshot=UpdateRollback.Prepare(Path.GetDirectoryName(app),Path.Combine(Path.GetDirectoryName(installer),"rollback"));
+        object verified,snapshot;
+        using(var appLock=new FileStream(app,FileMode.Open,FileAccess.Read,FileShare.Read)){
+          version=System.Reflection.AssemblyName.GetAssemblyName(app).Version.ToString();
+          verified=UpdatePackage.Verify(installer,UpdatePackage.ReadManifest(manifest),app,version);
+          if(Running(app))throw new InvalidOperationException("Close Baran before installing the update.");
+          snapshot=UpdateRollback.Prepare(Path.GetDirectoryName(app),Path.Combine(Path.GetDirectoryName(installer),"rollback"));
+        }
         try{
           // NSIS requires /D to be the last argument, without quoting the
           // directory even when it contains spaces. The update page keeps
@@ -43,7 +53,7 @@ class BaranUpdate {
           if(J.Str(ToolTrust.Inspect(app,true),"certificateSha256")!=J.Str(verified,"certificateSha256")||System.Reflection.AssemblyName.GetAssemblyName(app).Version.ToString(3)!=J.Str(J.Get(verified,"metadata"),"version"))throw new InvalidDataException("The installed application does not match the verified release.");
         }catch(Exception error){
           if(Running(app))throw new InvalidOperationException("The update could not be verified and Baran is running. Close it before recovering the preserved backup at "+J.Str(snapshot,"backupRoot")+". "+error.Message);
-          try{UpdateRollback.Restore(snapshot);}
+          try{UpdateRollback.Restore(snapshot);RestoreRegisteredVersion(app,version);}
           catch(Exception restoreError){throw new IOException("The update failed; its backup is preserved at "+J.Str(snapshot,"backupRoot")+". Recovery could not finish: "+restoreError.Message);}
           throw new IOException("The update did not finish. Previous application files were restored and your profile was preserved. "+error.Message);
         }

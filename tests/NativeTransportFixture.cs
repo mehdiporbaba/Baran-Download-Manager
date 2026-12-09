@@ -5,7 +5,7 @@ using Baran;
 
 class NativeTransportFixture {
   static void Assert(bool value,string message){if(!value)throw new Exception(message);}
-  static void Reject(Action action,string message){bool refused=false;try{action();}catch(ArgumentException){refused=true;}catch(IOException){refused=true;}Assert(refused,message);}
+  static void Reject(Action action,string message){bool refused=false;try{action();}catch(ArgumentException){refused=true;}catch(InvalidDataException){refused=true;}catch(IOException){refused=true;}Assert(refused,message);}
   static int Main(string[] args){try{Run(args[0]);return 0;}catch(Exception error){Console.Error.WriteLine(error);return 1;}}
   static void Run(string root){
     Directory.CreateDirectory(root);

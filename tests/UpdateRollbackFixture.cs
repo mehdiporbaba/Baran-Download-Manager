@@ -7,23 +7,27 @@ using Baran;
 
 class UpdateRollbackFixture {
   static void Assert(bool value,string message){if(!value)throw new Exception(message);}
-  static void Refuse(Action action,string message){bool refused=false;try{action();}catch(IOException){refused=true;}catch(UnauthorizedAccessException){refused=true;}Assert(refused,message);}
-  static string App(string root,string name){string app=Path.Combine(root,name);Directory.CreateDirectory(Path.Combine(app,"ui"));File.WriteAllText(Path.Combine(app,"Baran Download Manager.exe"),"original application");File.WriteAllText(Path.Combine(app,"bridge.js"),"original bridge");File.WriteAllText(Path.Combine(app,"ui","index.html"),"original UI");File.WriteAllText(Path.Combine(app,"owner-not-package.txt"),"personal owner bytes");return app;}
+  static void Refuse(Action action,string message){bool refused=false;try{action();}catch(InvalidDataException){refused=true;}catch(IOException){refused=true;}catch(UnauthorizedAccessException){refused=true;}Assert(refused,message);}
+  static string App(string root,string name){string app=Path.Combine(root,name);Directory.CreateDirectory(Path.Combine(app,"ui"));File.WriteAllText(Path.Combine(app,"Baran Download Manager.exe"),"original application");File.WriteAllText(Path.Combine(app,"Uninstall.exe"),"original uninstaller");File.WriteAllText(Path.Combine(app,"bridge.js"),"original bridge");File.WriteAllText(Path.Combine(app,"ui","index.html"),"original UI");File.WriteAllText(Path.Combine(app,"owner-not-package.txt"),"personal owner bytes");return app;}
   static string FileAt(string app,string name){return Path.Combine(app,name);}
   static int Main(string[] args){try{Run(Path.GetFullPath(args[0]));return 0;}catch(Exception error){Console.Error.WriteLine(error);return 1;}}
   static void Run(string root){
     Directory.CreateDirectory(root);
     string app=App(root,"app");var snapshot=UpdateRollback.Prepare(app,Path.Combine(root,"backup"));
-    Assert(J.Num(snapshot,"fileCount")==3,"Exact known package inventory");
-    File.WriteAllText(FileAt(app,"Baran Download Manager.exe"),"failed new application");File.WriteAllText(FileAt(app,"bridge.js"),"failed new bridge");File.Delete(Path.Combine(app,"ui","index.html"));
+    Assert(J.Num(snapshot,"fileCount")==4,"Exact known package inventory includes the installed uninstaller");
+    File.WriteAllText(FileAt(app,"Baran Download Manager.exe"),"failed new application");File.WriteAllText(FileAt(app,"Uninstall.exe"),"failed new uninstaller");File.WriteAllText(FileAt(app,"bridge.js"),"failed new bridge");File.Delete(Path.Combine(app,"ui","index.html"));
     File.WriteAllText(Path.Combine(app,"ui","new-owner-file.txt"),"new unrelated bytes");
     var restored=UpdateRollback.Restore(snapshot);
-    Assert(J.Num(restored,"restored")==3,"Every original file restored");
+    Assert(J.Num(restored,"restored")==4,"Every original file restored");
     Assert(File.ReadAllText(FileAt(app,"Baran Download Manager.exe"))=="original application"&&File.ReadAllText(FileAt(app,"bridge.js"))=="original bridge"&&File.ReadAllText(Path.Combine(app,"ui","index.html"))=="original UI","Original hashes restored");
+    Assert(File.ReadAllText(FileAt(app,"Uninstall.exe"))=="original uninstaller","Original NSIS uninstaller restored");
     Assert(File.ReadAllText(FileAt(app,"owner-not-package.txt"))=="personal owner bytes"&&File.ReadAllText(Path.Combine(app,"ui","new-owner-file.txt"))=="new unrelated bytes","Unknown and new-only files preserved");
     Assert(Directory.GetFiles(J.Str(restored,"preservedDirectory")).Select(File.ReadAllText).Contains("failed new application"),"Replaced installer bytes retained");
-    Assert(File.ReadAllLines(J.Str(restored,"journal")).Length==3,"Each replace journaled before mutation");
+    Assert(Directory.GetFiles(J.Str(restored,"preservedDirectory")).Select(File.ReadAllText).Contains("failed new uninstaller"),"Replaced uninstaller bytes retained");
+    Assert(File.ReadAllLines(J.Str(restored,"journal")).Length==4,"Each replace journaled before mutation");
     UpdateRollback.Restore(snapshot);Assert(File.ReadAllText(FileAt(app,"Baran Download Manager.exe"))=="original application","Restore is repeatable");
+    string portable=App(root,"portable");File.Delete(FileAt(portable,"Uninstall.exe"));
+    var portableSnapshot=UpdateRollback.Prepare(portable,Path.Combine(root,"portable-backup"));Assert(J.Num(portableSnapshot,"fileCount")==3,"Uninstaller is optional for portable packages");
 
     string interrupted=App(root,"interrupted");var interruption=UpdateRollback.Prepare(interrupted,Path.Combine(root,"interruption-backup"));
     File.WriteAllText(FileAt(interrupted,"Baran Download Manager.exe"),"new before interruption");File.WriteAllText(FileAt(interrupted,"bridge.js"),"locked new bridge");
