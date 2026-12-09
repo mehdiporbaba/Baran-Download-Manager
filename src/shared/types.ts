@@ -194,6 +194,8 @@ export interface DownloadTask {
   networkRoutes?: string[]
   mirrors?: string[]
   verifiedMirrors?: number
+  validatorMode?: string
+  pinnedSha256?: string
   queueId?: string
   priority?: number
   queueHeld?: boolean
@@ -243,6 +245,7 @@ export interface ProbeResult {
   size: number
   resumable: boolean
   contentType?: string
+  probeElapsedMs?: number
   headers?: Record<string, string>
 }
 

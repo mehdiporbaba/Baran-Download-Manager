@@ -1,5 +1,9 @@
 # Baran project memory
 
+## Roadmap execution — digest-bound HTTP date validator (2026-12-09)
+
+7e72b834 native CI 48289396063 passed actual passive FTP SIZE/MDTM/REST, exact SHA-256 and explicit TLS refusal without private login. L06 remains partial scope (implicit and successful live FTPS/bound FTP not accepted). E13 adds Last-Modified range mode only with pre-pinned whole-file SHA-256, date/size validation and mandatory final hash; E14 probe elapsed time (not geolocation or RTT) displayed. I10 existing UI Core.Invoke Task.Run boundaries reviewed, slow disk/real UI acceptance still open. New CI pending. No main, release or signed XPI changes. See docs/ROADMAP-DATE-VALIDATOR.md.
+
 ## Roadmap execution — native FTP transport (2026-12-09)
 
 dd2042ca native CI 48287144059 passed data budgets/site rules; 36abbf97 native CI 48288012887 passed real remote/local ZIP fixture with ETag/CRC/path rejection. L06 candidate adds passive binary direct FTP and explicit FTPS, anonymous-only plaintext, DPAPI headers, SIZE/MDTM+trusted SHA-256 resume, shared queue/rate and archive checks. TLS is platform validated, no bypass; implicit FTPS, directory enumeration, proxy/bound FTP and live FTPS acceptance remain open. Real passive FTP control/data fixture pending CI. See docs/ROADMAP-FTP-TRANSPORT.md. No main/release changes.

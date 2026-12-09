@@ -308,8 +308,9 @@
         "changes/610-the-download-windows-no-longer-freeze-while-a.md"
       ],
       "baran_target": "native/Program.cs;native/Core.cs",
-      "status": "planned",
-      "acceptance_fa": "شبیه‌سازی HDD/USB/UNC کند، X در حال بررسی، عدم قفل thread رابط"
+      "status": "partial",
+      "acceptance_fa": "شبیه‌سازی HDD/USB/UNC کند، X در حال بررسی، عدم قفل thread رابط",
+      "evidence": "Reviewed native Program and ProgressWindow: existing Task.Run around Core.Invoke offloads state and disk operations; ZipWorkbench also runs in background with cancel. Installed WinForms responsiveness under slow/UNC storage and full GUI regression not proven."
     },
     {
       "id": "I11",
@@ -564,8 +565,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "planned",
-      "acceptance_fa": "ETag ضعیف و متفاوت معادل فرض نشود؛ validator origin scoped، تداخل نسخه، fallback whole stream"
+      "status": "candidate-source",
+      "acceptance_fa": "ETag ضعیف و متفاوت معادل فرض نشود؛ validator origin scoped، تداخل نسخه، fallback whole stream",
+      "evidence": "HTTP range admission with valid Last-Modified and pre-pinned trusted expected or server whole-representation SHA-256, exact If-Range/date match, final hash gate; no-date/no-hash servers still single whole-file; mirrors and cross-source replacement remain strong-ETag-only. Test candidate pending."
     },
     {
       "id": "E14",
@@ -578,8 +580,9 @@
         "crates/geo/Cargo.toml"
       ],
       "baran_target": "new Diagnostics",
-      "status": "planned",
-      "acceptance_fa": "مکان IP تقریبی CDN/proxy؛ بدون درخواست ارسال IP به سرویس ثالث؛ attribution دیتاست"
+      "status": "candidate-source",
+      "acceptance_fa": "مکان IP تقریبی CDN/proxy؛ بدون درخواست ارسال IP به سرویس ثالث؛ attribution دیتاست",
+      "evidence": "Native HTTP probe elapsed time (includes queue/redirects) exposed in link dialog, no third-party service or DNS leakage. IP geolocation and network RTT not implemented; CI pending."
     },
     {
       "id": "B01",
@@ -809,9 +812,9 @@
         "crates/engine/tests/ftp.rs"
       ],
       "baran_target": "new FtpTransport",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "anonymous یا credential vault، TLS trust، REST، directory، proxy/binding",
-      "evidence": "Passive binary direct FTP (anonymous-only plaintext) and explicit FTPS using platform TLS validation, SIZE/MDTM evidence, SHA-256-gated REST resume, DPAPI credential fields, existing queues/rate/integrity. Real passive TCP fixture pending CI; actual trusted FTPS success, implicit FTPS, directory navigation and bound/proxied FTP remain open."
+      "evidence": "Passive binary direct FTP (anonymous-only plaintext) and explicit FTPS using platform TLS validation, SIZE/MDTM evidence, SHA-256-gated REST resume, DPAPI credential fields, existing queues/rate/integrity. Real passive TCP fixture pending CI; actual trusted FTPS success, implicit FTPS, directory navigation and bound/proxied FTP remain open. 7e72b834 native CI 48289396063 passed actual passive FTP TCP fixture, REST+SHA-256 and failed explicit TLS with no plaintext credentials. Trusted FTPS live success remains open."
     },
     {
       "id": "M01",

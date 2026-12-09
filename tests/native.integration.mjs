@@ -43,6 +43,7 @@ function makeZip(entries){
 const zipBody=makeZip([{name:'skip.bin',data:multiPayload},{name:'docs/hello.txt',data:'Baran ZIP fixture',deflate:true},{name:'../escape.txt',data:'unsafe'},{name:'CON.txt',data:'unsafe'}])
 const badZipBody=makeZip([{name:'broken.txt',data:'CRC mismatch',bad:true}])
 let zipReadBytes=0,zipTag='"zip-v1"';
+let modifiedDate='Tue, 01 Dec 2026 00:00:00 GMT';
 const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
 const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
 const requests = []
@@ -62,6 +63,14 @@ await new Promise(done=>rateServer.listen(0,"127.0.0.1",done));
 const rateOrigin=`http://127.0.0.1:${rateServer.address().port}`;
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'], userAgent:req.headers['user-agent'],language:req.headers['accept-language'] })
+  if(url.pathname.startsWith('/date-bound')){
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:multiPayload.length-1;
+    const h={'Last-Modified':modifiedDate,'Content-Length':end-start+1};
+    if(url.pathname==='/date-bound-digest')h['Repr-Digest']='sha-256=:'+createHash('sha256').update(multiPayload).digest('base64')+':';
+    if(match)h['Content-Range']='bytes '+start+'-'+end+'/'+multiPayload.length;
+    res.writeHead(match?206:200,h);res.end(multiPayload.subarray(start,end+1));return;
+  }
   if(url.pathname==='/zip-candidate.zip'||url.pathname==='/zip-invalid.zip'){
     const body=url.pathname==='/zip-candidate.zip'?zipBody:badZipBody,tag=url.pathname==='/zip-candidate.zip'?zipTag:'"zip-invalid"';
     const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
@@ -528,6 +537,27 @@ try {
   assert.ok(requests.filter(r=>r.path==='/site-rule').every(r=>r.userAgent==='Baran-Site-Fixture'&&r.language==='fa-IR'))
   await invoke('connected','siteRulesSave',{rules:[]})
   console.log('PASS native: exact-origin site rule headers and validation')
+  const dateProbe=await invoke('probe',origin+'/date-bound');assert.ok(Number.isInteger(dateProbe.probeElapsedMs)&&dateProbe.probeElapsedMs>=0)
+  const dateHash=createHash('sha256').update(multiPayload).digest('hex')
+  const waitDateProgress=async id=>{const deadline=Date.now()+10000;while(Date.now()<deadline){const row=(await invoke('snapshot')).tasks.find(t=>t.id===id);if(row.status==='error')throw new Error(row.error);if(row.downloaded>0)return row;await new Promise(ok=>setTimeout(ok,50))}throw new Error('No date-bound progress')}
+  const dateTask=await invoke('addDownload',{url:origin+'/date-bound',kind:'http',fileName:'date-bound.bin',connections:1,speedLimit:65536,expectedSha256:dateHash})
+  const datePartial=await waitDateProgress(dateTask.id);assert.equal(datePartial.validatorMode,'date-sha256')
+  await invoke('pauseTask',dateTask.id)
+  await invoke('setTaskSpeedLimit',dateTask.id,0);await invoke('resumeTask',dateTask.id)
+  assert.deepEqual(await readFile((await waitTask(dateTask.id,'completed',20000)).filePath),multiPayload)
+  assert.ok(requests.some(r=>r.path==='/date-bound'&&r.ifRange===modifiedDate&&r.range&&!r.range.startsWith('bytes=0-')))
+  const dateChanged=await invoke('addDownload',{url:origin+'/date-bound-change',kind:'http',fileName:'date-bound-change.bin',connections:1,speedLimit:65536,expectedSha256:dateHash})
+  const dateChangedPartial=await waitDateProgress(dateChanged.id);await invoke('pauseTask',dateChanged.id)
+  modifiedDate='Wed, 02 Dec 2026 00:00:00 GMT'
+  await invoke('setTaskSpeedLimit',dateChanged.id,0);await invoke('resumeTask',dateChanged.id)
+  assert.match((await waitTask(dateChanged.id,'error',15000)).error,/validator/)
+  assert.ok((await stat(dateChangedPartial.filePath+'.pulse-part')).isFile())
+  modifiedDate='Tue, 01 Dec 2026 00:00:00 GMT'
+  const noHashDate=await invoke('addDownload',{url:origin+'/date-bound-nohash',kind:'http',fileName:'date-nohash.bin',connections:4})
+  const noHashResult=await waitTask(noHashDate.id);assert.equal(noHashResult.resumable,false);assert.equal(noHashResult.validatorMode,'whole-file')
+  const digestDate=await invoke('addDownload',{url:origin+'/date-bound-digest',kind:'http',fileName:'date-digest.bin',connections:3})
+  const digestDateDone=await waitTask(digestDate.id);assert.equal(digestDateDone.validatorMode,'date-sha256');assert.equal(digestDateDone.checksum,dateHash)
+  console.log('PASS native: Last-Modified range resume only with pinned whole-file SHA-256, changed dates refused, no-hash fallback, probe elapsed time')
   const remoteZip={url:origin+'/zip-candidate.zip'}
   zipReadBytes=0;const directory=await invoke('connected','zipPreview',remoteZip)
   assert.equal(directory.entries.length,4)

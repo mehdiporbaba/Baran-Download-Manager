@@ -156,6 +156,7 @@ namespace Baran {
       }
     }
     public async Task<Dictionary<string, object>> Probe(string url, object headers = null, CancellationToken token = default(CancellationToken)) {
+      var stopwatch=System.Diagnostics.Stopwatch.StartNew();
       for(int attempt=0;;attempt++) {
       using (await Budget.Enter(url,token).ConfigureAwait(false))
       using (var response = await Open(url, Headers(headers), token, 0, 0).ConfigureAwait(false)) {
@@ -183,7 +184,7 @@ namespace Baran {
         if (encoded.Success) name = Uri.UnescapeDataString(encoded.Groups[1].Value);
         else if (plain.Success) name = plain.Groups[1].Value;
         return J.Obj("url", url, "finalUrl", response.ResponseUri.AbsoluteUri, "fileName", J.SafeName(Uri.UnescapeDataString(name)),
-          "size", Math.Max(0, size), "resumable", status == 206, "contentType", response.ContentType,
+          "size", Math.Max(0, size), "resumable", status == 206, "contentType", response.ContentType, "probeElapsedMs",stopwatch.ElapsedMilliseconds,
           "etag", response.Headers["ETag"], "lastModified", response.Headers["Last-Modified"], "serverSha256", IntegrityDigest.WholeSha256(status,response.Headers),
           "headers", J.Obj("content-type", response.ContentType));
       }

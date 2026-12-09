@@ -519,6 +519,7 @@ export function AddDownloadModal(): React.JSX.Element {
                       <span>{hostOf(probe.finalUrl)}</span>
                       <span>·</span>
                       <span className="tabular">{probe.size ? formatBytes(probe.size) : t.row.unknownSize}</span>
+                      {typeof probe.probeElapsedMs==='number'&&<span className="text-[10px] text-muted" title={lang==='fa'?'زمان بررسی درخواست، شامل صف و تغییر مسیر؛ نه Ping':'Probe elapsed time including queue and redirects, not ping'}>{probe.probeElapsedMs} ms</span>}
                       <span className="chip py-0! text-[9px]!">
                         <ShieldCheck size={9} />
                         {probe.resumable ? t.add.resumable : t.add.noResume}

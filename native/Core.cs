@@ -400,6 +400,7 @@ namespace Baran {
           var row = Find(str(0)); string hash = ExpectedHash(J.Obj("expectedSha256", str(1)));
           lock (gate) {
             if (J.Str(row.Data, "kind") != "http" || !new [] { "paused", "error" }.Contains(J.Str(row.Data, "status")) || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Pause the direct download before changing its expected checksum");
+            if(J.Str(row.Data,"validatorMode")=="date-sha256"&&hash!=J.Str(row.Data,"pinnedSha256"))throw new InvalidOperationException("This partial is pinned to its original SHA-256. Start a new download to change it.");
             if(hash.Length==0&&J.List(J.Get(row.Data,"mirrors")).Length>0)throw new Exception("Mirror downloads require a trusted SHA-256");
             Patch(row, J.Obj("expectedSha256", hash, "checksum", null)); Save();
           } return null;
