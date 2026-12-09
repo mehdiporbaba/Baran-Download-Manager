@@ -52,7 +52,7 @@ namespace Baran {
       SyncWake();
     }
     void Emit(object value) { if (!closed) emit(value); }
-    public void Toast(string level, string message) { Emit(J.Obj("type", "toast", "level", level, "message", message)); }
+    public void Toast(string level, string message) { Emit(J.Obj("type", "toast", "level", level, "message", PrivateState.Redact(message))); }
     public DownloadRecord Find(string id) { lock (gate) { DownloadRecord value; if (!records.TryGetValue(id, out value)) throw new Exception("Download no longer exists"); return value; } }
     public string[] ActiveTaskIds() { lock (gate) return records.Values.Where(row => new [] { "connecting", "downloading", "verifying" }.Contains(J.Str(row.Data, "status"))).Select(row => J.Str(row.Data, "id")).ToArray(); }
     public void Patch(DownloadRecord record, Dictionary<string, object> values) {
@@ -79,7 +79,8 @@ namespace Baran {
       if (hash.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(hash, "^[a-f0-9]{64}$")) throw new Exception("Enter a complete 64-character SHA-256 digest");
       return hash;
     }
-    public Dictionary<string, object> Add(object input, bool torrent = false) {
+    public Dictionary<string, object> Add(object input, bool torrent = false, string batchId = null, bool deferSchedule = false) {
+      string queueId=QueuePolicy.TaskQueue(input);QueuePolicy.Find(Store.Settings,queueId);int priority=QueuePolicy.Priority(input);
       if (Network.Vpn.Enabled && (torrent || new [] { "youtube" }.Contains(J.Str(input, "kind")) || MediaUrlSafe(J.Str(input, "url")))) throw new Exception("Only HTTP downloads are available while VPN interface binding is enabled");
       long? start = StartAt(input); string url = J.Str(input, torrent ? "uri" : "url").Trim();
       string kind = torrent ? "torrent" : J.Str(input, "kind", "auto");
@@ -94,7 +95,7 @@ namespace Baran {
       if (kind != "http" && (expectedHash.Length > 0 || speedLimit > 0)) throw new Exception("Per-download speed limits and SHA-256 checks currently support direct downloads");
       var data = J.Obj("id", id, "kind", kind, "url", url, "name", J.Str(input, "title", name), "fileName", name, "dir", directory,
         "status", "queued", "size", 0, "downloaded", 0, "speed", 0, "eta", 0, "connections", 0, "createdAt", J.Now(), "updatedAt", J.Now(),
-        "category", Category(name), "headers", J.Get(input, "headers"), "maxConnections", J.Num(input, "connections", J.Num(Store.Settings, "connections")), "thumbnail", J.Get(input, "thumbnail"), "startAt", start, "speedLimit", speedLimit, "expectedSha256", expectedHash);
+        "category", Category(name), "queueId",queueId,"priority",priority,"batchId",batchId,"headers", J.Get(input, "headers"), "maxConnections", J.Num(input, "connections", J.Num(Store.Settings, "connections")), "thumbnail", J.Get(input, "thumbnail"), "startAt", start, "speedLimit", speedLimit, "expectedSha256", expectedHash);
       if (kind == "youtube") { var youtube = new Dictionary<string, object>(J.Map(J.Get(input, "youtube"))); youtube["formatId"] = J.Get(youtube, "selector"); youtube["embedThumbnail"] = J.Bool(youtube, "thumbnail"); data["youtube"] = youtube; }
       if (torrent) {
         var meta = J.Obj("infoHash", "", "peers", 0, "seeds", 0, "uploadSpeed", 0, "uploaded", 0, "ratio", 0, "files", new object[0], "sequential", J.Bool(input, "sequential", true), "seeding", false);
@@ -104,8 +105,8 @@ namespace Baran {
         else if (File.Exists(url)) { if (new FileInfo(url).Length > 32 * 1024 * 1024) throw new Exception("Torrent file exceeds 32 MB"); string folder = Path.Combine(Store.Root, "torrent-inputs"); Directory.CreateDirectory(folder); string file = Path.Combine(folder, id + ".torrent"); File.Copy(url, file); meta["torrentFile"] = file; }
         data["torrent"] = meta; data["fileIndices"] = J.Get(input, "fileIndices");
       }
-      lock (gate) { data["order"] = records.Count == 0 ? 1 : records.Values.Max(row => J.Num(row.Data, "order")) + 1; records[id] = new DownloadRecord(data); dirty = true; }
-      Emit(J.Obj("type", "task:add", "task", data)); Save(); Schedule(); return data;
+      lock (gate) { QueuePolicy.Find(Store.Settings,queueId); data["order"] = records.Count == 0 ? 1 : records.Values.Max(row => J.Num(row.Data, "order")) + 1; records[id] = new DownloadRecord(data); dirty = true; }
+      Emit(J.Obj("type", "task:add", "task", data)); Save(); if(!deferSchedule)Schedule(); return data;
     }
     static bool MediaUrlSafe(string url) { try { return MediaUrl(url); } catch { return false; } }
     internal static string Category(string name) {
@@ -121,11 +122,16 @@ namespace Baran {
     void Schedule() {
       lock (gate) {
         if (closed) return;
-        int slots = (int)J.Num(Store.Settings, "maxConcurrent", 3) - records.Values.Count(row => new [] { "connecting", "downloading", "verifying" }.Contains(J.Str(row.Data, "status")));
-        foreach (var row in records.Values.OrderBy(value => J.Num(value.Data, "order"))) {
+        var queues=QueuePolicy.Read(Store.Settings).ToDictionary(q=>J.Str(q,"id"),q=>q);
+        var busy=records.Values.Where(row=>new [] {"connecting","downloading","verifying"}.Contains(J.Str(row.Data,"status"))||(J.Str(row.Data,"status")!="completed"&&row.Work!=null&&!row.Work.IsCompleted)).ToArray();
+        int slots=(int)J.Num(Store.Settings,"maxConcurrent",3)-busy.Length;
+        var active=busy.GroupBy(row=>QueuePolicy.TaskQueue(row.Data)).ToDictionary(g=>g.Key,g=>g.Count());
+        foreach (var row in records.Values.OrderByDescending(value=>J.Num(value.Data,"priority")).ThenBy(value => J.Num(value.Data, "order"))) {
           if (slots <= 0) break;
           if (J.Str(row.Data, "status") != "queued" || J.Num(row.Data, "startAt") > J.Now() || row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) continue;
-          row.Cancel = new CancellationTokenSource(); Patch(row, J.Obj("status", "connecting", "error", null)); slots--;
+          string queueId=QueuePolicy.TaskQueue(row.Data);object queue;int count;active.TryGetValue(queueId,out count);
+          if(!queues.TryGetValue(queueId,out queue)||!QueuePolicy.Allows(queue,DateTime.Now)||count>=J.Num(queue,"maxActive",10))continue;
+          row.Cancel = new CancellationTokenSource(); Patch(row, J.Obj("status", "connecting", "error", null)); slots--;active[queueId]=count+1;
           var record = row; row.Work = Task.Run(() => Execute(record));
         }
       }
@@ -137,12 +143,30 @@ namespace Baran {
         else if (kind == "youtube") await Media.Download(row, row.Cancel.Token, Patch).ConfigureAwait(false);
         else await DownloadTorrent(row).ConfigureAwait(false);
       } catch (OperationCanceledException) { MarkPaused(row); }
-      catch (Exception error) { if (row.Cancel.IsCancellationRequested) MarkPaused(row); else Patch(row, J.Obj("status", "error", "error", error.Message, "speed", 0, "eta", 0, "connections", 0)); }
+      catch (Exception error) { if (row.Cancel.IsCancellationRequested) MarkPaused(row); else Patch(row, J.Obj("status", "error", "error", PrivateState.Redact(error.Message), "speed", 0, "eta", 0, "connections", 0)); }
       finally { Save(); }
-      if (J.Str(row.Data, "status") == "completed") {
-        string archive=J.Str(row.Data,"archiveVerification");
-        bool uncheckedFile = !J.Bool(row.Data,"sizeVerified",true) || archive.StartsWith("unverified",StringComparison.Ordinal) || archive=="group_damaged";
-        Emit(J.Obj("type", "toast", "level", uncheckedFile ? "info" : "success", "message", (uncheckedFile ? "Downloaded (verification incomplete): " : "Completed: ") + J.Str(row.Data, "name")));
+      NotifyFinished(row);
+    }
+    static bool Unchecked(object task) {
+      string archive=J.Str(task,"archiveVerification");
+      return !J.Bool(task,"sizeVerified",true)||archive.StartsWith("unverified",StringComparison.Ordinal)||archive=="group_damaged";
+    }
+    void NotifyFinished(DownloadRecord row) {
+      string batch=J.Str(row.Data,"batchId");
+      if(batch.Length==0) {
+        if(J.Str(row.Data,"status")=="completed"){
+          bool uncheckedFile=Unchecked(row.Data);Toast(uncheckedFile?"info":"success",(uncheckedFile?"Downloaded (verification incomplete): ":"Completed: ")+J.Str(row.Data,"name"));
+        }
+        return;
+      }
+      lock(gate) {
+        var group=records.Values.Where(r=>J.Str(r.Data,"batchId")==batch).ToArray();
+        if(group.Length==0||group.Any(r=>J.Bool(r.Data,"batchNotified"))||group.Any(r=>!new [] {"completed","error","canceled"}.Contains(J.Str(r.Data,"status"))))return;
+        int completed=group.Count(r=>J.Str(r.Data,"status")=="completed"),errors=group.Length-completed;
+        int uncheckedCount=group.Count(r=>J.Str(r.Data,"status")=="completed"&&Unchecked(r.Data));
+        foreach(var member in group)Patch(member,J.Obj("batchNotified",true));
+        Save();
+        Toast(errors==0&&uncheckedCount==0?"success":"info",(errors==0&&uncheckedCount==0?"Completed: ":"Batch finished: ")+completed+" received, "+errors+" failed/canceled, "+uncheckedCount+" unchecked");
       }
     }
     void MarkPaused(DownloadRecord row) {
@@ -200,7 +224,9 @@ namespace Baran {
     public void Resume(string id) {
       var row = Find(id); if (row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Wait for the current operation to stop");
       if (!new [] { "paused", "error", "canceled" }.Contains(J.Str(row.Data, "status"))) return;
-      Patch(row, J.Obj("status", "queued", "error", null)); Save(); Schedule();
+      var update=J.Obj("status","queued","error",null);
+      if(J.Bool(row.Data,"batchNotified")){update["batchId"]=null;update["batchNotified"]=false;}
+      Patch(row,update); Save(); Schedule();
     }
     public async Task Replace(string id, string url) {
       var row = Find(id);
@@ -301,7 +327,7 @@ namespace Baran {
         case "clearCompleted": { string[] ids; lock (gate) ids = records.Values.Where(row => J.Str(row.Data, "status") == "completed").Select(row => J.Str(row.Data, "id")).ToArray(); foreach (string id in ids) await Remove(id, false).ConfigureAwait(false); return null; }
         case "updateSettings": {
           var patch = J.Map(arg(0));
-          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("multiNetworkInterfaces")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
+          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("multiNetworkInterfaces") || patch.ContainsKey("downloadQueues")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
           Store.Patch(patch); throttle.Set(J.Num(Store.Settings, "globalSpeedLimit")); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
@@ -329,8 +355,15 @@ namespace Baran {
         case "scanCancel": Inbox.CancelScan(); return null;
         case "linksDownload": {
           var ids = J.List(arg(0)); if (ids.Length > 2000) throw new Exception("Maximum 2000 selected links"); int added = 0; var errors = new List<string>();
-          foreach (object id in ids) try { var link = Inbox.Find(Convert.ToString(id)); Add(J.Obj("url", J.Str(link, "url"), "kind", "http", "dir", str(1), "fileName", J.Str(link, "fileName"), "headers", J.Get(link, "headers"), "startAt", arg(2))); Inbox.Remove(new [] { id }); added++; } catch (Exception error) { errors.Add(error.Message); }
-          return J.Obj("added", added, "errors", errors.ToArray());
+          string group=ids.Length>1?Guid.NewGuid().ToString("N"):null;
+          lock(gate){
+            foreach(object id in ids)try {
+              var link=Inbox.Find(Convert.ToString(id));
+              Add(J.Obj("url",J.Str(link,"url"),"kind","http","dir",str(1),"fileName",J.Str(link,"fileName"),"headers",J.Get(link,"headers"),"startAt",arg(2)),false,group,true);
+              Inbox.Remove(new[]{id});added++;
+            }catch(Exception error){errors.Add(PrivateState.Redact(error.Message));}
+          }
+          Schedule();return J.Obj("added",added,"errors",errors.ToArray());
         }
         case "instagramCollect": {
           var assets = await Media.Instagram(str(0)).ConfigureAwait(false); int count = Inbox.Add(assets.Select(asset => J.Str(asset, "url")), str(0));
@@ -381,6 +414,24 @@ namespace Baran {
         case "mobileStop": Mobile.Dispose(); return Mobile.Status();
         case "wake": {
           bool enable = J.Bool(input, "enabled"); wake.Sync(enable, NextWake()); Store.Patch(J.Obj("wakeToRun", enable)); wakeError = ""; Save(); return ConnectedStatus();
+        }
+        case "queueSettings": {
+          var queues=QueuePolicy.Validate(J.Get(input,"queues"));
+          var ids=new HashSet<string>(queues.Select(q=>J.Str(q,"id")),StringComparer.Ordinal);
+          lock(gate) {
+            if(records.Values.Any(row=>!ids.Contains(QueuePolicy.TaskQueue(row.Data))))throw new InvalidDataException("Move downloads out of a queue before deleting it");
+            Store.Patch(J.Obj("downloadQueues",queues));
+          }
+          Emit(J.Obj("type","settings","settings",Store.Settings));Schedule();return queues;
+        }
+        case "moveQueue": {
+          var row=Find(J.Str(input,"id"));string id=QueuePolicy.TaskQueue(input);int priority=QueuePolicy.Priority(input);
+          lock(gate) {
+            QueuePolicy.Find(Store.Settings,id);
+            if(row.Refreshing||row.Work!=null&&!row.Work.IsCompleted)throw new InvalidDataException("Pause the download before changing its queue");
+            Patch(row,J.Obj("queueId",id,"priority",priority));Save();
+          }
+          Schedule();return row.Data;
         }
         case "multiNetwork": {
           var ids=BondedRoutePool.ReadIds(J.Obj("multiNetworkInterfaces",J.Get(input,"ids")));

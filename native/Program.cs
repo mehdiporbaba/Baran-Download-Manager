@@ -185,6 +185,23 @@ namespace Baran {
       }
     }
     Task<object> Ui(string method, object[] args) {
+      // File existence checks and shell launches can block for seconds on a sleeping
+      // disk or UNC share. Keep them off the WinForms/WebView2 message thread.
+      if(new [] {"openTask","revealTask","revealDir","openExternal","openChromiumExtensionFolder"}.Contains(method))return Task.Run<object>(()=>{
+        string first=args.Length>0?Convert.ToString(args[0]):"";
+        if(method=="openExternal"){External(first);return null;}
+        if(method=="revealDir"){if(Directory.Exists(first))Process.Start(new ProcessStartInfo(first){UseShellExecute=true});return null;}
+        if(method=="openChromiumExtensionFolder"){
+          string folder=Path.Combine(root,"extensions","chromium");if(!Directory.Exists(folder))throw new Exception("Bundled Chromium extension is missing; reinstall Baran");
+          Process.Start(new ProcessStartInfo(folder){UseShellExecute=true});return null;
+        }
+        var task=core.Find(first).Data;string file=J.Str(task,"filePath"),dir=J.Str(task,"dir");
+        if(method=="openTask"&&new [] {"damaged","group_damaged"}.Contains(J.Str(task,"archiveVerification")))throw new InvalidDataException("Archive test found damaged data; use Show in folder to inspect the preserved files.");
+        if(method=="openTask"&&File.Exists(file))Process.Start(new ProcessStartInfo(file){UseShellExecute=true});
+        else if(File.Exists(file))Process.Start("explorer.exe","/select,"+J.Quote(file));
+        else if(Directory.Exists(dir))Process.Start(new ProcessStartInfo(dir){UseShellExecute=true});
+        return null;
+      });
       var result = new TaskCompletionSource<object>();
       BeginInvoke(new Action(() => {
         try {

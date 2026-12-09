@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
+  CalendarClock,
   Check,
   ChevronRight,
   Cpu,
@@ -29,8 +30,9 @@ import { Logo, Toggle } from './primitives'
 import { cn } from '../lib/format'
 import { proxyConfiguration } from '@shared/network-policy'
 import { ConnectedServices } from './ConnectedServices'
+import { QueueSettings } from './QueueSettings'
 
-type Tab = 'general' | 'speed' | 'network' | 'browsers' | 'connected' | 'appearance' | 'tools' | 'about'
+type Tab = 'general' | 'speed' | 'network' | 'browsers' | 'connected' | 'queues' | 'appearance' | 'tools' | 'about'
 
 export function SettingsModal(): React.JSX.Element {
   const { settingsOpen, setSettingsOpen, t, settings, stats, system, patchSettings, pushToast, refreshTools } =
@@ -96,6 +98,7 @@ export function SettingsModal(): React.JSX.Element {
     { id: 'network', label: settings.language === 'fa' ? 'شبکه و پراکسی' : 'Network & proxy', icon: <Network size={15} /> },
     { id: 'browsers', label: fa ? 'اتصال مرورگرها' : 'Browser integration', icon: <Globe2 size={15} /> },
     { id: 'connected', label: fa ? 'سرویس‌ها و کنترل' : 'Connected services', icon: <Network size={15} /> },
+    { id: 'queues', label: fa ? 'صف‌ها' : 'Queues', icon: <CalendarClock size={15} /> },
     { id: 'appearance', label: t.settings.tabs.appearance, icon: <Monitor size={15} /> },
     { id: 'tools', label: t.settings.tabs.tools, icon: <Wrench size={15} /> },
     { id: 'about', label: t.settings.tabs.about, icon: <Info size={15} /> }
@@ -140,6 +143,7 @@ export function SettingsModal(): React.JSX.Element {
 
         <div className="scroll-y min-w-0 flex-1 p-5">
           {tab === 'connected' && <ConnectedServices />}
+          {tab === 'queues' && <QueueSettings />}
           {tab === 'browsers' && (
             <div className="space-y-5">
               <Group title={fa ? 'نصب و اتصال افزونه' : 'Install and connect the extension'} hint={fa ? 'فایرفاکس: فایل امضاشده همراه باران است؛ دکمهٔ نصب اتصال را هم ثبت می‌کند. تأیید نهایی نصب در خود مرورگر انجام می‌شود.' : 'Firefox: the signed extension is bundled with Baran. Install also registers the connection; confirm the final Add prompt in Firefox.'}>

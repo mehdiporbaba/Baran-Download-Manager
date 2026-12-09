@@ -266,6 +266,7 @@ try {
   await invoke('replaceUrl', 'legacy', `${origin}/fresh?token=new`)
   const updated = JSON.parse(await readFile(`${partialPath}.pulse-meta`, 'utf8'))
   assert.equal(updated.segments[0].position, 65536); assert.equal(updated.segments[1].position, 163840)
+  assert.ok(updated._baranPrivate&&!JSON.stringify(updated).includes('token=new'),'signed final URL encrypted in partial state')
   requests.length = 0; await invoke('resumeTask', 'legacy'); await waitTask('legacy')
   assert.deepEqual(await readFile(partialPath), payload)
   assert.ok(requests.some(req => req.range === 'bytes=65536-131071'))
@@ -359,6 +360,29 @@ try {
   assert.ok(redirectReceived.length>=2);
   assert.ok(redirectReceived.every(h=>!h['x-fixture-secret']&&!h.cookie&&!h.authorization&&!h.referer),'cross-origin probe and body must not leak headers');
   console.log('PASS native: redirect origin scoping strips sensitive/custom headers for probe and transfer')
+  await invoke('updateSettings',{githubToken:'local-private-fixture-value'});
+  const protectedState=await readFile(join(profile,'pulse-state.json'),'utf8');
+  assert.equal(JSON.parse(protectedState).version,2);
+  assert.ok(!protectedState.includes('fixture=private')&&!protectedState.includes('local-private-fixture-value')&&!protectedState.includes('token=new'),'protected state cannot contain these plaintext secrets');
+  assert.ok(JSON.parse(protectedState).settings._baranPrivate);
+  const localSnapshot=await invoke('snapshot');
+  assert.equal(localSnapshot.settings.githubToken,'local-private-fixture-value');
+  await invoke('updateSettings',{githubToken:''});
+  const allQueues=[{id:'main',name:'Main',enabled:true,maxActive:10,daysMask:127,startMinute:0,endMinute:0},{id:'test-hold',name:'Fixture',enabled:false,maxActive:1,daysMask:127,startMinute:0,endMinute:0}];
+  await invoke('connected','queueSettings',{queues:allQueues});
+  const held=await invoke('addDownload',{url:origin+'/queue-held',kind:'http',fileName:'queue-held.bin',queueId:'test-hold',priority:3});
+  await new Promise(done=>setTimeout(done,300));
+  assert.equal((await invoke('snapshot')).tasks.find(t=>t.id===held.id).status,'queued');
+  assert.ok(!requests.some(r=>r.path==='/queue-held'),'disabled queue must not contact source');
+  await assert.rejects(invoke('connected','queueSettings',{queues:[allQueues[0]]}),/Move downloads/);
+  const held2=await invoke('addDownload',{url:origin+'/queue-held-second',kind:'http',fileName:'queue-held-second.bin',queueId:'test-hold'});
+  await invoke('connected','queueSettings',{queues:[allQueues[0],{...allQueues[1],enabled:true}]});
+  await waitTask(held.id,'downloading',6000);
+  assert.equal((await invoke('snapshot')).tasks.find(t=>t.id===held2.id).status,'queued','named queue cap is independent of global cap');
+  for(const item of [held,held2])assert.deepEqual(await readFile((await waitTask(item.id,'completed',15000)).filePath),payload);
+  for(const item of [held,held2])await invoke('connected','moveQueue',{id:item.id,queueId:'main',priority:0});
+  await invoke('connected','queueSettings',{queues:[allQueues[0]]});
+  console.log('PASS native: DPAPI-protected request state and independent named queue scheduling')
   await invoke('updateSettings',{hostMaxConnections:2,maxConcurrent:5});
   const bounded=[]; for(let i=0;i<5;i++)bounded.push(await invoke('addDownload',{url:origin+'/budget-'+i,kind:'http',fileName:'budget-'+i+'.bin',connections:4}));
   for(const item of bounded)assert.deepEqual(await readFile((await waitTask(item.id,'completed',25000)).filePath),multiPayload)
@@ -522,5 +546,6 @@ const restart = spawnSync(resolve('dist/native/Baran Download Manager.exe'), ['-
 assert.equal(restart.status, 0, restart.stderr)
 const restoredInbox = restart.stdout.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)).find(message => message.id === 'restored').result
 assert.ok(restoredInbox.some(link => link.url === 'https://example.com/file?sig=a%2Bb'))
+assert.ok(!(await readFile(join(profile,'baran-inbox.json'),'utf8')).includes('sig=a%2Bb'),'signed inbox URL encrypted on disk')
 assert.ok(restoredInbox.some(link => link.fileName === 'instagram_fixture_2.mp4'))
 console.log('PASS native: acknowledged inbox links and extracted Instagram filenames survive a full process restart')

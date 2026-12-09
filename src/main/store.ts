@@ -48,6 +48,7 @@ export class Store {
   private timer: NodeJS.Timeout | null = null
   private writing: Promise<void> | null = null
   private dirty = false
+  private readOnly = false
 
   constructor() {
     const dir = app.getPath('userData')
@@ -59,6 +60,10 @@ export class Store {
     try {
       const raw = await fs.readFile(this.file, 'utf8')
       const parsed = JSON.parse(raw) as Partial<Persisted>
+      if (parsed.version !== 1) {
+        this.readOnly = true
+        throw new Error('This state requires the compatible native Baran engine; saved data was kept.')
+      }
       const defaults = defaultSettings()
       this.data = {
         version: 1,
@@ -66,7 +71,11 @@ export class Store {
         settings: { ...defaults, ...(parsed.settings || {}) }
       }
       if (!this.data.settings.downloadDir) this.data.settings.downloadDir = defaults.downloadDir
-    } catch {
+    } catch (error) {
+      if (this.readOnly || (error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        this.readOnly = true
+        throw error
+      }
       this.data = { version: 1, tasks: [], settings: defaultSettings() }
     }
   }
@@ -91,6 +100,7 @@ export class Store {
   }
 
   scheduleSave(): void {
+    if(this.readOnly)return
     this.dirty = true
     if (this.timer) return
     this.timer = setTimeout(() => {
@@ -100,6 +110,7 @@ export class Store {
   }
 
   async flush(): Promise<void> {
+    if(this.readOnly)throw new Error('State is read-only in this runtime')
     if (this.timer) { clearTimeout(this.timer); this.timer = null }
     this.dirty = true
     if (this.writing) {
@@ -129,6 +140,7 @@ export class Store {
   }
 
   async dispose(): Promise<void> {
+    if(this.readOnly)return
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = null

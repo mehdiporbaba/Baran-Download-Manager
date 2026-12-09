@@ -108,7 +108,7 @@ namespace Baran {
       Directory.CreateDirectory(Path.GetDirectoryName(final));
       string part = final + ".pulse-part", sidecar = final + ".pulse-meta";
       Dictionary<string, object> meta = null;
-      if (!String.IsNullOrEmpty(J.Str(task.Data, "filePath")) && File.Exists(part) && File.Exists(sidecar)) meta = J.Map(J.Decode(File.ReadAllText(sidecar)));
+      if (!String.IsNullOrEmpty(J.Str(task.Data, "filePath")) && File.Exists(part) && File.Exists(sidecar)) meta = PrivateState.ReadMeta(sidecar);
       if (meta == null && J.Num(task.Data, "downloaded") > 0) throw new Exception("Partial metadata is missing. Your saved files were kept.");
       if (meta == null) {
         var probe = await network.ProbeTransfer(J.Str(task.Data, "url"), J.Get(task.Data, "headers"), token).ConfigureAwait(false);
@@ -138,7 +138,7 @@ namespace Baran {
         meta = J.Obj("version", 2, "finalUrl", J.Str(probe, "finalUrl"), "size", size, "etag", J.Get(probe, "etag"), "lastModified", J.Get(probe, "lastModified"), "resumable", resumable, "sizeVerified", size > 0, "serverSha256", J.Str(probe,"serverSha256"), "segments", segments, "downloaded", 0, "savedAt", J.Now());
         part = final + ".pulse-part"; sidecar = final + ".pulse-meta";
         using (var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite)) { if (size > 0) output.SetLength(size); }
-        J.Atomic(sidecar, meta);
+        PrivateState.WriteMeta(sidecar,meta);
         }
       }
       long version=J.Num(meta,"version");
@@ -173,7 +173,7 @@ namespace Baran {
           // No writer has a managed buffer. Positions captured under gate only
           // describe completed writes. Flush the file before committing offsets.
           using(var synced=new FileStream(part,FileMode.Open,FileAccess.Write,FileShare.ReadWrite,1)) synced.Flush(true);
-          J.Atomic(sidecar, meta); lastSave = J.Now();
+          PrivateState.WriteMeta(sidecar,meta); lastSave = J.Now();
         }
       } };
       using (var transfer = CancellationTokenSource.CreateLinkedTokenSource(token)) {
@@ -287,7 +287,7 @@ namespace Baran {
       if (!finishedTransfer) {
         using (var synced = new FileStream(part, FileMode.Open, FileAccess.Write, FileShare.Read)) synced.Flush(true);
         meta["transferComplete"] = true;
-        J.Atomic(sidecar, meta);
+        PrivateState.WriteMeta(sidecar,meta);
       }
       bool sizeVerified = J.Bool(meta, "sizeVerified", J.Bool(meta, "resumable"));
       patch(task, J.Obj("sizeVerified", sizeVerified));
@@ -321,7 +321,7 @@ namespace Baran {
     public async Task<Dictionary<string, object>> Replace(DownloadRecord task, string input) {
       string url = J.Url(input).AbsoluteUri, path = J.Str(task.Data, "filePath");
       string sidecar = path + ".pulse-meta", part = path + ".pulse-part";
-      var meta = J.Map(J.Decode(File.ReadAllText(sidecar))); string etag = J.Str(meta, "etag");
+      var meta = PrivateState.ReadMeta(sidecar); string etag = J.Str(meta, "etag");
       if (!J.Bool(meta, "resumable") || Saved(meta) <= 0 || !System.Text.RegularExpressions.Regex.IsMatch(etag, "^\"[^\"\\r\\n]*\"$")) throw new Exception("Safe replacement requires a saved partial file and the original server's strong ETag");
       var headers = NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),url,NativeNetwork.Headers(J.Get(task.Data,"headers")));
       foreach(string key in headers.Keys.ToArray()) if(System.Text.RegularExpressions.Regex.IsMatch(key,"^(range|if-range|host)$",System.Text.RegularExpressions.RegexOptions.IgnoreCase)) headers.Remove(key);
@@ -349,7 +349,7 @@ namespace Baran {
           }
         }
       }
-      meta["finalUrl"] = J.Str(probe, "finalUrl"); meta["savedAt"] = J.Now(); J.Atomic(sidecar, meta);
+      meta["finalUrl"] = J.Str(probe, "finalUrl"); meta["savedAt"] = J.Now(); PrivateState.WriteMeta(sidecar,meta);
       return J.Obj("url", url, "headers", headers);
       }
     }

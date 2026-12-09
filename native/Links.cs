@@ -20,10 +20,12 @@ namespace Baran {
       persistTimer = new Timer(state => { lock (gate) { try { Save(); } catch { } } }, null, Timeout.Infinite, Timeout.Infinite);
       if (!File.Exists(file)) return;
       var saved = J.Decode(File.ReadAllText(file));
+      if(J.Num(saved,"version")!=1&&J.Num(saved,"version")!=2)throw new InvalidDataException("Unsupported inbox format; saved links were kept");
       var urls = new HashSet<string>();
       foreach (object value in J.List(J.Get(saved, "links")).Take(5000)) {
+        var restored=J.Num(saved,"version")==2?PrivateState.Open(value,"link:"+J.Str(value,"id")):J.Map(value);
         try {
-          var item = new Dictionary<string, object>(J.Map(value)); string url = J.Url(J.Str(item, "url")).AbsoluteUri;
+          var item = new Dictionary<string, object>(restored); string url = J.Url(J.Str(item, "url")).AbsoluteUri;
           if (!urls.Add(url)) continue;
           item["url"] = url; if (J.Str(item, "id").Length == 0) item["id"] = Guid.NewGuid().ToString("N");
           if (J.Str(item, "status") == "checking") item["status"] = "new";
@@ -31,7 +33,7 @@ namespace Baran {
         } catch { }
       }
     }
-    void Save() { persistTimer.Change(Timeout.Infinite, Timeout.Infinite); J.Atomic(file, J.Obj("version", 1, "links", inbox.ToArray())); }
+    void Save() { persistTimer.Change(Timeout.Infinite, Timeout.Infinite); J.Atomic(file, J.Obj("version", 2, "links", inbox.Select(row=>PrivateState.Seal(row,"link:"+J.Str(row,"id"))).ToArray())); }
     public object[] List() { lock (gate) return inbox.Select(link => (object)new Dictionary<string, object>(link)).ToArray(); }
     public Dictionary<string, object> Find(string id) { lock (gate) { var item = inbox.FirstOrDefault(row => J.Str(row, "id") == id); if (item == null) throw new Exception("Link is no longer in the inbox"); return item; } }
     public int Add(IEnumerable<string> values, string source = "paste") {
@@ -61,7 +63,7 @@ namespace Baran {
         try {
           var item = Find(Convert.ToString(id)); Patch(J.Str(item, "id"), J.Obj("status", "checking", "error", null));
           Dictionary<string, object> result = null; string error = null;
-          try { result = await network.Probe(J.Str(item, "url"), J.Get(item, "headers")).ConfigureAwait(false); } catch (Exception failure) { error = failure.Message; }
+          try { result = await network.Probe(J.Str(item, "url"), J.Get(item, "headers")).ConfigureAwait(false); } catch (Exception failure) { error = PrivateState.Redact(failure.Message); }
           if (error != null) Patch(J.Str(item, "id"), J.Obj("status", "error", "error", error));
           else { result["status"] = "ready"; Patch(J.Str(item, "id"), result); }
         } finally { slots.Release(); }
@@ -108,7 +110,7 @@ namespace Baran {
             }
             if (pageFiles.Count > 0) Add(pageFiles, seed.AbsoluteUri);
           } catch (OperationCanceledException) { throw; }
-          catch (Exception error) { if (cancel.IsCancellationRequested) throw new OperationCanceledException(); errors.Add(error.Message); }
+          catch (Exception error) { if (cancel.IsCancellationRequested) throw new OperationCanceledException(); errors.Add(PrivateState.Redact(error.Message)); }
         }
       } catch (OperationCanceledException) { canceled = true; }
       finally { lock (gate) scan = null; cancel.Dispose(); }
