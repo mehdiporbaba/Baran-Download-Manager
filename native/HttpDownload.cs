@@ -52,14 +52,14 @@ namespace Baran {
     }
     // A second GET is bounded to the last received bytes plus one extra byte.
     // It is a size check, not a proof of the whole file's authenticity.
-    async Task<bool> ConfirmUnknownEnd(string url, Uri served, string etag, string modified, IDictionary<string,string> headers, string part, long got, CancellationToken token) {
+    async Task<bool> ConfirmUnknownEnd(string url, Uri served, string etag, string modified, IDictionary<string,string> headers, string part, long got, CancellationToken token,string routeId=null) {
       // Do not replay a redirected/session-dependent request to another origin.
       if (served != J.Url(url) || BrowserSessionPolicy.RequiresBrowser(url)) return false;
       long from = Math.Max(0, got - 4096);
       using (var limit = CancellationTokenSource.CreateLinkedTokenSource(token)) {
         limit.CancelAfter(15000);
         try {
-          using (var response = await network.Open(url, headers, limit.Token, from, got, false).ConfigureAwait(false))
+          using (var response = await network.Open(url, headers, limit.Token, from, got, false,routeId).ConfigureAwait(false))
           using (limit.Token.Register(response.Close)) {
             var nextTag = response.Headers["ETag"] ?? "";
             var nextModified = response.Headers["Last-Modified"] ?? "";
@@ -101,6 +101,44 @@ namespace Baran {
         }
       }
     }
+    async Task<string[]> VerifyRoutes(DownloadRecord task,object meta,CancellationToken token) {
+      if(!network.Fusion.Enabled)return null;
+      var ids=network.Fusion.AvailableIds();
+      if(ids.Length==0)throw new IOException("No selected interface is connected");
+      if(!J.Bool(meta,"resumable"))return new[]{ids[0]};
+      string url=J.Str(meta,"finalUrl"),tag=J.Str(meta,"etag"),digest=J.Str(meta,"serverSha256");
+      long total=J.Num(meta,"size");
+      int count=(int)Math.Min(4096,total);
+      byte[] reference=null;var accepted=new List<string>();
+      foreach(string id in ids){
+        using(var limit=CancellationTokenSource.CreateLinkedTokenSource(token)){
+          limit.CancelAfter(20000);
+          try {
+            var headers=NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),url,NativeNetwork.Headers(J.Get(task.Data,"headers")));
+            foreach(string key in headers.Keys.Where(k=>k.Equals("If-Range",StringComparison.OrdinalIgnoreCase)).ToArray())headers.Remove(key);
+            headers["If-Range"]=tag;
+            using(await network.Budget.Enter(url,limit.Token).ConfigureAwait(false))
+            using(var response=await network.Open(url,headers,limit.Token,0,count-1,false,id).ConfigureAwait(false))
+            using(limit.Token.Register(response.Close)){
+              string encoding=response.Headers["Content-Encoding"]??"";
+              if((int)response.StatusCode!=206||response.Headers["ETag"]!=tag||response.Headers["Content-Range"]!="bytes 0-"+(count-1)+"/"+total||(encoding.Length>0&&!encoding.Equals("identity",StringComparison.OrdinalIgnoreCase)))continue;
+              string hash=IntegrityDigest.WholeSha256(206,response.Headers);
+              if(hash.Length>0&&digest.Length>0&&hash!=digest)continue;
+              byte[] sample=await NativeNetwork.Read(response.GetResponseStream(),count,limit.Token).ConfigureAwait(false);
+              if(sample.Length!=count||(reference!=null&&!reference.SequenceEqual(sample)))continue;
+              if(reference==null)reference=sample;
+              if(digest.Length==0&&hash.Length>0)digest=hash;
+              accepted.Add(id);
+            }
+          }catch(Exception error){
+            token.ThrowIfCancellationRequested();
+            if(!(error is IOException)&&!(error is WebException)&&!(error is OperationCanceledException)&&!(error is InvalidOperationException))throw;
+          }
+        }
+      }
+      if(accepted.Count==0)throw new InvalidDataException("None of the selected interfaces confirmed the same file version; partial data kept.");
+      return accepted.ToArray();
+    }
     static long Saved(object meta) { return J.List(J.Get(meta, "segments")).Sum(s => Math.Max(0, J.Num(s, "position") - J.Num(s, "start"))); }
     public async Task Start(DownloadRecord task, CancellationToken token) {
       string final = J.Str(task.Data, "filePath");
@@ -134,9 +172,8 @@ namespace Baran {
         // ranges across reconnects. Start it as a single whole-file stream instead.
         bool resumable = J.Bool(probe, "resumable") && size > 0 && StrongETag(J.Str(probe, "etag"));
         connections = resumable && size >= 2 * 1024 * 1024 ? Math.Min(32, Math.Max(1, connections)) : 1;
-        var segments = new List<object>();
-        for (int i = 0; i < connections; i++) { long start = size * i / connections; segments.Add(J.Obj("start", start, "position", start, "end", size * (i + 1) / connections)); }
-        meta = J.Obj("version", 1, "finalUrl", J.Str(probe, "finalUrl"), "size", size, "etag", J.Get(probe, "etag"), "lastModified", J.Get(probe, "lastModified"), "resumable", resumable, "sizeVerified", size > 0, "serverSha256", J.Str(probe,"serverSha256"), "segments", segments.ToArray(), "downloaded", 0, "savedAt", J.Now());
+        var segments = BlockPlan.Create(size,connections,resumable,J.Bool(store.Settings,"adaptiveBlocks",true));
+        meta = J.Obj("version", 1, "finalUrl", J.Str(probe, "finalUrl"), "size", size, "etag", J.Get(probe, "etag"), "lastModified", J.Get(probe, "lastModified"), "resumable", resumable, "sizeVerified", size > 0, "serverSha256", J.Str(probe,"serverSha256"), "segments", segments, "blockPlan", 1, "downloaded", 0, "savedAt", J.Now());
         part = final + ".pulse-part"; sidecar = final + ".pulse-meta";
         using (var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite)) { if (size > 0) output.SetLength(size); }
         J.Atomic(sidecar, meta);
@@ -145,7 +182,7 @@ namespace Baran {
       if (J.Num(meta, "version") != 1) throw new Exception("Unsupported partial metadata format");
       long savedSize = J.Num(meta, "size"), previousEnd = 0;
       var savedSegments = J.List(J.Get(meta, "segments"));
-      if (savedSize < 0 || savedSegments.Length == 0 || savedSegments.Length > 32) throw new InvalidDataException("Invalid partial metadata; saved files were kept");
+      if (savedSize < 0 || savedSegments.Length == 0 || savedSegments.Length > (J.Num(meta,"blockPlan")==1?BlockPlan.MaxBlocks:32)) throw new InvalidDataException("Invalid partial metadata; saved files were kept");
       foreach (var segment in savedSegments) {
         long start = J.Num(segment, "start", -1), position = J.Num(segment, "position", -1), end = J.Num(segment, "end", -1);
         if (start != previousEnd || position < start || position > end || end > savedSize) throw new InvalidDataException("Partial ranges are not contiguous or valid; saved files were kept");
@@ -159,9 +196,11 @@ namespace Baran {
       var location = J.Obj("filePath", final, "fileName", Path.GetFileName(final), "category", Core.Category(Path.GetFileName(final)), "size", J.Num(meta, "size"), "downloaded", Saved(meta), "resumable", J.Bool(meta, "resumable"), "status", "downloading", "error", null);
       if (J.Str(task.Data, "name") == J.Str(task.Data, "fileName")) location["name"] = Path.GetFileName(final);
       patch(task, location);
-      object gate = new object(); long lastSave = 0;
+      string[] verifiedRoutes=finishedTransfer?null:await VerifyRoutes(task,meta,token).ConfigureAwait(false);
+      object gate = new object(); long lastSave = 0,lastSnapshot=0;
       Action<bool> save = force => { lock (gate) {
-        meta["downloaded"] = Saved(meta); meta["savedAt"] = J.Now();
+        long now=J.Now();if(!force&&now-lastSnapshot<120&&now-lastSave<2000)return;
+        lastSnapshot=now;meta["downloaded"] = Saved(meta); meta["savedAt"] = now;
         // UI snapshots must not retain dictionaries that workers mutate while
         // another window serializes them on a different thread.
         patch(task, J.Obj("downloaded", J.Num(meta, "downloaded"), "segments", J.List(J.Get(meta, "segments")).Select(segment => new Dictionary<string, object>(J.Map(segment))).ToArray()));
@@ -174,7 +213,10 @@ namespace Baran {
       } };
       using (var transfer = CancellationTokenSource.CreateLinkedTokenSource(token)) {
         var segments = J.List(J.Get(meta, "segments"));
-        patch(task, J.Obj("connections", segments.Count(s => J.Num(s, "position") < J.Num(s, "end"))));
+        int unfinished=segments.Count(s=>J.Num(s,"position")<J.Num(s,"end"));
+        int workersMax=J.Bool(meta,"resumable")?Math.Min(32,Math.Max(1,(int)J.Num(task.Data,"maxConnections",J.Num(store.Settings,"connections",8)))):1;
+        int workerCount=finishedTransfer?0:Math.Min(workersMax,Math.Max(1,unfinished));
+        patch(task,J.Obj("connections",workerCount,"blockCount",segments.Length,"networkMode",verifiedRoutes==null?"default":"fusion","networkRoutes",verifiedRoutes??new string[0]));
         Func<object, Task> download = async item => {
           var segment = J.Map(item); int attempt = 0;
           while (J.Num(meta, "size") == 0 || J.Num(segment, "position") < J.Num(segment, "end")) {
@@ -186,10 +228,12 @@ namespace Baran {
             var headers = NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),J.Str(meta,"finalUrl"),NativeNetwork.Headers(J.Get(task.Data,"headers")));
             foreach (string key in headers.Keys.Where(key => key.Equals("If-Range", StringComparison.OrdinalIgnoreCase)).ToArray()) headers.Remove(key);
             string etag = J.Str(meta, "etag"); if (ranged) headers["If-Range"] = etag;
-            bool retry = false;
+            bool retry = false;string routeId=null;
             try {
               using (await network.Budget.Enter(J.Str(meta,"finalUrl"),transfer.Token).ConfigureAwait(false))
-              using (var response = await network.Open(J.Str(meta, "finalUrl"), headers, transfer.Token, ranged ? (long?)start : null, ranged ? (long?)(end - 1) : null, !ranged).ConfigureAwait(false))
+              using (var route=await network.Fusion.Acquire(verifiedRoutes,transfer.Token).ConfigureAwait(false)) {
+              routeId=route.Id;
+              using (var response = await network.Open(J.Str(meta, "finalUrl"), headers, transfer.Token, ranged ? (long?)start : null, ranged ? (long?)(end - 1) : null, !ranged,routeId).ConfigureAwait(false))
               using (transfer.Token.Register(response.Close)) {
                 int status = (int)response.StatusCode;
                 if(status==429||status==503) {
@@ -212,12 +256,19 @@ namespace Baran {
                   meta["serverSha256"]=announced;
                 }
                 using (var output = new FileStream(part, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 1, true))
-                using (var input = response.GetResponseStream()) {
+                using (var input = response.GetResponseStream())
+                using (var idle=CancellationTokenSource.CreateLinkedTokenSource(transfer.Token))
+                using (idle.Token.Register(response.Close)) {
                   output.Position = start; var buffer = new byte[65536];
                   while (true) {
-                    int count = await input.ReadAsync(buffer, 0, buffer.Length, transfer.Token).ConfigureAwait(false);
+                    int count;
+                    idle.CancelAfter(TimeSpan.FromSeconds(J.Num(store.Settings,"bodyIdleSeconds",30)));
+                    try { count=await input.ReadAsync(buffer,0,buffer.Length,idle.Token).ConfigureAwait(false); }
+                    finally { if(!idle.IsCancellationRequested)idle.CancelAfter(Timeout.Infinite); }
+                    if(idle.IsCancellationRequested){transfer.Token.ThrowIfCancellationRequested();throw new IOException("Server response stalled; retrying saved range");}
                     if (count == 0) break;
                     if (J.Num(meta, "size") > 0 && J.Num(segment, "position") + count > end) throw new InvalidDataException("The server sent bytes outside the requested range");
+                    await route.Receive(count,transfer.Token).ConfigureAwait(false);
                     await task.Limiter.Consume(count, transfer.Token).ConfigureAwait(false);
                     await throttle.Consume(count, transfer.Token).ConfigureAwait(false);
                     await output.WriteAsync(buffer, 0, count, transfer.Token).ConfigureAwait(false);
@@ -232,21 +283,33 @@ namespace Baran {
                   if (known && response.ContentLength != got) throw new InvalidDataException("The response ended before the declared size. The partial file was kept.");
                   if (!known) {
                     patch(task, J.Obj("status", "verifying", "speed", 0, "eta", 0, "connections", 0));
-                    known = await ConfirmUnknownEnd(J.Str(meta, "finalUrl"), response.ResponseUri, response.Headers["ETag"] ?? "", response.Headers["Last-Modified"] ?? "", headers, part, got, transfer.Token).ConfigureAwait(false);
+                    known = await ConfirmUnknownEnd(J.Str(meta, "finalUrl"), response.ResponseUri, response.Headers["ETag"] ?? "", response.Headers["Last-Modified"] ?? "", headers, part, got, transfer.Token,routeId).ConfigureAwait(false);
                   }
                   lock (gate) { meta["size"] = got; segment["end"] = got; meta["sizeVerified"] = known; }
                   break;
                 }
                 if (J.Num(segment, "position") < end) throw new IOException("Incomplete range response");
               }
+              }
               attempt = 0;
             } catch (InvalidDataException) { throw; }
-            catch (Exception) { transfer.Token.ThrowIfCancellationRequested(); if (++attempt > 5) throw; retry = true; }
+            catch (Exception error) { transfer.Token.ThrowIfCancellationRequested(); if(error is WebException||error is IOException)network.Fusion.Failed(routeId); if (++attempt > 5) throw; retry = true; }
             if (retry) await Task.Delay(Math.Min(5000, 350 * (1 << attempt)), transfer.Token).ConfigureAwait(false);
           }
         };
         Exception failure = null;
-        var workers = finishedTransfer ? new Task[0] : segments.Select(segment => Task.Run(async () => { try { await download(segment).ConfigureAwait(false); } catch (Exception error) { Interlocked.CompareExchange(ref failure, error, null); transfer.Cancel(); throw; } })).ToArray();
+        int next=-1;
+        var workers=Enumerable.Range(0,workerCount).Select(_=>Task.Run(async()=>{
+          try {
+            while(true){
+              transfer.Token.ThrowIfCancellationRequested();
+              int index=Interlocked.Increment(ref next);if(index>=segments.Length)return;
+              var segment=segments[index];
+              if(J.Num(meta,"size")>0&&J.Num(segment,"position")==J.Num(segment,"end"))continue;
+              await download(segment).ConfigureAwait(false);
+            }
+          } catch(Exception error){Interlocked.CompareExchange(ref failure,error,null);transfer.Cancel();throw;}
+        })).ToArray();
         try { await Task.WhenAll(workers).ConfigureAwait(false); }
         catch { if (token.IsCancellationRequested) throw new OperationCanceledException(token); throw failure ?? new IOException("Download failed"); }
         finally { save(true); }

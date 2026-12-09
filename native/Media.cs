@@ -52,7 +52,7 @@ namespace Baran {
       return args;
     }
     public async Task<string> Run(string file, IEnumerable<string> args, int timeout, CancellationToken token, Action<string> line = null) {
-      lock (routing) { network.Vpn.Ensure(); running++; }
+      lock (routing) { if(network.Fusion.Enabled)throw new InvalidOperationException("Media helpers are unavailable in multi-interface HTTP mode."); network.Vpn.Ensure(); running++; }
       try {
       if (String.IsNullOrEmpty(file)) throw new Exception("Install the required media tool in Settings first");
       var info = new ProcessStartInfo(file, String.Join(" ", args.Select(J.Quote))) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };

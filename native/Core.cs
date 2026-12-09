@@ -24,7 +24,7 @@ namespace Baran {
     readonly Timer timer;
     readonly Dictionary<string, long> previous = new Dictionary<string, long>();
     readonly List<object> history = new List<object>();
-    bool dirty; long saved; int ticking; bool closed;
+    bool dirty; long saved; int ticking; bool closed, routingChanging;
     readonly object archiveGate=new object();
     readonly CancellationTokenSource archiveStop=new CancellationTokenSource();
     Task archiveWork; long archivePoll;
@@ -80,7 +80,7 @@ namespace Baran {
       return hash;
     }
     public Dictionary<string, object> Add(object input, bool torrent = false) {
-      if (Network.Vpn.Enabled && (torrent || new [] { "youtube" }.Contains(J.Str(input, "kind")) || MediaUrlSafe(J.Str(input, "url")))) throw new Exception("Only HTTP downloads are available while VPN interface binding is enabled");
+      if ((Network.Vpn.Enabled || Network.Fusion.Enabled) && (torrent || new [] { "youtube" }.Contains(J.Str(input, "kind")) || MediaUrlSafe(J.Str(input, "url")))) throw new Exception("Only HTTP downloads are available while VPN interface binding is enabled");
       long? start = StartAt(input); string url = J.Str(input, torrent ? "uri" : "url").Trim();
       string kind = torrent ? "torrent" : J.Str(input, "kind", "auto");
       if (!torrent) { url = J.Url(url).AbsoluteUri; if (kind == "auto") kind = MediaUrl(url) ? "youtube" : "http"; if (!new [] { "http", "youtube" }.Contains(kind)) throw new Exception("Unsupported download kind"); }
@@ -120,11 +120,12 @@ namespace Baran {
     }
     void Schedule() {
       lock (gate) {
-        if (closed) return;
+        if (closed || routingChanging) return;
         int slots = (int)J.Num(Store.Settings, "maxConcurrent", 3) - records.Values.Count(row => new [] { "connecting", "downloading", "verifying" }.Contains(J.Str(row.Data, "status")));
         foreach (var row in records.Values.OrderBy(value => J.Num(value.Data, "order"))) {
           if (slots <= 0) break;
           if (J.Str(row.Data, "status") != "queued" || J.Num(row.Data, "startAt") > J.Now() || row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) continue;
+          if((Network.Fusion.Enabled||Network.Vpn.Enabled)&&J.Str(row.Data,"kind")!="http")continue;
           row.Cancel = new CancellationTokenSource(); Patch(row, J.Obj("status", "connecting", "error", null)); slots--;
           var record = row; row.Work = Task.Run(() => Execute(record));
         }
@@ -301,7 +302,7 @@ namespace Baran {
         case "clearCompleted": { string[] ids; lock (gate) ids = records.Values.Where(row => J.Str(row.Data, "status") == "completed").Select(row => J.Str(row.Data, "id")).ToArray(); foreach (string id in ids) await Remove(id, false).ConfigureAwait(false); return null; }
         case "updateSettings": {
           var patch = J.Map(arg(0));
-          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
+          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
           Store.Patch(patch); throttle.Set(J.Num(Store.Settings, "globalSpeedLimit")); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
@@ -356,7 +357,7 @@ namespace Baran {
       return result;
     }
     public object MobileSnapshot() { lock (gate) return J.Obj("stats", J.Obj("downSpeed", J.Num(Stats(), "downSpeed"), "upSpeed", J.Num(Stats(), "upSpeed")), "tasks", records.Values.OrderByDescending(row => J.Num(row.Data, "createdAt")).Take(500).Select(row => J.Obj("id", J.Str(row.Data, "id"), "name", J.Str(row.Data, "name"), "status", J.Str(row.Data, "status"), "size", J.Num(row.Data, "size"), "downloaded", J.Num(row.Data, "downloaded"))).ToArray()); }
-    object ConnectedStatus() { return J.Obj("debridConfigured", debrid.Configured, "providers", debrid.Status(), "mobile", Mobile.Status(true), "interfaces", VpnBinding.Interfaces(), "vpnInterfaceId", J.Str(Store.Settings, "vpnInterfaceId"), "wakeEnabled", J.Bool(Store.Settings, "wakeToRun"), "wakeError", wakeError, "nextWake", NextWake()); }
+    object ConnectedStatus() { return J.Obj("debridConfigured", debrid.Configured, "providers", debrid.Status(), "mobile", Mobile.Status(true), "interfaces", VpnBinding.Interfaces(), "vpnInterfaceId", J.Str(Store.Settings, "vpnInterfaceId"), "fusionRoutes", J.Get(Store.Settings,"fusionRoutes"), "fusionStats",Network.Fusion.Snapshot(), "wakeEnabled", J.Bool(Store.Settings, "wakeToRun"), "wakeError", wakeError, "nextWake", NextWake()); }
     async Task<object> Connected(string action, object input) {
       switch (action) {
         case "status": return ConnectedStatus();
@@ -382,8 +383,25 @@ namespace Baran {
         case "wake": {
           bool enable = J.Bool(input, "enabled"); wake.Sync(enable, NextWake()); Store.Patch(J.Obj("wakeToRun", enable)); wakeError = ""; Save(); return ConnectedStatus();
         }
+        case "fusionStats": return Network.Fusion.Snapshot();
+        case "fusion": {
+          var profiles=FusionProfile.Parse(J.Get(input,"routes"));
+          if(profiles.Length>0&&Network.Vpn.Enabled)throw new InvalidOperationException("Disable exclusive VPN binding before enabling multiple interfaces.");
+          var available=VpnBinding.Interfaces().Select(value=>J.Str(value,"id")).ToArray();
+          if(profiles.Any(p=>!available.Contains(p.Id,StringComparer.OrdinalIgnoreCase)))throw new ArgumentException("Select installed interfaces only.");
+          if(Torrent.Ready)throw new InvalidOperationException("Restart Baran before changing interface routing after torrents.");
+          lock(gate){if(routingChanging)throw new InvalidOperationException("Routing change already in progress");routingChanging=true;}
+          try {
+            string[] ids;lock(gate)ids=records.Values.Where(row=>row.Work!=null&&!row.Work.IsCompleted).Select(row=>J.Str(row.Data,"id")).ToArray();
+            foreach(string id in ids)await Pause(id).ConfigureAwait(false);
+            Inbox.CancelScan();
+            Media.ConfigureRouting(()=>Network.Configure(()=>Store.Patch(J.Obj("fusionRoutes",profiles.Select(p=>p.Export()).ToArray(),"proxyMode","direct"))));
+            Emit(J.Obj("type","settings","settings",Store.Settings));return ConnectedStatus();
+          } finally {lock(gate)routingChanging=false;Schedule();}
+        }
         case "vpn": {
           string id = J.Str(input, "id");
+          if(id.Length>0&&Network.Fusion.Enabled)throw new InvalidOperationException("Disable multiple interfaces before selecting an exclusive VPN.");
           if (id.Length > 0 && !VpnBinding.Interfaces().Any(value => J.Str(value, "id") == id)) throw new Exception("Select an installed network interface");
           if (Torrent.Ready) throw new Exception("Restart Baran before changing VPN binding after using torrents");
           string[] ids; lock (gate) ids = records.Values.Where(row => row.Work != null && !row.Work.IsCompleted).Select(row => J.Str(row.Data, "id")).ToArray();

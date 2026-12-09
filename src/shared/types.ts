@@ -32,6 +32,8 @@ export interface Settings {
   maxConcurrent: number
   connections: number
   hostMaxConnections?: number
+  adaptiveBlocks?: boolean
+  bodyIdleSeconds?: number
   globalSpeedLimit: number
   torrentDownloadLimit: number
   torrentUploadLimit: number
@@ -167,6 +169,9 @@ export interface DownloadTask {
   error?: string
   resumable?: boolean
   segments?: SegmentState[]
+  blockCount?: number
+  networkMode?: string
+  networkRoutes?: string[]
   maxConnections?: number
   headers?: Record<string, string>
   thumbnail?: string

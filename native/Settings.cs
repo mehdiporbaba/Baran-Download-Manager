@@ -62,7 +62,7 @@ namespace Baran {
     }
     public static Dictionary<string, object> Defaults() {
       string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0,
+      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0, "fusionRoutes", new object[0], "adaptiveBlocks", true, "bodyIdleSeconds", 30,
         "torrentDownloadLimit", 0, "torrentUploadLimit", 0, "proxyMode", "direct", "minimizeToTray", true,
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
         "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
@@ -85,6 +85,9 @@ namespace Baran {
         if (J.Num(proposed, "archiveTestMaxMiB") < 1 || J.Num(proposed, "archiveTestMaxMiB") > 65536 || !ArchiveIntegrity.ValidToolPath(J.Str(proposed,"archiveToolPath"))) throw new Exception("Invalid archive test limit or absolute 7-Zip executable path");
         foreach (var key in new [] { "globalSpeedLimit", "torrentDownloadLimit", "torrentUploadLimit" }) if (J.Num(proposed, key) < 0) throw new Exception("Speed limits cannot be negative");
         if (!new [] { "direct", "system", "manual" }.Contains(J.Str(proposed, "proxyMode"))) throw new Exception("Invalid proxy mode");
+        var fusion=FusionProfile.Parse(J.Get(proposed,"fusionRoutes",new object[0]));
+        if(fusion.Length>0&&(J.Str(proposed,"vpnInterfaceId").Length>0||J.Str(proposed,"proxyMode")!="direct"))throw new Exception("Multiple interfaces require Direct mode and no exclusive VPN binding");
+        if(J.Num(proposed,"bodyIdleSeconds")<2||J.Num(proposed,"bodyIdleSeconds")>180)throw new Exception("Invalid response idle timeout");
         if (J.Str(proposed, "vpnInterfaceId").Length > 0 && J.Str(proposed, "proxyMode") != "direct") throw new Exception("VPN interface binding requires Direct mode; proxy chaining is not supported");
         if (J.Str(proposed, "proxyMode") == "manual") {
           var proxy = new Uri(J.Str(proposed, "proxy"));

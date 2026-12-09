@@ -217,9 +217,9 @@
         "M:crates/extract/src/volumes.rs"
       ],
       "baran_target": "new ArchiveCoordinator",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "RAR قدیمی و partN، ZIP spanned، 7z.001، نام همسان در پوشه/مبدأ دیگر؛ عدم اعلام خرابی برای مجموعه ناقص",
-      "evidence": "Coordinator verifies contiguous completed task-owned multipart sets in separate lane, origin/folder/name scope, file stamps, one result per generation; pinned MIT multipart RAR fixture tested if real 7-Zip installed. Atomic group pre-publication and other format acceptance remain open."
+      "evidence": "Coordinator verifies contiguous completed task-owned multipart sets in separate lane, origin/folder/name scope, file stamps, one result per generation; pinned MIT multipart RAR fixture tested if real 7-Zip installed. Atomic group pre-publication and other format acceptance remain open. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I05",
@@ -232,9 +232,9 @@
         "crates/engine/src/hub.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "هش معتبر ناشر الزام‌آور؛ هش سرور با منشأ مشخص؛ MD5 فقط بررسی تصادفی؛ هش پاسخ Range به کل فایل تعمیم داده نشود",
-      "evidence": "Whole SHA-256 Repr-Digest, full 200 Content-Digest/legacy Digest; range payload digest is not treated as full-file; other algorithms and published checksum discovery pending."
+      "evidence": "Whole SHA-256 Repr-Digest, full 200 Content-Digest/legacy Digest; range payload digest is not treated as full-file; other algorithms and published checksum discovery pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I06",
@@ -248,9 +248,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Json.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "flush پایدار پیش از ثبت offset، قطع هنگام write/save/rename، خراب شدن metadata، از دست رفتن staging، سازگاری .pulse-part",
-      "evidence": "File data flush precedes durable offset checkpoint; atomic JSON temp flush. Sudden power-cut and legacy checkpoint migration acceptance pending."
+      "evidence": "File data flush precedes durable offset checkpoint; atomic JSON temp flush. Sudden power-cut and legacy checkpoint migration acceptance pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I07",
@@ -263,9 +263,9 @@
         "changes/665-a-save-cut-short-by-a-crash-or.md"
       ],
       "baran_target": "native/Settings.cs;native/Json.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "بازیابی نسل پشتیبان، هیچ فایل ناشناس حذف نشود، migration و rollback",
-      "evidence": "One rolling valid prior generation, preserved corrupted primary and pause on recovery; additional generations and recovery UX pending."
+      "evidence": "One rolling valid prior generation, preserved corrupted primary and pause on recovery; additional generations and recovery UX pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I08",
@@ -278,9 +278,9 @@
         "M:crates/engine/src/hosts.rs"
       ],
       "baran_target": "native/Network.cs;native/Core.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "429/503 و 403 فقط وقتی برخی درخواست‌ها سالم‌اند؛ سهمیهٔ سراسری همه وظایف، host cap decay، حد retry",
-      "evidence": "FIFO per-origin admission across direct downloads/probes, adaptive cap on explicit 429/503, Retry-After; cross-route/mirror and transport-wide limits pending."
+      "evidence": "FIFO per-origin admission across direct downloads/probes, adaptive cap on explicit 429/503, Retry-After; cross-route/mirror and transport-wide limits pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I09",
@@ -293,9 +293,9 @@
         "M:crates/engine/src/disk.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "دیسک پر، دو دانلود هم‌نام، دسترسی denied، دیسک جداشده، عدم overwrite",
-      "evidence": "Destination space precheck and stale-sidecar collision preservation; simultaneous reservations and disk-full fixture pending."
+      "evidence": "Destination space precheck and stale-sidecar collision preservation; simultaneous reservations and disk-full fixture pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I10",
@@ -323,9 +323,9 @@
         "M:crates/engine/tests/fault.rs"
       ],
       "baran_target": "tests/native.integration.mjs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "قطع، مکث، crash، overlap، چند worker، محتوای خراب با طول درست؛ oracle هش نهایی",
-      "evidence": "Nonrepeating deterministic payload and focused queue/digest/redirect tests; comprehensive chaos harness pending."
+      "evidence": "Nonrepeating deterministic payload and focused queue/digest/redirect tests; comprehensive chaos harness pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I12",
@@ -339,9 +339,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/Network.cs;native/Settings.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "Cookie/Authorization هرگز به origin دیگر، DPAPI برای دادهٔ حساس، URL امضاشده در لاگ redact، مرور state قدیمی",
-      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending."
+      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I13",
@@ -353,9 +353,9 @@
         "crates/app/src/webmark.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Media.cs;native/Torrents.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "Zone.Identifier در NTFS، بدون credential/URL token، عدم ادعای آنتی‌ویروس، احترام Group Policy",
-      "evidence": "Direct HTTP Mark of the Web; no signed URLs in ADS, honors attachment policy; media/torrent/extraction coverage pending."
+      "evidence": "Direct HTTP Mark of the Web; no signed URLs in ADS, honors attachment policy; media/torrent/extraction coverage pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
     },
     {
       "id": "I14",
@@ -382,8 +382,9 @@
         "M:crates/engine/src/planner.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "planned",
-      "acceptance_fa": "plan خالص، پوشش بدون شکاف/تداخل، بلوک bounded، مهاجرت segment قدیمی"
+      "status": "candidate-source",
+      "acceptance_fa": "plan خالص، پوشش بدون شکاف/تداخل، بلوک bounded، مهاجرت segment قدیمی",
+      "evidence": "Bounded shared block queue; one exclusive writer per block, fixed worker cap, old segment layout kept. Dynamic in-flight splits/hedging not implemented."
     },
     {
       "id": "E02",
@@ -411,8 +412,9 @@
         "M:crates/engine/src/ram.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Network.cs",
-      "status": "planned",
-      "acceptance_fa": "HDD کند، RAM محدود، بودجه مشترک buffer، رفع افت سرعت بدون ادعای معیار upstream"
+      "status": "candidate-source",
+      "acceptance_fa": "HDD کند، RAM محدود، بودجه مشترک buffer، رفع افت سرعت بدون ادعای معیار upstream",
+      "evidence": "Bounded worker buffers and throttled snapshot construction; existing host adaptive budget. Disk-aware active concurrency adjustment still pending."
     },
     {
       "id": "E04",
@@ -425,8 +427,9 @@
         "src/main/network/routes.ts"
       ],
       "baran_target": "native/VpnBinding.cs;native/ProxyTunnel.cs",
-      "status": "planned",
-      "acceptance_fa": "دو مسیر اینترنت مستقل؛ socket binding واقعی روی ویندوز ۱۰؛ بدون تغییر مسیر سیستم؛ هر اتصال با IP درست"
+      "status": "candidate-source",
+      "acceptance_fa": "دو مسیر اینترنت مستقل؛ socket binding واقعی روی ویندوز ۱۰؛ بدون تغییر مسیر سیستم؛ هر اتصال با IP درست",
+      "evidence": "Opt-in native IPv4 adapter profiles and per-block HTTP/DNS binding; same-file range/tag/sample gate; test one real adapter. Two independent real uplinks acceptance pending."
     },
     {
       "id": "E05",
@@ -439,8 +442,9 @@
         "src/shared/networkPreferences.ts"
       ],
       "baran_target": "new NetworkProfile;renderer",
-      "status": "planned",
-      "acceptance_fa": "قطع اتصال بدون از دست دادن بلوک؛ سریع‌تر کار بیشتر بگیرد؛ مجموع بایت‌ها صحیح"
+      "status": "candidate-source",
+      "acceptance_fa": "قطع اتصال بدون از دست دادن بلوک؛ سریع‌تر کار بیشتر بگیرد؛ مجموع بایت‌ها صحیح",
+      "evidence": "Selectable adapter profiles with name/color/cap, per-session received body bytes/sampled speed; changing profiles pauses tasks. Live toggling in-flight and task-specific history pending."
     },
     {
       "id": "E06",
@@ -453,8 +457,9 @@
         "M:crates/engine/src/dns.rs"
       ],
       "baran_target": "native/VpnBinding.cs",
-      "status": "planned",
-      "acceptance_fa": "DNS/IPv6 leak fixtures، IPv6 تنها، آدرس خراب، اتصال مجدد و عدم fallback در VPN"
+      "status": "candidate-source",
+      "acceptance_fa": "DNS/IPv6 leak fixtures، IPv6 تنها، آدرس خراب، اتصال مجدد و عدم fallback در VPN",
+      "evidence": "Each explicit route uses existing bound IPv4 DNS and TCP, no default fallback; IPv6/Happy Eyeballs/encrypted DNS pending."
     },
     {
       "id": "E07",
@@ -467,8 +472,9 @@
         "docs/torrent-security.md"
       ],
       "baran_target": "native/VpnBinding.cs;native/Torrents.cs;native/Media.cs",
-      "status": "partial",
-      "acceptance_fa": "ترافیک DNS/peer/DHT/trackers/updates روی مسیر مجاز یا مسدود؛ بدون ادعای system-wide"
+      "status": "candidate-source",
+      "acceptance_fa": "ترافیک DNS/peer/DHT/trackers/updates روی مسیر مجاز یا مسدود؛ بدون ادعای system-wide",
+      "evidence": "Exclusive VPN cannot combine with fusion; media/torrent blocked in fusion, previously queued unsupported work held; system-wide and torrent confinement not claimed."
     },
     {
       "id": "E08",
@@ -482,8 +488,9 @@
         "M:crates/app/src/netwatch.rs"
       ],
       "baran_target": "native/Core.cs;native/Network.cs",
-      "status": "partial",
-      "acceptance_fa": "body stall، شبکه رفت و برگشت، cancel سریع، retry تفکیک خطای شبکه/HTTP"
+      "status": "candidate-source",
+      "acceptance_fa": "body stall، شبکه رفت و برگشت، cancel سریع، retry تفکیک خطای شبکه/HTTP",
+      "evidence": "Cancellable body idle watchdog and bounded retry across accepted routes; no automatic indefinite recovery across restart or sleep."
     },
     {
       "id": "E09",
@@ -510,8 +517,9 @@
         "M:crates/engine/src/limiter.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Torrents.cs",
-      "status": "partial",
-      "acceptance_fa": "تعویض زنده، cap مشترک، عدم بدهی retry لغوشده، سرعت تورنت/رسانه در محدوده"
+      "status": "candidate-source",
+      "acceptance_fa": "تعویض زنده، cap مشترک، عدم بدهی retry لغوشده، سرعت تورنت/رسانه در محدوده",
+      "evidence": "Per-route HTTP response body rate caps plus existing per-file/global limits. Slow mode and media/torrent/per-network full coverage pending."
     },
     {
       "id": "E11",

@@ -24,6 +24,8 @@ const payload = Buffer.alloc(256 * 1024)
 const multiPayload = Buffer.alloc(2 * 1024 * 1024)
 let seeded = 0x125ad73b; for(let i=0;i<multiPayload.length;i++){seeded ^= seeded<<13;seeded ^= seeded>>>17;seeded ^= seeded<<5;multiPayload[i]=seeded&255}
 for (let i = 0; i < payload.length; i++) payload[i] = (i * 31 + i % 251) % 256
+const largePayload=Buffer.alloc(24*1024*1024);for(let i=0;i<largePayload.length;i++){seeded^=seeded<<13;seeded^=seeded>>>17;seeded^=seeded<<5;largePayload[i]=seeded&255}
+let blockStalled=false;
 const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
 const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
 const requests = []
@@ -43,6 +45,15 @@ await new Promise(done=>rateServer.listen(0,"127.0.0.1",done));
 const rateOrigin=`http://127.0.0.1:${rateServer.address().port}`;
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'] })
+  if(url.pathname==='/block-queue'||url.pathname==='/block-stall'){
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:largePayload.length-1;
+    const h={ETag:'"block-fixture"','Content-Length':end-start+1};
+    if(match)h['Content-Range']='bytes '+start+'-'+end+'/'+largePayload.length;
+    res.writeHead(match?206:200,h);
+    if(url.pathname==='/block-stall'&&end!==0&&!blockStalled){blockStalled=true;res.flushHeaders();return;}
+    res.end(largePayload.subarray(start,end+1));return
+  }
   if(url.pathname.startsWith('/real-rar/')){
     const name=decodeURIComponent(url.pathname.slice('/real-rar/'.length));const body=rarBodies.get(name);
     if(!body){res.writeHead(404);res.end();return}
@@ -356,6 +367,39 @@ try {
   assert.ok(refusedAt>0&&retriedAt-refusedAt>=950,'Retry-After must be respected')
   await invoke('updateSettings',{hostMaxConnections:16,maxConcurrent:2})
   console.log('PASS native: five jobs share the host budget; 429 backoff preserves exact bytes')
+  await invoke('updateSettings',{adaptiveBlocks:true,bodyIdleSeconds:2})
+  const adaptive=await invoke('addDownload',{url:origin+'/block-queue',kind:'http',fileName:'adaptive.bin',connections:2,expectedSha256:createHash('sha256').update(largePayload).digest('hex')})
+  const adaptiveDone=await waitTask(adaptive.id,'completed',30000)
+  assert.ok(adaptiveDone.blockCount>2,'large transfer has more blocks than workers')
+  assert.deepEqual(await readFile(adaptiveDone.filePath),largePayload)
+  const rescued=await invoke('addDownload',{url:origin+'/block-stall',kind:'http',fileName:'block-stall.bin',connections:2,expectedSha256:createHash('sha256').update(largePayload).digest('hex')})
+  const rescuedDone=await waitTask(rescued.id,'completed',35000);assert.ok(blockStalled);assert.deepEqual(await readFile(rescuedDone.filePath),largePayload)
+  await invoke('updateSettings',{bodyIdleSeconds:30})
+  console.log('PASS native: bounded block queue reuses workers and rescues a stalled HTTP body, exact independent SHA-256')
+  const services=await invoke('connected','status');
+  const nic=services.interfaces.find(n=>n.up&&n.addresses.length);
+  assert.ok(nic,'Windows runner must have a bound IPv4 adapter')
+  const address=nic.addresses[0]
+  let boundSource=[]
+  const boundServer=createServer((req,res)=>{
+    boundSource.push(req.socket.remoteAddress)
+    const range=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=range?+range[1]:0,end=range?+range[2]:payload.length-1;
+    const headers={ETag:'"bound-fusion"','Content-Length':end-start+1};if(range)headers['Content-Range']='bytes '+start+'-'+end+'/'+payload.length;
+    res.writeHead(range?206:200,headers);res.end(payload.subarray(start,end+1))
+  });
+  await new Promise((ok,fail)=>{boundServer.once('error',fail);boundServer.listen(0,address,ok)})
+  try {
+    await assert.rejects(invoke('connected','fusion',{routes:[{id:'missing-fixture',name:'invalid',color:'#2563eb',speedLimit:0}]}),/installed interfaces/)
+    await invoke('connected','fusion',{routes:[{id:nic.id,name:'Fixture',color:'#2563eb',speedLimit:0}]})
+    await assert.rejects(invoke('connected','vpn',{id:nic.id}),/Disable multiple interfaces/)
+    await assert.rejects(invoke('updateSettings',{proxyMode:'system'}),/Multiple interfaces/)
+    const bound=await invoke('addDownload',{url:'http://'+address+':'+boundServer.address().port+'/bound',kind:'http',fileName:'bound.bin'})
+    const boundDone=await waitTask(bound.id,'completed',30000);assert.equal(boundDone.networkMode,'fusion')
+    assert.deepEqual(await readFile(boundDone.filePath),payload);assert.ok(boundSource.every(ip=>ip===address))
+    const routeStats=await invoke('connected','fusionStats');assert.ok(routeStats.find(r=>r.id===nic.id).bytes>=payload.length)
+    console.log('PASS native: selected real IPv4 adapter carries HTTP body; per-route bytes and exclusive VPN conflict')
+  }finally{await invoke('connected','fusion',{routes:[]});boundServer.closeAllConnections();await new Promise(ok=>boundServer.close(ok))}
   // Each hash is computed independently from the expected fixture bytes.
   const announced=await invoke('addDownload',{url:origin+'/server-digest-good',kind:'http',fileName:'server-digest-good.bin'})
   const announcedDone=await waitTask(announced.id);assert.equal(announcedDone.sourceChecksumVerified,true);assert.equal(announcedDone.sourceSha256,createHash('sha256').update(payload).digest('hex'))

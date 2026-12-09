@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../state'
 
+type FusionProfile = { id: string; name: string; color: string; speedLimit: number }
+type FusionStat = FusionProfile & { bytes: number; speed: number; active: number; up: boolean }
 interface Status {
   debridConfigured: boolean
   providers: Array<{ id: string; configured: boolean; pending: { id: string } | null }>
   mobile: { running: boolean; url: string; token: string; addresses: string[] }
   interfaces: Array<{ id: string; name: string; up: boolean; addresses: string[] }>
   vpnInterfaceId: string
+  fusionRoutes?: FusionProfile[]
+  fusionStats?: FusionStat[]
   wakeEnabled: boolean
   wakeError: string
   nextWake: number
@@ -21,6 +25,7 @@ export function ConnectedServices(): React.JSX.Element {
   const [link, setLink] = useState('')
   const [address, setAddress] = useState('')
   const [vpn, setVpn] = useState('')
+  const [fusion,setFusion] = useState<FusionProfile[]>([])
   const [account, setAccount] = useState('')
   const [provider, setProvider] = useState('real-debrid')
   const providers = { 'real-debrid': ['Real-Debrid', 'https://real-debrid.com/apitoken'], alldebrid: ['AllDebrid', 'https://alldebrid.com/apikeys/'], premiumize: ['Premiumize', 'https://www.premiumize.me/account'], torbox: ['TorBox', 'https://torbox.app/settings'] } as const
@@ -30,6 +35,7 @@ export function ConnectedServices(): React.JSX.Element {
     const value = await api('status') as Status
     setStatus(value)
     setVpn(value.vpnInterfaceId)
+    setFusion(value.fusionRoutes ?? [])
     setAddress(previous => previous || value.mobile.addresses[0] || '')
   }
   useEffect(() => { void refresh().catch(error => pushToast('error', error.message)) }, [])
@@ -78,6 +84,16 @@ export function ConnectedServices(): React.JSX.Element {
       <button className="btn btn-primary" disabled={busy} onClick={() => void run(async () => { await api('wake', { enabled: !status.wakeEnabled }) })}>{status.wakeEnabled ? (fa ? 'غیرفعال‌کردن و حذف تسک' : 'Disable and remove task') : (fa ? 'فعال‌کردن Wake timer' : 'Enable wake task')}</button>
       {status.nextWake > 0 && <p>{fa ? 'نزدیک‌ترین زمان: ' : 'Next schedule: '}{new Date(status.nextWake).toLocaleString(fa ? 'fa-IR' : 'en-US')}</p>}
       {status.wakeError && <p role="alert" className="text-warn">{status.wakeError}</p>}
+    </section>
+    <section className={box}>
+      <h3 className="font-semibold">{fa ? 'ترکیب چند اتصال اینترنت — آزمایشی' : 'Multi-network HTTP — experimental'}</h3>
+      <p className="text-muted">{fa ? 'شبکه‌های IPv4 مستقل را انتخاب کن. بلوک‌های فایل بین مسیرهای تأییدشده تقسیم می‌شوند؛ با قطع مسیر، برنامه به اینترنت انتخاب‌نشده برنمی‌گردد. تغییر تنظیمات دانلودهای فعال را متوقف می‌کند؛ برای ادامه آن‌ها را Resume کن. رسانه و تورنت در این حالت غیرفعال‌اند. اینترنت یک مودم از دو کارت شبکه دوبرابر نمی‌شود و مصرف اینترنت موبایل ممکن است هزینه داشته باشد.' : 'Select independent IPv4 networks. File blocks use verified selected routes without falling back to an unselected network. Applying settings pauses active downloads; resume them afterward. Media and torrents are unavailable in this mode. Two adapters on one uplink do not double bandwidth; mobile data may cost money.'}</p>
+      {status.interfaces.map(nic=>{const selected=fusion.find(p=>p.id===nic.id);const stat=status.fusionStats?.find(p=>p.id===nic.id);return <div key={nic.id} className="space-y-2 border-b border-line pb-3">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(selected)} disabled={busy||(!selected&&fusion.length>=8)} onChange={e=>setFusion(previous=>e.target.checked?[...previous,{id:nic.id,name:nic.name,color:"#2563eb",speedLimit:0}]:previous.filter(p=>p.id!==nic.id))}/><span>{nic.name} · {nic.up?nic.addresses.join(", "):"offline"}</span></label>
+        {selected&&<div className="grid grid-cols-3 gap-2"><input className={input} aria-label={fa?"نام شبکه":"Network name"} value={selected.name} onChange={e=>setFusion(previous=>previous.map(p=>p.id===nic.id?{...p,name:e.target.value}:p))}/><input aria-label={fa?"رنگ شبکه":"Network color"} type="color" value={selected.color} onChange={e=>setFusion(previous=>previous.map(p=>p.id===nic.id?{...p,color:e.target.value}:p))}/><label className="text-xs">{fa?"سقف KiB/s":"Cap KiB/s"}<input type="number" min={0} step={1} className={input} dir="ltr" value={selected.speedLimit/1024} onChange={e=>setFusion(previous=>previous.map(p=>p.id===nic.id?{...p,speedLimit:Math.max(0,Math.floor(Number(e.target.value)||0))*1024}:p))}/></label></div>}
+        {stat&&<p className="text-xs text-muted" dir="ltr">{(stat.bytes/1048576).toFixed(2)} MiB · {(stat.speed/1024).toFixed(1)} KiB/s · {stat.active} connections</p>}
+      </div>})}
+      <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy||Boolean(status.vpnInterfaceId)&&fusion.length>0} onClick={()=>void run(async()=>{await api("fusion",{routes:fusion})})}>{fa?"اعمال مسیرهای انتخابی":"Apply selected routes"}</button><button className="btn btn-ghost" disabled={busy} onClick={()=>void api("fusionStats").then(value=>setStatus(previous=>previous?{...previous,fusionStats:value as FusionStat[]}:previous)).catch(error=>pushToast("error",error.message))}>{fa?"تازه‌سازی آمار":"Refresh statistics"}</button></div>
     </section>
     <section className={box}>
       <h3 className="font-semibold">{fa ? 'اتصال HTTP و رسانه به اینترفیس VPN — آزمایشی' : 'HTTP and media VPN binding — experimental'}</h3>
