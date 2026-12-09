@@ -315,7 +315,7 @@ namespace Baran {
         case "snapshot": return Snapshot();
         case "addDownload": return Add(arg(0));
         case "addTorrent": return Add(arg(0), true);
-        case "probe": return await Network.Probe(str(0), arg(1)).ConfigureAwait(false);
+        case "probe": { using(var deadline=new CancellationTokenSource(45000))return await Network.ProbeTransfer(str(0),arg(1),deadline.Token).ConfigureAwait(false); }
         case "probeYoutube": return await Media.Probe(str(0)).ConfigureAwait(false);
         case "pauseTask": case "cancelTask": await Pause(str(0)).ConfigureAwait(false); return null;
         case "resumeTask": case "retryTask": Resume(str(0)); return null;
