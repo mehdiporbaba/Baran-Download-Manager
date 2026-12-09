@@ -491,12 +491,12 @@ namespace Baran {
       patch(task,J.Obj("webMarkStatus",mark));
       patch(task, J.Obj("status", "completed", "downloaded", J.Num(meta, "size"), "size", J.Num(meta, "size"), "speed", 0, "eta", 0, "connections", 0, "completedAt", J.Now()));
     }
-    public async Task<Dictionary<string, object>> Replace(DownloadRecord task, string input) {
+    public async Task<Dictionary<string, object>> Replace(DownloadRecord task, string input,object newHeaders=null) {
       string url = J.Url(input).AbsoluteUri, path = J.Str(task.Data, "filePath");
       string sidecar = path + ".pulse-meta", part = path + ".pulse-part";
       var meta = ProtectedRequestState.LoadPart(J.Decode(File.ReadAllText(sidecar)),J.Str(task.Data,"id")); string etag = J.Str(meta, "etag");
       if (!J.Bool(meta, "resumable") || Saved(meta) <= 0 || !System.Text.RegularExpressions.Regex.IsMatch(etag, "^\"[^\"\\r\\n]*\"$")) throw new Exception("Safe replacement requires a saved partial file and the original server's strong ETag");
-      var headers = NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),url,NativeNetwork.Headers(J.Get(task.Data,"headers")));
+      var headers = newHeaders==null?NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),url,NativeNetwork.Headers(J.Get(task.Data,"headers"))):NativeNetwork.ScopedHeaders(url,url,NativeNetwork.Headers(newHeaders));
       foreach(string key in headers.Keys.ToArray()) if(System.Text.RegularExpressions.Regex.IsMatch(key,"^(range|if-range|host)$",System.Text.RegularExpressions.RegexOptions.IgnoreCase)) headers.Remove(key);
       var probe = await network.Probe(url, headers.ToDictionary(p => p.Key, p => (object)p.Value)).ConfigureAwait(false);
       if (J.Num(probe, "size") != J.Num(meta, "size") || J.Str(probe, "etag") != etag || !J.Bool(probe, "resumable")) throw new Exception("The new URL is not the same resumable file. The old partial file was kept.");

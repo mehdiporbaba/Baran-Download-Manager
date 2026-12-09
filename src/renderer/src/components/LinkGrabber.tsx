@@ -6,7 +6,7 @@ import { formatBytes } from '../lib/format'
 import { ScheduleField, scheduledTime } from './ScheduleField'
 
 export function LinkGrabber(): React.JSX.Element {
-  const { lang, settings, pushToast, query } = useApp()
+  const { lang, settings, pushToast, query,tasks } = useApp()
   const fa = lang === 'fa'
   const tr = (en: string, persian: string): string => fa ? persian : en
   const [links, setLinks] = useState<CollectedLink[]>([])
@@ -25,6 +25,7 @@ export function LinkGrabber(): React.JSX.Element {
   const [packageName,setPackageName]=useState('')
   const [packageFilter,setPackageFilter]=useState('')
   const [packageText,setPackageText]=useState('')
+  const [replacementTask,setReplacementTask]=useState('')
 
   useEffect(() => {
     let disposed = false
@@ -119,6 +120,7 @@ export function LinkGrabber(): React.JSX.Element {
       <textarea className="field w-full min-h-24 p-2 font-mono text-xs" dir="ltr" maxLength={2_000_000} value={packageText} onChange={e=>setPackageText(e.target.value)} aria-label={tr('Link package JSON','JSON بسته لینک')}/>
       <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy||!packageText.trim()} onClick={()=>void run(async()=>{const result=await window.pulse.connected!('linksPackageImport',{document:JSON.parse(packageText)}) as {added:number;duplicates:number};setMessage(tr('Added: '+result.added+' · duplicates: '+result.duplicates,'افزوده‌شده: '+result.added+' · تکراری: '+result.duplicates))})}>{tr('Import into review inbox','ورود به فهرست بررسی')}</button><button className="btn btn-ghost" disabled={!packageText.trim()} onClick={()=>void navigator.clipboard.writeText(packageText).catch(e=>pushToast('error',String(e)))}>{tr('Copy JSON','کپی JSON')}</button><select className="field px-2 py-1" value={packageFilter} onChange={e=>setPackageFilter(e.target.value)}><option value="">{tr('All packages','همه بسته‌ها')}</option>{[...new Set(links.map(l=>l.packageName).filter((x):x is string=>!!x))].map(x=><option key={x} value={x}>{x}</option>)}</select></div>
     </section>}
+    {window.pulse.connected&&<section className="space-y-2 rounded-xl border border-line p-3"><h3 className="font-semibold">{tr('Use recaptured link for an existing download','جایگزینی لینک بازیابی‌شده برای دانلود موجود')}</h3><p className="text-xs text-muted">{tr('Select exactly one newly collected link and an existing paused/failed direct download. Baran verifies the old file identity and saved samples before replacement. No new task is created.','یک لینک جدید و دانلود مستقیم متوقف یا خطادار را انتخاب کن. هویت و نمونه‌های فایل قبلی پیش از جایگزینی بررسی می‌شوند؛ وظیفه جدید ساخته نمی‌شود.')}</p><select className="field w-full px-3 py-2" value={replacementTask} onChange={e=>setReplacementTask(e.target.value)} aria-label={tr('Existing download','دانلود موجود')}><option value="">{tr('Choose paused/failed download','انتخاب دانلود متوقف یا خطادار')}</option>{tasks.filter(t=>t.kind==='http'&&t.resumable&&t.downloaded>0&&['paused','error'].includes(t.status)).map(t=><option key={t.id} value={t.id}>{t.fileName}</option>)}</select><button className="btn btn-primary" disabled={busy||selectedIds.length!==1||!replacementTask} onClick={()=>void run(async()=>{await window.pulse.connected!('replaceFromInbox',{linkId:selectedIds[0],taskId:replacementTask});setMessage(tr('Verified replacement saved; resume the existing task.','لینک جایگزین تأیید شد؛ دانلود موجود را ادامه بده.'))})}>{tr('Verify and replace','بررسی و جایگزینی')}</button></section>}
     <ScheduleField value={startAt} onChange={setStartAt} fa={fa} />
     <div className="flex flex-wrap items-center gap-2">
       <input aria-label={tr('File extension filter', 'فیلتر پسوند')} className="field w-32 p-2" dir="ltr" value={filter} onChange={event => setFilter(event.target.value)} placeholder=".zip" />

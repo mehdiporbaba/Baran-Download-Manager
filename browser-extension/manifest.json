@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Baran Download Manager — Browser Extension",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Send a link or collect page links into the Baran inbox for review.",
   "permissions": [
     "contextMenus",
@@ -11,7 +11,8 @@
     "storage"
   ],
   "optional_permissions": [
-    "downloads"
+    "downloads",
+    "cookies"
   ],
   "background": {
     "service_worker": "background.js"
@@ -22,5 +23,8 @@
   },
   "icons": {
     "128": "icon128.png"
-  }
+  },
+  "optional_host_permissions": [
+    "https://*/*"
+  ]
 }

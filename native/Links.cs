@@ -48,6 +48,18 @@ namespace Baran {
       }
       changed(); return count;
     }
+    public void AddSession(string input,Dictionary<string,object> headers){
+      string url=J.Url(input).AbsoluteUri;
+      lock(gate){
+        var row=inbox.FirstOrDefault(r=>J.Str(r,"url")==url);
+        bool fresh=row==null;
+        if(fresh){if(inbox.Count>=5000)throw new InvalidOperationException("The review inbox is full");row=J.Obj("id",Guid.NewGuid().ToString("N"),"url",url,"fileName",J.SafeName(Uri.UnescapeDataString(Path.GetFileName(new Uri(url).AbsolutePath))),"source","browser-session","status","new");inbox.Add(row);}
+        var before=new Dictionary<string,object>(row);
+        row["headers"]=headers;row["status"]="new";row["error"]=null;
+        try{Save();}catch{if(fresh)inbox.Remove(row);else{row.Clear();foreach(var pair in before)row[pair.Key]=pair.Value;}throw;}
+      }
+      changed();
+    }
     public int Import(string text) {
       if (text == null || text.Length > 2000000) throw new Exception("Input text is too large");
       return Add(Regex.Matches(text, "https?://[^\\s<>\"']+", RegexOptions.IgnoreCase).Cast<Match>().Select(match => match.Value.TrimEnd(',', ')', ']', ';')));
@@ -102,7 +114,7 @@ namespace Baran {
           Dictionary<string, object> result = null; string error = null;
           try { result = await network.Probe(J.Str(item, "url"), J.Get(item, "headers")).ConfigureAwait(false); } catch (Exception failure) { error = failure.Message; }
           if (error != null) Patch(J.Str(item, "id"), J.Obj("status", "error", "error", error));
-          else { result["status"] = "ready"; Patch(J.Str(item, "id"), result); }
+          else { result.Remove("headers"); result["url"]=J.Str(item,"url"); result["status"] = "ready"; Patch(J.Str(item, "id"), result); }
         } finally { slots.Release(); }
       })).ConfigureAwait(false);
     }

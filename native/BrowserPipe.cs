@@ -36,6 +36,11 @@ namespace Baran {
                   var request = J.Decode(Encoding.UTF8.GetString(await Read(server, length, timeout.Token).ConfigureAwait(false)));
                   string action = J.Str(request, "action");
                   if (action == "ping") result = J.Obj("ok", true, "version", core.Version, "downloadPrompt", true);
+                  else if(action=="sessionImport"){
+                    string url=J.Url(J.Str(request,"url")).AbsoluteUri;
+                    var headers=BrowserSessionPolicy.SessionHeaders(url,J.Str(request,"cookie"),J.Num(request,"expiresAt"),J.Now());
+                    core.Inbox.AddSession(url,headers);core.BrowserImported();result=J.Obj("ok",true,"count",1,"sessionReview",true);
+                  }
                   else {
                   if (action != "import") throw new Exception("Unsupported browser command");
                   var values = J.List(J.Get(request, "urls"));

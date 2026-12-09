@@ -326,11 +326,11 @@ namespace Baran {
       if (!new [] { "paused", "error", "canceled" }.Contains(J.Str(row.Data, "status"))) return;
       Patch(row, J.Obj("status", "queued", "error", null,"queueHeld",false,"quotaHeld",false)); Save(); Schedule();
     }
-    public async Task Replace(string id, string url) {
+    public async Task Replace(string id, string url,object headers=null) {
       var row = Find(id);
       if(FtpTransport.IsUrl(J.Str(row.Data,"url")))throw new InvalidOperationException("FTP source replacement is not supported; keep the original partial file");
       lock (gate) { if (J.Str(row.Data, "kind") != "http" || !new [] { "paused", "error" }.Contains(J.Str(row.Data, "status")) || row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Pause the direct download first"); row.Refreshing = true; }
-      try { var result = await http.Replace(row, url).ConfigureAwait(false); result["status"] = "paused"; result["error"] = null; Patch(row, result); Save(); }
+      try { var result = await http.Replace(row, url,headers).ConfigureAwait(false); result["status"] = "paused"; result["error"] = null; Patch(row, result); Save(); }
       finally { row.Refreshing = false; }
     }
     public async Task Remove(string id, bool delete) {
@@ -573,6 +573,11 @@ namespace Baran {
         case "destinationPreview": {
           var rule=DestinationRule.Match(Store.Settings,J.Str(input,"url"),J.SafeName(J.Str(input,"fileName")));
           return rule==null?null:rule.Export();
+        }
+        case "replaceFromInbox": {
+          var link=Inbox.Find(J.Str(input,"linkId"));
+          await Replace(J.Str(input,"taskId"),J.Str(link,"url"),J.Get(link,"headers",J.Obj())).ConfigureAwait(false);
+          return J.Obj("replaced",true);
         }
         case "linksPackageImport": return Inbox.ImportPackage(J.Get(input,"document"));
         case "linksPackageExport": return Inbox.ExportPackage(J.List(J.Get(input,"ids")),J.Str(input,"name"));

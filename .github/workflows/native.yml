@@ -24,6 +24,9 @@ jobs:
       - run: node scripts/readme.cjs
       - run: npm run typecheck
       - run: npm test
+      - name: Check integration script syntax before building
+        shell: pwsh
+        run: Get-ChildItem tests/*.mjs | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { throw 'Integration script syntax failed' } }
       - name: Build native Windows app and installer
         run: npm run build:native
       - name: Test native downloads, migration, proxies, inbox and local torrent
@@ -44,13 +47,13 @@ jobs:
           ./scripts/package-extension.ps1
           Copy-Item browser-extension/signed/Baran-Firefox-Extension-1.0.3-signed.xpi dist/
           node scripts/prepare-chrome-store.cjs
-          Compress-Archive -Path dist/chrome-store-submission/* -DestinationPath dist/Baran-Chrome-Store-Submission-1.0.3.zip -Force
+          Compress-Archive -Path dist/chrome-store-submission/* -DestinationPath dist/Baran-Chrome-Store-Submission-1.0.4.zip -Force
       - name: Verify runtime and create checksums
         shell: pwsh
         run: |
           if (Test-Path dist/native/resources/app.asar) { throw 'Electron archive must not be in native runtime' }
           if (Test-Path dist/native/node.exe) { throw 'Node must not be in native runtime' }
-          $names = @('Baran-Download-Manager-Native-Setup-2.1.4-x64.exe', 'Baran-Download-Manager-Native-Portable-2.1.4-x64.zip', 'Baran-Browser-Extension-1.0.3.zip', 'Baran-Firefox-Extension-1.0.3-signed.xpi', 'Baran-Chrome-Store-Submission-1.0.3.zip')
+          $names = @('Baran-Download-Manager-Native-Setup-2.1.4-x64.exe', 'Baran-Download-Manager-Native-Portable-2.1.4-x64.zip', 'Baran-Browser-Extension-1.0.4.zip', 'Baran-Firefox-Extension-1.0.3-signed.xpi', 'Baran-Chrome-Store-Submission-1.0.4.zip')
           $lines = foreach ($name in $names) {
             $file = Get-Item -LiteralPath "dist/$name"
             if ($file.Length -eq 0) { throw "Empty file: $name" }
@@ -64,9 +67,9 @@ jobs:
           path: |
             dist/Baran-Download-Manager-Native-Setup-2.1.4-x64.exe
             dist/Baran-Download-Manager-Native-Portable-2.1.4-x64.zip
-            dist/Baran-Browser-Extension-1.0.3.zip
+            dist/Baran-Browser-Extension-1.0.4.zip
             dist/Baran-Firefox-Extension-1.0.3-signed.xpi
-            dist/Baran-Chrome-Store-Submission-1.0.3.zip
+            dist/Baran-Chrome-Store-Submission-1.0.4.zip
             dist/SHA256SUMS-Native-2.1.4.txt
           if-no-files-found: error
 

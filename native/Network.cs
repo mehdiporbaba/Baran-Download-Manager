@@ -89,6 +89,8 @@ namespace Baran {
     public static IDictionary<string,string> ScopedHeaders(string from,string to,IDictionary<string,string> headers) {
       var safe = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
       if(headers==null) return safe;
+      var normalized=new Dictionary<string,string>(headers,StringComparer.OrdinalIgnoreCase);
+      BrowserSessionPolicy.CheckScope(J.Url(to).AbsoluteUri,normalized,J.Now());
       bool same = HostBudget.Origin(from).Equals(HostBudget.Origin(to),StringComparison.OrdinalIgnoreCase);
       foreach(var entry in headers)
         if(same || new [] {"user-agent","accept","accept-language"}.Contains(entry.Key.ToLowerInvariant())) safe[entry.Key]=entry.Value;
@@ -127,6 +129,7 @@ namespace Baran {
       var site=SiteRule.For(store.Settings,uri.AbsoluteUri);if(site!=null)headers=site.Headers(headers);
       if (headers != null) foreach (var entry in headers) {
         string key = entry.Key.ToLowerInvariant();
+        if(key==BrowserSessionPolicy.ScopeKey.ToLowerInvariant()||key==BrowserSessionPolicy.ExpiryKey.ToLowerInvariant())continue;
         if (key == "range" || key == "host" || key == "content-length" || key == "connection" || key == "accept-encoding" || key == "proxy-authorization" || key == "proxy-connection" || key == "ftpuser" || key == "ftppassword") continue;
         if (key == "user-agent") request.UserAgent = entry.Value;
         else if (key == "accept") request.Accept = entry.Value;

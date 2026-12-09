@@ -10,6 +10,13 @@ class BrowserSessionFixture {
     try { BrowserSessionPolicy.ValidateResponse(new Uri("https://accounts.google.com/v3/signin/identifier"), "text/html; charset=utf-8"); } catch (System.IO.InvalidDataException) { rejected=true; }
     Check(rejected);
     BrowserSessionPolicy.ValidateResponse(new Uri("https://example.com/google-verification.html"), "text/html");
+    var headers=BrowserSessionPolicy.SessionHeaders("https://example.com/files/a.zip","test=fixture",600000,0);
+    var strings=new System.Collections.Generic.Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+    foreach(var item in headers)strings[item.Key]=Convert.ToString(item.Value);
+    BrowserSessionPolicy.CheckScope("https://example.com/files/a.zip",strings,1);
+    rejected=false;try{BrowserSessionPolicy.CheckScope("https://example.com/other.zip",strings,1);}catch(System.IO.InvalidDataException){rejected=true;}Check(rejected);
+    rejected=false;try{BrowserSessionPolicy.CheckScope("https://example.com/files/a.zip",strings,600000);}catch(System.IO.InvalidDataException){rejected=true;}Check(rejected);
+    Console.WriteLine("PASS session scope: exact HTTPS link and expiration enforced");
     Console.WriteLine("PASS session policy: Google browser-only verification, exact hostname, sign-in rejection and ordinary HTML preserved");
   }
 }
