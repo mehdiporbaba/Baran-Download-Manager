@@ -45,7 +45,7 @@ const rateServer=createServer((req,res)=>{
 await new Promise(done=>rateServer.listen(0,"127.0.0.1",done));
 const rateOrigin=`http://127.0.0.1:${rateServer.address().port}`;
 const server = createServer((req, res) => {
-  const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'] })
+  const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'], userAgent:req.headers['user-agent'],language:req.headers['accept-language'] })
   if(url.pathname==='/block-queue'||url.pathname==='/block-stall'){
     const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
     const start=match?+match[1]:0,end=match?+match[2]:largePayload.length-1;
@@ -485,6 +485,24 @@ try {
   await invoke('updateSettings',{slowMode:false});
   assert.deepEqual(await readFile((await waitTask(slow.id,'completed',10000)).filePath),payload);
   console.log('PASS native: temporary slow cap can be removed without changing normal cap')
+  const beforeBudget=await invoke('connected','dataBudget')
+  await invoke('updateSettings',{quotaDailyBytes:beforeBudget.used[0]+65536})
+  const budgeted=await invoke('addDownload',{url:origin+'/multi-limit',kind:'http',fileName:'budgeted.bin',connections:1})
+  const heldByQuota=await waitTask(budgeted.id,'paused',15000)
+  assert.equal(heldByQuota.quotaHeld,true);assert.equal(heldByQuota.downloaded,65536)
+  const spent=await invoke('connected','dataBudget');assert.equal(spent.used[0],spent.limits[0]);assert.equal(spent.exhausted,true)
+  assert.ok((await stat(heldByQuota.filePath+'.pulse-part')).isFile())
+  await invoke('updateSettings',{quotaDailyBytes:0})
+  assert.deepEqual(await readFile((await waitTask(budgeted.id,'completed',20000)).filePath),multiPayload)
+  console.log('PASS native: shared persisted direct HTTP budget holds a resumable transfer and resumes exact bytes')
+  const siteRule={origin,maxConnections:1,userAgent:'Baran-Site-Fixture',accept:'application/octet-stream',acceptLanguage:'fa-IR',referer:'',proxy:''}
+  await assert.rejects(invoke('connected','siteRulesSave',{rules:[{...siteRule,origin:origin+'/path'}]}),/exact HTTP/)
+  await invoke('connected','siteRulesSave',{rules:[siteRule]})
+  const site=await invoke('addDownload',{url:origin+'/site-rule',kind:'http',fileName:'site-rule.bin'})
+  assert.deepEqual(await readFile((await waitTask(site.id)).filePath),payload)
+  assert.ok(requests.filter(r=>r.path==='/site-rule').every(r=>r.userAgent==='Baran-Site-Fixture'&&r.language==='fa-IR'))
+  await invoke('connected','siteRulesSave',{rules:[]})
+  console.log('PASS native: exact-origin site rule headers and validation')
   // Each hash is computed independently from the expected fixture bytes.
   const announced=await invoke('addDownload',{url:origin+'/server-digest-good',kind:'http',fileName:'server-digest-good.bin'})
   const announcedDone=await waitTask(announced.id);assert.equal(announcedDone.sourceChecksumVerified,true);assert.equal(announcedDone.sourceSha256,createHash('sha256').update(payload).digest('hex'))

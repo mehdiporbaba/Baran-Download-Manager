@@ -1,5 +1,9 @@
 # Baran project memory
 
+## Roadmap execution — HTTP budgets and site rules (2026-12-09)
+
+PR #4 baseline d671d8ee passed native CI 48268106763, validation 48268106851 and Gitleaks 48268106715. Logs explicitly verify protected request state and CLI/MCP; no installed multi-client claim. This candidate implements E11 direct HTTP body-byte quotas with shared reservations, persistent local-calendar counters and safe resumable holds, plus E12 exact-origin headers/proxy/connection rules (no VPN/fusion override). Quotas do not cover all wire traffic; crash interval and metered interfaces remain open. New CI pending. Main b2ffa057, release v2.1.4 and signed extension untouched. See docs/ROADMAP-NETWORK-POLICIES.md.
+
 ## Roadmap execution — mirrors, named queues and slow mode (2026-12-09)
 
 PR #4 candidate ef2493a6 passed native Windows CI 48264482142 and validation 48264482165; logs show bounded block queue with stall retry and real selected IPv4 adapter fixture, not dual-uplink acceptance. New candidate adds opt-in HTTP mirror assembly only with trusted user-provided full SHA-256; samples and per-origin ETag, no credential forwarding, bad mirror dropped and cursor rewound. Named queue rules (up to 32), global/per-queue limits, priority, recurring weekday/overnight windows, queue-held resumption, queue selection/bulk assignment, and temporary HTTP slow cap. Keeps original typed URL through preview. Remaining synchronization queues, retry/power actions, combined fusion+mirrors, full encrypted storage, actual owner acceptance and other ledger targets are open. Check new CI before merge; main b2ffa057 and released 2.1.4 unchanged.

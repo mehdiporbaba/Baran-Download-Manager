@@ -267,9 +267,11 @@ namespace Baran {
                   output.Position = start; var buffer = new byte[65536];
                   while (true) {
                     int count;
-                    idle.CancelAfter(TimeSpan.FromSeconds(J.Num(store.Settings,"bodyIdleSeconds",30)));
-                    try { count=await input.ReadAsync(buffer,0,buffer.Length,idle.Token).ConfigureAwait(false); }
-                    finally { if(!idle.IsCancellationRequested)idle.CancelAfter(Timeout.Infinite); }
+                    using(var allowance=await network.Usage.Reserve(buffer.Length,transfer.Token).ConfigureAwait(false)){
+                      idle.CancelAfter(TimeSpan.FromSeconds(J.Num(store.Settings,"bodyIdleSeconds",30)));
+                      try { count=await input.ReadAsync(buffer,0,allowance.Length,idle.Token).ConfigureAwait(false); allowance.Commit(count); }
+                      finally { if(!idle.IsCancellationRequested)idle.CancelAfter(Timeout.Infinite); }
+                    }
                     if(idle.IsCancellationRequested){transfer.Token.ThrowIfCancellationRequested();throw new IOException("Server response stalled; retrying saved range");}
                     if (count == 0) break;
                     if (J.Num(meta, "size") > 0 && J.Num(segment, "position") + count > end) throw new InvalidDataException("The server sent bytes outside the requested range");
@@ -279,6 +281,8 @@ namespace Baran {
                     await output.WriteAsync(buffer, 0, count, transfer.Token).ConfigureAwait(false);
                     lock (gate) segment["position"] = J.Num(segment, "position") + count;
                     save(false);
+                    // A declared exact-length response needs no extra read for EOF.
+                    if(J.Num(meta,"size")>0&&response.ContentLength==end-start&&J.Num(segment,"position")==end)break;
                   }
                   await output.FlushAsync(transfer.Token).ConfigureAwait(false);
                 }
@@ -300,6 +304,7 @@ namespace Baran {
               attempt = 0;
             } catch (Exception error) {
               transfer.Token.ThrowIfCancellationRequested();
+              if(error is DataBudgetReached)throw;
               if(source!=null&&!source.Primary&&(error is IOException||error is InvalidDataException||error is WebException||error is InvalidOperationException||error is OperationCanceledException)){
                 // Discard progress from this failed mirror attempt. The exclusive
                 // owner will overwrite only its own bytes from the prior cursor.

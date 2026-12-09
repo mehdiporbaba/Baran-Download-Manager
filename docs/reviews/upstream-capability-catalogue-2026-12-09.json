@@ -339,9 +339,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/Network.cs;native/Settings.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "Cookie/Authorization هرگز به origin دیگر، DPAPI برای دادهٔ حساس، URL امضاشده در لاگ redact، مرور state قدیمی",
-      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain. Keep original link in Add modal so origin-scoped redirect logic sees original source; mirrors send no origin headers. DPAPI migration and complete log audit still pending. Added scope-bound current-user DPAPI encoding for new task/settings/inbox/HTTP sidecar snapshots, legacy input migration on write; legacy backups and older tools' storage/logs still require separate review. New CI pending."
+      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain. Keep original link in Add modal so origin-scoped redirect logic sees original source; mirrors send no origin headers. DPAPI migration and complete log audit still pending. Added scope-bound current-user DPAPI encoding for new task/settings/inbox/HTTP sidecar snapshots, legacy input migration on write; legacy backups and older tools' storage/logs still require separate review. New CI pending. d671d8ee native CI 48268106763 passed DPAPI and same-account CLI/MCP fixtures; installed and full acceptance gaps retained."
     },
     {
       "id": "I13",
@@ -534,8 +534,9 @@
         "M:crates/app/src/quota.rs"
       ],
       "baran_target": "new DataBudget",
-      "status": "planned",
-      "acceptance_fa": "حسابداری wire bytes نه فقط مفید؛ reset timezone، pause at cap، hotspot هزینه‌دار"
+      "status": "candidate-source",
+      "acceptance_fa": "حسابداری wire bytes نه فقط مفید؛ reset timezone، pause at cap، hotspot هزینه‌دار",
+      "evidence": "Persisted daily/weekly/monthly direct HTTP body-byte budget, atomic counters, shared read reservation, hold/resume of safe resumable jobs. Excludes TCP/TLS overhead, probes, external engines; crash may lose up to last buffered accounting interval, per-interface metered policies pending."
     },
     {
       "id": "E12",
@@ -548,8 +549,9 @@
         "crates/ipc/src/siterules.rs"
       ],
       "baran_target": "native/Network.cs;native/Settings.cs",
-      "status": "planned",
-      "acceptance_fa": "host boundary، header injection رد، TLS trust، تنظیم scope، عدم downgrade VPN"
+      "status": "candidate-source",
+      "acceptance_fa": "host boundary، header injection رد، TLS trust، تنظیم scope، عدم downgrade VPN",
+      "evidence": "Exact HTTP(S) origin settings for user agent, accept, language, referer, optional proxy and host cap. No VPN/fusion override, no arbitrary authentication headers; rules persisted using DPAPI. CI pending."
     },
     {
       "id": "E13",
@@ -1016,9 +1018,9 @@
         "crates/mcp/src/main.rs"
       ],
       "baran_target": "native/Core.cs;native/BrowserPipe.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "process same core، token ACL، allowlist، delete requires explicit permission، no AI model/telemetry needed",
-      "evidence": "Opt-in SID-scoped local named pipe (NETWORK deny), five allowlisted actions, native CLI and stdio MCP tools. No file deletion, remote listener, model or telemetry. Shared live Core; integration fixture pending. Requires running Baran, explicit setting; not a headless server."
+      "evidence": "Opt-in SID-scoped local named pipe (NETWORK deny), five allowlisted actions, native CLI and stdio MCP tools. No file deletion, remote listener, model or telemetry. Shared live Core; integration fixture pending. Requires running Baran, explicit setting; not a headless server. d671d8ee native CI 48268106763 passed DPAPI and same-account CLI/MCP fixtures; installed and full acceptance gaps retained."
     },
     {
       "id": "R04",

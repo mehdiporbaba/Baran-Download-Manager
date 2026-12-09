@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../state'
 import { QueueManager } from './QueueManager'
+import { NetworkPolicies } from './NetworkPolicies'
 
 type FusionProfile = { id: string; name: string; color: string; speedLimit: number }
 type FusionStat = FusionProfile & { bytes: number; speed: number; active: number; up: boolean }
@@ -54,6 +55,7 @@ export function ConnectedServices(): React.JSX.Element {
   return <div className="space-y-5 text-[12px] leading-7">
     <p className="text-muted">{fa ? 'دکمه‌های این صفحه تغییرات را همان لحظه اعمال می‌کنند.' : 'Buttons on this page apply changes immediately.'}</p>
     <QueueManager />
+    <NetworkPolicies />
     <section className={box}>
       <h3 className="font-semibold text-ink">Debrid</h3>
       <label className="block">{fa ? 'سرویس حساب' : 'Account provider'}<select className={input} disabled={busy} value={provider} onChange={event => { setProvider(event.target.value); setToken(''); setAccount(''); setLink('') }}>{Object.entries(providers).map(([id, info]) => <option key={id} value={id}>{info[0]}</option>)}</select></label>

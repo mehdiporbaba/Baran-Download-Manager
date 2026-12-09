@@ -23,10 +23,11 @@ namespace Baran {
     }
     readonly object gate=new object();
     readonly Dictionary<string,State> hosts=new Dictionary<string,State>(StringComparer.OrdinalIgnoreCase);
-    readonly Func<int> configured;
-    public HostBudget(Func<int> maximum) { configured=maximum; }
+    readonly Func<string,int> configured;
+    public HostBudget(Func<int> maximum) : this(_=>maximum()) {} 
+    public HostBudget(Func<string,int> maximum) { configured=maximum; }
     static long Clock() { return (long)(Stopwatch.GetTimestamp()*1000.0/Stopwatch.Frequency); }
-    int Maximum() { return Math.Min(64,Math.Max(1,configured())); }
+    int Maximum(string key) { return Math.Min(64,Math.Max(1,configured(key))); }
     public static string Origin(string url) { return J.Url(url).GetLeftPart(UriPartial.Authority); }
     State Find(string key) {
       State s;
@@ -36,7 +37,7 @@ namespace Baran {
           if (stale.Key==null) throw new InvalidDataException("Too many active HTTP origins");
           hosts.Remove(stale.Key);
         }
-        s=new State {Cap=Maximum(),Seen=Clock()}; hosts.Add(key,s);
+        s=new State {Cap=Maximum(key),Seen=Clock()}; hosts.Add(key,s);
       }
       return s;
     }
@@ -47,7 +48,7 @@ namespace Baran {
         while(true) {
           token.ThrowIfCancellationRequested();
           lock(gate) {
-            long now=Clock(); int max=Maximum(); s.Seen=now;
+            long now=Clock(); int max=Maximum(key); s.Seen=now;
             if (s.RecoverAt==0) s.Cap=max;
             else if(now>=s.RecoverAt) {
               s.Cap=Math.Min(max,s.Cap+1); s.RecoverAt=s.Cap>=max?0:now+60000;
@@ -70,8 +71,8 @@ namespace Baran {
     }
     public void Refused(string url,string retryAfter) {
       lock(gate) {
-        State s=Find(Origin(url)); long now=Clock();
-        s.Cap=Math.Max(1,Math.Min(s.Cap,Maximum())/2);
+        string key=Origin(url);State s=Find(key); long now=Clock();
+        s.Cap=Math.Max(1,Math.Min(s.Cap,Maximum(key))/2);
         s.BlockedUntil=Math.Max(s.BlockedUntil,now+RetryMilliseconds(retryAfter));
         s.RecoverAt=Math.Max(s.BlockedUntil,now)+60000; s.Seen=now;
       }

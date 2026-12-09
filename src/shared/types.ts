@@ -37,6 +37,8 @@ export interface DownloadQueueRule {
   endMinute: number
 }
 
+export interface SiteRule { origin: string; maxConnections: number; userAgent: string; accept: string; acceptLanguage: string; referer: string; proxy: string }
+
 export interface Settings {
   downloadDir: string
   maxConcurrent: number
@@ -44,6 +46,10 @@ export interface Settings {
   hostMaxConnections?: number
   adaptiveBlocks?: boolean
   bodyIdleSeconds?: number
+  quotaDailyBytes?: number
+  quotaWeeklyBytes?: number
+  quotaMonthlyBytes?: number
+  siteRules?: SiteRule[]
   queueRules?: DownloadQueueRule[]
   slowMode?: boolean
   slowModeLimit?: number
@@ -191,6 +197,7 @@ export interface DownloadTask {
   queueId?: string
   priority?: number
   queueHeld?: boolean
+  quotaHeld?: boolean
   maxConnections?: number
   headers?: Record<string, string>
   thumbnail?: string

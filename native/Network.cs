@@ -21,10 +21,11 @@ namespace Baran {
     public readonly VpnBinding Vpn;
     public readonly FusionRoutes Fusion;
     public readonly HostBudget Budget;
+    public readonly DataBudget Usage;
     readonly object routing = new object();
     readonly List<WeakReference> requests = new List<WeakReference>();
     public NativeNetwork(StateStore state) {
-      store = state; Vpn = new VpnBinding(state); Fusion=new FusionRoutes(state); Budget = new HostBudget(() => (int)J.Num(store.Settings,"hostMaxConnections",16));
+      store = state; Vpn = new VpnBinding(state); Fusion=new FusionRoutes(state); Budget = new HostBudget(url=>SiteRule.Cap(store.Settings,url)); Usage=new DataBudget(state);
       ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
       ServicePointManager.DefaultConnectionLimit = 64;
     }
@@ -33,7 +34,8 @@ namespace Baran {
         Vpn.Ensure();
         lock (tunnels) { ProxyTunnel bound; if (!tunnels.TryGetValue("vpn", out bound)) { bound = new ProxyTunnel(null, Vpn); tunnels["vpn"] = bound; } return bound.Proxy; }
       }
-      string address = store.Proxy(url);
+      var site=SiteRule.For(store.Settings,url);
+      string address=site!=null&&site.Proxy.Length>0?site.Proxy:store.Proxy(url);
       if (String.IsNullOrEmpty(address)) return null;
       var uri = new Uri(address);
       if (uri.Scheme == "http") return new FixedProxy(uri);
@@ -108,6 +110,7 @@ namespace Baran {
       request.UserAgent = J.Str(store.Settings, "userAgent");
       request.Accept = "*/*"; request.Headers["Accept-Encoding"] = "identity";
       request.Timeout = 30000; request.ReadWriteTimeout = 30000;
+      var site=SiteRule.For(store.Settings,uri.AbsoluteUri);if(site!=null)headers=site.Headers(headers);
       if (headers != null) foreach (var entry in headers) {
         string key = entry.Key.ToLowerInvariant();
         if (key == "range" || key == "host" || key == "content-length" || key == "connection" || key == "accept-encoding" || key == "proxy-authorization" || key == "proxy-connection") continue;
@@ -221,6 +224,6 @@ namespace Baran {
         }
       }
     }
-    public void Dispose() { Fusion.Dispose(); Vpn.Dispose(); lock (tunnels) { foreach (var value in tunnels.Values) value.Dispose(); tunnels.Clear(); } }
+    public void Dispose() { Usage.Flush(); Fusion.Dispose(); Vpn.Dispose(); lock (tunnels) { foreach (var value in tunnels.Values) value.Dispose(); tunnels.Clear(); } }
   }
 }

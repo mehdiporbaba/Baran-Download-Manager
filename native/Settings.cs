@@ -64,7 +64,7 @@ namespace Baran {
     }
     public static Dictionary<string, object> Defaults() {
       string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0, "fusionRoutes", new object[0], "adaptiveBlocks", true, "bodyIdleSeconds", 30, "queueRules",new object[0],"slowMode",false,"slowModeLimit",262144,
+      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0, "fusionRoutes", new object[0], "adaptiveBlocks", true, "bodyIdleSeconds", 30, "quotaDailyBytes",0L,"quotaWeeklyBytes",0L,"quotaMonthlyBytes",0L,"siteRules",new object[0], "queueRules",new object[0],"slowMode",false,"slowModeLimit",262144,
         "torrentDownloadLimit", 0, "torrentUploadLimit", 0, "proxyMode", "direct", "minimizeToTray", true,
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
         "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
@@ -90,6 +90,8 @@ namespace Baran {
         var fusion=FusionProfile.Parse(J.Get(proposed,"fusionRoutes",new object[0]));
         if(fusion.Length>0&&(J.Str(proposed,"vpnInterfaceId").Length>0||J.Str(proposed,"proxyMode")!="direct"))throw new Exception("Multiple interfaces require Direct mode and no exclusive VPN binding");
         QueueRule.ParseAll(J.Get(proposed,"queueRules",new object[0]));
+        SiteRule.ParseAll(J.Get(proposed,"siteRules",new object[0]));
+        foreach(string key in new[]{"quotaDailyBytes","quotaWeeklyBytes","quotaMonthlyBytes"})if(J.Num(proposed,key)<0||J.Num(proposed,key)>1125899906842624L)throw new ArgumentException("Invalid HTTP data budget");
         if(J.Num(proposed,"slowModeLimit")<1024||J.Num(proposed,"slowModeLimit")>1099511627776L)throw new ArgumentException("Invalid slow mode limit");
         if(J.Num(proposed,"bodyIdleSeconds")<2||J.Num(proposed,"bodyIdleSeconds")>180)throw new Exception("Invalid response idle timeout");
         if (J.Str(proposed, "vpnInterfaceId").Length > 0 && J.Str(proposed, "proxyMode") != "direct") throw new Exception("VPN interface binding requires Direct mode; proxy chaining is not supported");

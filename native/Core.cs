@@ -173,6 +173,7 @@ namespace Baran {
           if (slots <= 0) break;
           if (J.Str(row.Data, "status") != "queued" || J.Num(row.Data, "startAt") > J.Now() || row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) continue;
           if((Network.Fusion.Enabled||Network.Vpn.Enabled)&&J.Str(row.Data,"kind")!="http")continue;
+          if(J.Str(row.Data,"kind")=="http"&&Network.Usage.Exhausted)continue;
           var q=QueueRule.For(book,row.Data);int count;used.TryGetValue(q.Id,out count);
           if(!q.Allows(DateTime.Now)||count>=q.MaxConcurrent)continue;
           used[q.Id]=count+1;
@@ -187,9 +188,13 @@ namespace Baran {
         if (kind == "http") { row.Limiter.Reset(J.Num(row.Data, "speedLimit")); await http.Start(row, row.Cancel.Token).ConfigureAwait(false); }
         else if (kind == "youtube") await Media.Download(row, row.Cancel.Token, Patch).ConfigureAwait(false);
         else await DownloadTorrent(row).ConfigureAwait(false);
+      } catch (DataBudgetReached) {
+        if(row.Cancel.IsCancellationRequested)MarkPaused(row);
+        else if(J.Bool(row.Data,"resumable"))Patch(row,J.Obj("status","paused","quotaHeld",true,"error","HTTP data budget reached","speed",0,"eta",0,"connections",0));
+        else Patch(row,J.Obj("status","error","quotaHeld",false,"error","HTTP budget reached; server does not support safe resume. Partial file kept.","speed",0,"eta",0,"connections",0));
       } catch (OperationCanceledException) { MarkPaused(row); }
       catch (Exception error) { if (row.Cancel.IsCancellationRequested) MarkPaused(row); else Patch(row, J.Obj("status", "error", "error", error.Message, "speed", 0, "eta", 0, "connections", 0)); }
-      finally { Save(); }
+      finally { Network.Usage.Flush(); Save(); }
       if (J.Str(row.Data, "status") == "completed") {
         string archive=J.Str(row.Data,"archiveVerification");
         bool uncheckedFile = !J.Bool(row.Data,"sizeVerified",true) || archive.StartsWith("unverified",StringComparison.Ordinal) || archive=="group_damaged";
@@ -244,7 +249,7 @@ namespace Baran {
       var row = Find(id); if (row.Refreshing) throw new Exception("Wait for link verification to finish");
       lock(gate){
         if(queueHold&&!new[]{"connecting","downloading","verifying"}.Contains(J.Str(row.Data,"status")))return;
-        if(J.Str(row.Data,"status")!="completed")Patch(row,J.Obj("status","paused","speed",0,"eta",0,"connections",0,"queueHeld",queueHold));
+        if(J.Str(row.Data,"status")!="completed")Patch(row,J.Obj("status","paused","speed",0,"eta",0,"connections",0,"queueHeld",queueHold,"quotaHeld",false));
       }
       if (row.Cancel != null) row.Cancel.Cancel();
       if (row.Work != null) await row.Work.ConfigureAwait(false);
@@ -254,7 +259,7 @@ namespace Baran {
     public void Resume(string id) {
       var row = Find(id); if (row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Wait for the current operation to stop");
       if (!new [] { "paused", "error", "canceled" }.Contains(J.Str(row.Data, "status"))) return;
-      Patch(row, J.Obj("status", "queued", "error", null,"queueHeld",false)); Save(); Schedule();
+      Patch(row, J.Obj("status", "queued", "error", null,"queueHeld",false,"quotaHeld",false)); Save(); Schedule();
     }
     public async Task Replace(string id, string url) {
       var row = Find(id);
@@ -313,7 +318,9 @@ namespace Baran {
       if(changed)Save();
     }
     async Task Tick() {
-      if (closed) return; await ApplyQueueWindows().ConfigureAwait(false); Schedule();
+      if(closed)return;
+      if(!Network.Usage.Exhausted)lock(gate){foreach(var row in records.Values.Where(r=>J.Str(r.Data,"status")=="paused"&&J.Bool(r.Data,"quotaHeld")&&(r.Work==null||r.Work.IsCompleted)).ToArray())Patch(row,J.Obj("status","queued","quotaHeld",false,"error",null));}
+      await ApplyQueueWindows().ConfigureAwait(false); Schedule();
       long down = 0, up = 0; DownloadRecord[] tasks; lock (gate) tasks = records.Values.ToArray();
       CheckArchiveSets(tasks);
       foreach (var row in tasks) {
@@ -481,6 +488,12 @@ namespace Baran {
             Save();
           }
           Schedule();return J.Obj("updated",ids.Length);
+        }
+        case "dataBudget": return Network.Usage.Snapshot();
+        case "siteRulesSave": {
+          var rules=SiteRule.ParseAll(J.Get(input,"rules")).Select(r=>r.Export()).ToArray();
+          lock(gate){Store.Patch(J.Obj("siteRules",rules));Save();}
+          Emit(J.Obj("type","settings","settings",Store.Settings));return rules;
         }
         case "fusionStats": return Network.Fusion.Snapshot();
         case "fusion": {
