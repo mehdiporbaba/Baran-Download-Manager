@@ -1,5 +1,17 @@
 # Baran project memory
 
+## Public 2.2.0 release preparation (2026-12-10)
+
+The owner explicitly authorized merging with main and publishing a new public version. PR #4 was merged successfully into main at `b1089a178a120e7c3fdd642700200923d22c6f24`; its tree contains the verified 15-target implementation and documentation checkpoint `a09cd5a`. Verified runtime evidence remains implementation `3594151`, Windows run 48392939024, source validation 48392939248 and Gitleaks 48392938923. Main's newly triggered CI must be observed separately.
+
+Desktop 2.2.0 is prepared on `codex/prepare-release-v2.2.0`: package/Core/assembly/inventory versions, complete paired release notes and generated README, public artifact/checksum names, explicit merged-main publication request, same-commit source/security gates, exact upload-digest checks and genuine Mozilla signature/source verification. The publication workflow runs only for a main push whose commit message starts with `Release v2.2.0`. Keep that publication request until every signing pin and corresponding source matches. The six documentation-policy tests and small version-consistency checks passed; the final release build has not yet run.
+
+Concrete public-release blocker: Firefox source is 1.0.4, but the latest genuine bundled XPI is still 1.0.3. Signing branch `codex/sign-firefox-v1.0.4`, commit `3d9e0eeb828a21df9693932103ebc37ce7133c9d`, ran Mozilla workflow 48410561267. Source preparation and web-ext lint passed with zero errors/warnings/notices; its existing credential preflight failed because `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` are not configured. No submission/signature was produced. Secret values were never read. The AMO developer page also presents a CAPTCHA; browser rules require action-time approval or user takeover. Approval was requested asynchronously; no CAPTCHA was solved without consent.
+
+Next step: obtain the real signed 1.0.4 through the owner-authorized AMO session or configured signing workflow; verify it with `scripts/verify-firefox-signed.py`, then update `browser-extension/signed/release.json`, `native/BrowserInstallation.cs`, the native build copy and workflow artifacts together. Complete the two pending Firefox paragraphs in README/release notes, run the final Windows/source/security gates, merge release preparation into main with the explicit publication message, and verify public release/assets/digests. Preserve existing published binaries. Windows publisher trust remains optional for manual Setup; trusted in-app installation stays unavailable without a genuine matching publisher signature and CMS manifest.
+
+Latest verified public release remains v2.1.4 (release ID 450971225). No 2.2.0 public release has been created or claimed. No new Mozilla signature or Windows publisher signature is invented. The historical continuation below records its prior source-only state and is superseded by this merge/release-preparation section.
+
 ## Current continuation — fifteen partial targets (2026-12-09)
 
 Scope: finish I10, B01, B02, B03, B05, L02, M01, M04, M05, M06, T01, R01, D02, D03 and D04 from baseline `192cdb660f4c832f6ff821a4199cdfb94d0b27c7`, on `codex/roadmap-network-engine`, [PR #4](https://github.com/mehdiporbaba/Baran-Download-Manager/pull/4). The nine planned catalogue targets are outside this continuation. The exact implementation, evidence and external acceptance boundaries are in [the 15-target matrix](docs/ROADMAP-15-PARTIAL-CLOSURE.md).

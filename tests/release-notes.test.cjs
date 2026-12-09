@@ -36,10 +36,17 @@ test('every published source has synchronized generated notes and paired blocks'
 })
 test('all release publishers obtain their body from the validated shared loader', () => {
   const folder = path.resolve(__dirname, '../.github/workflows')
-  const publishers = fs.readdirSync(folder).filter(file => /github\.rest\.repos\.(?:createRelease|updateRelease)\(/.test(fs.readFileSync(path.join(folder, file), 'utf8')))
+  const workflows = fs.readdirSync(folder).map(file => {
+    let source = fs.readFileSync(path.join(folder, file), 'utf8')
+    // Publication may delegate to a checked-in CommonJS helper. Include the
+    // referenced local scripts so moving code cannot hide it from this gate.
+    const scripts = [...source.matchAll(/require\(['"]\.\/scripts\/([a-z0-9-]+\.cjs)['"]\)/g)]
+    for (const match of scripts) source += '\n' + fs.readFileSync(path.resolve(__dirname, '../scripts', match[1]), 'utf8')
+    return { file, source }
+  })
+  const publishers = workflows.filter(({ source }) => /github\.rest\.repos\.(?:createRelease|updateRelease)\(/.test(source))
   assert.ok(publishers.length >= 4)
-  for (const file of publishers) {
-    const workflow = fs.readFileSync(path.join(folder, file), 'utf8')
+  for (const { file, source: workflow } of publishers) {
     assert.match(workflow, /loadReleaseNotes\(tag\)/)
     assert.ok(!/const body = ['"]/.test(workflow), `${file} must not embed a separate handwritten body`)
   }

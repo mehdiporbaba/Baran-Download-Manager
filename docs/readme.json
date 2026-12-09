@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "tag": "v2.1.4",
+  "tag": "v2.2.0",
   "title": {
     "en": "Baran Download Manager",
     "fa": "باران دانلود منیجر"
@@ -9,29 +9,35 @@
     {
       "id": "intro",
       "type": "paragraph",
-      "en": "**Collect links. Plan your queue. Control your connection.** A blue download workspace for Windows 10/11 x64, with Persian RTL and light/dark themes. Version **2.1.4** uses a native C# backend and shared WebView2; it bundles no Electron, Node.js, Chromium runtime or WebTorrent. The Windows installer is only a few megabytes; optional media tools and a missing shared runtime are separate downloads.",
-      "fa": "**لینک‌ها را جمع‌آوری کنید. صف دانلودتان را برنامه‌ریزی کنید. اتصال را در اختیار بگیرید.** فضای کاری آبی برای ویندوز ۱۰/۱۱ نسخهٔ ۶۴ بیتی، با فارسی راست‌چین و تم روشن/تاریک. نسخهٔ **2.1.4** از بخش پشتیِ بومی C# و WebView2 مشترک استفاده می‌کند؛ Electron، Node.js، محیط اجرای Chromium یا WebTorrent را در بسته ندارد. نصب‌کنندهٔ ویندوز فقط چند مگابایت است؛ ابزارهای اختیاری رسانه و محیط اجرای مشترک در صورت نبودن، جداگانه دانلود می‌شوند."
+      "en": "**Collect links. Plan your queue. Control your connection.** Baran `2.2.0` is a native download workspace for Windows 10/11 x64, with a compact file list, blue identity, Persian RTL and light/dark themes. Its C# backend uses shared WebView2; the native package contains no Electron, Node.js, bundled Chromium runtime or WebTorrent. Optional media tools and a missing shared runtime are separate downloads.",
+      "fa": "**لینک‌ها را جمع کنید. صف دانلودتان را برنامه‌ریزی کنید. اتصال را در اختیار بگیرید.** باران `2.2.0` فضای کاری بومی دانلود برای ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی است؛ با فهرست فشردهٔ فایل، ظاهر آبی، فارسی راست‌چین و تم روشن و تیره. بخش پشتی C# از WebView2 مشترک استفاده می‌کند؛ بستهٔ بومی، Electron، Node.js، محیط اجرای Chromium یا WebTorrent را همراه ندارد. ابزار اختیاری رسانه و محیط اجرای مشترک، در صورت نبودن، جداگانه دانلود می‌شوند."
     },
     {
       "id": "links",
       "type": "paragraph",
-      "en": "[Download the latest release](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [2.1.4 changes, checks and limitations](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.1.4.md) · [Setup guide](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [Privacy](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md).",
-      "fa": "[دانلود آخرین انتشار](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [تغییرات، آزمون‌ها و محدودیت‌های 2.1.4](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.1.4.md) · [راهنمای راه‌اندازی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [حریم خصوصی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md)."
+      "en": "[Download the latest release](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [2.2.0 changes, checks and limits](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.0.md) · [Setup guide](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [Privacy](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md).",
+      "fa": "[دانلود آخرین انتشار](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [تغییرات، آزمون‌ها و محدودیت‌های ۲٫۲٫۰](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.0.md) · [راهنمای راه‌اندازی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [حریم خصوصی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md)."
     },
     {
-      "id": "window-browser-212",
+      "id": "install-heading",
+      "type": "heading",
+      "en": "Install and upgrade",
+      "fa": "نصب و ارتقا"
+    },
+    {
+      "id": "setup",
       "type": "paragraph",
-      "en": "2.1.4 bundles Mozilla-signed Firefox 1.0.3 for ZIP/CDN responses without attachment headers, shows a theme-matched loading cover while progress views initialize, and remembers resized/maximized main-window placement. Update the Firefox extension as well as the desktop app for the ZIP fix.",
-      "fa": "۲٫۱٫۲، فایرفاکس ۱٫۰٫۳ با امضای موزیلا را برای پاسخ ZIP/CDN بدون هدر پیوست همراه دارد، هنگام آماده‌شدن پنجرهٔ پیشرفت پوشش بارگذاری هم‌رنگ تم نشان می‌دهد و اندازهٔ تغییرکرده/حداکثر پنجرهٔ اصلی را ذخیره می‌کند. برای اصلاح ZIP، افزونهٔ فایرفاکس را هم در کنار برنامه ارتقا دهید."
+      "en": "Finish or pause active transfers, then Quit Baran from its tray menu. Run `Baran-Download-Manager-Native-Setup-2.2.0-x64.exe`, or extract `Baran-Download-Manager-Native-Portable-2.2.0-x64.zip` and open `Baran Download Manager.exe`. Windows x64 requires .NET Framework 4.6.2 or later, preferably 4.8, and Microsoft WebView2 Evergreen. Check release files against `SHA256SUMS-Native-2.2.0.txt` with `Get-FileHash`. Setup refreshes browser-host registration; after moving the Portable folder, use Repair connection.",
+      "fa": "انتقال‌های فعال را تمام یا متوقف کنید و سپس از منوی کنار ساعت ویندوز، گزینهٔ Quit باران را بزنید. `Baran-Download-Manager-Native-Setup-2.2.0-x64.exe` را اجرا کنید یا `Baran-Download-Manager-Native-Portable-2.2.0-x64.zip` را از حالت فشرده خارج و `Baran Download Manager.exe` را باز کنید. ویندوز ۶۴ بیتی به .NET Framework نسخهٔ ۴٫۶٫۲ یا جدیدتر، ترجیحاً ۴٫۸، و Microsoft WebView2 Evergreen نیاز دارد. فایل‌های انتشار را با `SHA256SUMS-Native-2.2.0.txt` و دستور `Get-FileHash` بررسی کنید. نصب‌کننده ثبت میزبان مرورگر را تازه می‌کند؛ پس از جابه‌جایی پوشهٔ قابل‌حمل، «تعمیر اتصال» را بزنید."
     },
     {
-      "id": "list-first",
+      "id": "profile-migration",
       "type": "paragraph",
-      "en": "All downloads starts with a compact table of file/source, received/total, progress, status, speed and time left. A short statistics strip replaces large summary cards, and each row has quick controls plus a more-actions menu. Narrow content areas reflow essential fields.",
-      "fa": "همهٔ دانلودها با جدول فشردهٔ فایل/مبدأ، دریافت‌شده/کل، پیشرفت، وضعیت، سرعت و زمان باقی‌مانده آغاز می‌شود. نوار کوتاه آمار جای کارت بزرگ را می‌گیرد و هر ردیف کنترل سریع و منوی عملیات بیشتر دارد. اطلاعات اصلی در عرض کم بازچینی می‌شوند."
+      "en": "Back up your profile before upgrading. Existing tasks, Inbox entries and partial files are retained, but saved sensitive request fields now use Windows DPAPI for the current user. Older plaintext records migrate when saved. Migrated protected records cannot be read by `2.1.4` or another Windows account; downgrade by restoring an appropriate pre-migration backup. Old backups, external cookie files and previous logs are not securely erased or retroactively protected.",
+      "fa": "پیش از ارتقا از پروفایل پشتیبان بگیرید. وظیفه‌ها، صندوق لینک و فایل‌های ناقص قبلی حفظ می‌شوند، اما بخش‌های حساس درخواست در ذخیره‌سازی جدید با DPAPI ویندوز برای همان کاربر محافظت می‌شوند. رکورد خوانای قدیمی هنگام ذخیره تبدیل می‌شود. رکورد محافظت‌شدهٔ جدید با `2.1.4` یا حساب دیگری در ویندوز خوانده نمی‌شود؛ برای بازگشت، پشتیبان مناسبِ پیش از ارتقا را بازیابی کنید. پشتیبان قدیمی، فایل کوکی بیرونی و لاگ قبلی پاک‌سازی امن یا به‌صورت بازگشتی محافظت نمی‌شوند."
     },
     {
-      "id": "features",
+      "id": "features-heading",
       "type": "heading",
       "en": "Your download workspace",
       "fa": "فضای کاری دانلود شما"
@@ -39,95 +45,173 @@
     {
       "id": "direct",
       "type": "bullet",
-      "en": "Segmented HTTP downloads, global and per-file speed limits, pause/resume, optional expected SHA-256 and verified replacement of expired URLs. Replacement checks the same resumable file before preserving offsets. A checksum mismatch keeps partial data and blocks completed-file publication.",
-      "fa": "دانلود HTTP چندبخشی، سقف سرعت سراسری و هر فایل، توقف/ادامه، SHA-256 مورد انتظار اختیاری و جایگزینی بررسی‌شدهٔ لینک منقضی. پیش از حفظ موقعیت بخش‌ها، یکسان‌بودن فایل و قابلیت ادامه بررسی می‌شود. شکست چک‌سام، دادهٔ ناقص را نگه می‌دارد و مانع تحویل فایل تکمیل‌شده می‌شود."
+      "en": "Verified segmented HTTP, pause/resume, global/per-file caps, optional expected SHA-256 and checked replacement of expired URLs. Bounded blocks, cooperative tail splitting, a limited prefix race and verified mirrors are available under their validator requirements. Without a strong ETag, a matching Last-Modified date needs a trusted whole-file SHA-256 for ranged resume. Integrity failures preserve partial data and prevent completed-file publication.",
+      "fa": "HTTP چندبخشیِ بررسی‌شده، توقف و ادامه، سقف سرعت سراسری و هر فایل، SHA-256 مورد انتظارِ اختیاری و جایگزینی بررسی‌شدهٔ لینک منقضی. بلوک محدود، تقسیم هماهنگ انتهای فایل، رقابت محدود بخش آغازین و آینهٔ بررسی‌شده با رعایت شروط اعتبارسنجی در دسترس‌اند. بدون ETag قوی، ادامهٔ بازه‌ای با تاریخ Last-Modified یکسان به SHA-256 معتبر کل فایل نیاز دارد. شکست بررسی صحت، دادهٔ ناقص را حفظ و از تحویل فایل تکمیل‌شده جلوگیری می‌کند."
+    },
+    {
+      "id": "recovery-host-safety",
+      "type": "bullet",
+      "en": "HTTP checkpoints flush file data before saving resume offsets. A damaged state file is preserved while a valid previous generation can be recovered in a paused state. Per-origin admission and Retry-After handling for HTTP 429/503 reduce request storms. Whole-representation SHA-256 headers are distinguished from individual range digests; unknown-length responses retain an explicit verification state. Destination checks preserve existing files, and direct HTTP outputs retain Windows internet provenance without signed query strings.",
+      "fa": "نقطهٔ ادامهٔ HTTP پس از ثبت دادهٔ فایل روی دیسک ذخیره می‌شود. فایل وضعیت خراب حفظ می‌شود و در صورت وجود نسل قبلی معتبر، بازیابی در حالت توقف انجام می‌شود. کنترل مشترک درخواست برای هر مبدأ و رعایت Retry-After در پاسخ HTTP 429/503 از هجوم درخواست جلوگیری می‌کند. هدر SHA-256 کل محتوا از هش یک بازه جدا تشخیص داده می‌شود و پاسخ با طول نامعلوم، وضعیت بررسی صریح دارد. بررسی مقصد فایل موجود را حفظ می‌کند و خروجی مستقیم HTTP، نشان مبدأ اینترنت ویندوز را بدون رشتهٔ جست‌وجوی امضاشده نگه می‌دارد."
+    },
+    {
+      "id": "archive-integrity",
+      "type": "bullet",
+      "en": "Optional read-only ZIP/RAR/7z integrity checks use an installed 7-Zip executable. Known contiguous multipart sets are grouped by origin, folder and name and tested once per unchanged generation. Missing volumes, a required password, missing tools and unsupported cases remain explicitly unverified rather than being reported as healthy or automatically treated as corruption. This verification is separate from the bounded classic-ZIP extraction and repair tools.",
+      "fa": "بررسی اختیاری و فقط‌خواندنیِ صحت ZIP/RAR/7z از فایل اجرایی 7-Zip نصب‌شده استفاده می‌کند. مجموعهٔ چندپارتهٔ شناخته‌شده با شماره‌های پیوسته، بر اساس مبدأ، پوشه و نام گروه‌بندی می‌شود و هر نسلِ بدون تغییر یک بار آزموده می‌شود. نبودن بخش، نیاز به رمز، نبودن ابزار و حالت پشتیبانی‌نشده صریحاً بررسی‌نشده می‌مانند؛ سالم اعلام نمی‌شوند و خودکار هم خراب شمرده نمی‌شوند. این بررسی از ابزار محدود استخراج و تعمیر ZIP کلاسیک جداست."
+    },
+    {
+      "id": "ftp",
+      "type": "bullet",
+      "en": "Direct anonymous FTP and explicit FTPS use passive binary transfer, normal queue/rate controls and final verification. Private credentials require FTPS with server-certificate validation. Resume needs matching SIZE/MDTM and a trusted SHA-256. FTP is refused with proxy or selected-interface routing; implicit FTPS is not supported.",
+      "fa": "FTP مستقیم ناشناس و FTPS صریح از انتقال باینری passive، کنترل معمول صف و سرعت و بررسی نهایی استفاده می‌کنند. اطلاعات ورود خصوصی به FTPS با بررسی گواهی سرور نیاز دارد. ادامهٔ دانلود به SIZE/MDTM یکسان و SHA-256 معتبر نیاز دارد. FTP با پراکسی یا مسیر‌بندی روی رابط انتخابی رد می‌شود؛ FTPS ضمنی پشتیبانی نمی‌شود."
+    },
+    {
+      "id": "queues",
+      "type": "bullet",
+      "en": "Named queues have priorities, capacities, manual controls and recurring weekday windows, including overnight periods. Slow Mode adds a temporary HTTP cap. Optional daily/weekly/monthly HTTP body-byte budgets include retry traffic but exclude probes, overhead, torrents and external helpers. Windows WakeToRun is opt-in and needs a signed-in session, supported hardware and permitted wake timers; it cannot power on a shut-down PC.",
+      "fa": "صف نام‌دار، اولویت، ظرفیت، کنترل دستی و بازهٔ تکراری روزهای هفته، از جمله بازهٔ شبانه، دارد. حالت سرعت پایین، سقف موقت HTTP اضافه می‌کند. سهمیهٔ اختیاری روزانه، هفتگی یا ماهانهٔ بایت بدنهٔ HTTP، تلاش مجدد را حساب می‌کند اما بررسی اولیه، سربار، تورنت و ابزار بیرونی را شامل نمی‌شود. WakeToRun ویندوز اختیاری است و به نشست واردشده، سخت‌افزار مناسب و مجوز تایمر بیدارباش نیاز دارد؛ کامپیوتر خاموش را روشن نمی‌کند."
     },
     {
       "id": "progress",
       "type": "bullet",
-      "en": "Independent download windows keep Baran’s own blue visuals: status, speed and completion/tools tabs, overall progress, file-range map and connection rows. Closing or hiding a window keeps its download running. Reopen the same task from the list or tray without another engine.",
-      "fa": "پنجره‌های مستقل دانلود، ظاهر آبی خود باران را حفظ می‌کنند: زبانه‌های وضعیت، سرعت و پایان/ابزارها، پیشرفت کلی، نقشهٔ بازه‌های فایل و ردیف اتصال‌ها. بستن یا پنهان‌کردن پنجره دانلود را ادامه می‌دهد. همان وظیفه را از فهرست یا Tray، بدون ساخت موتور دیگر باز کنید."
+      "en": "All downloads shows file/source, bytes, progress, status, speed and time left in compact rows, with search, labels, filters and quick controls. Independent task windows share one engine and reopen without duplicating downloads; closing or hiding one leaves the transfer running. Saved window placement, a theme-matched loading cover, grouped tray notifications and reduced-motion behavior are retained.",
+      "fa": "«همهٔ دانلودها» فایل و مبدأ، حجم، پیشرفت، وضعیت، سرعت و زمان باقی‌مانده را در ردیف فشرده، همراه جست‌وجو، برچسب، فیلتر و کنترل سریع نشان می‌دهد. پنجره‌های مستقل وظیفه از یک موتور مشترک استفاده می‌کنند و بدون تکرار دانلود دوباره باز می‌شوند؛ بستن یا پنهان‌کردن پنجره انتقال را ادامه می‌دهد. موقعیت ذخیره‌شدهٔ پنجره، پوشش بارگذاری هم‌رنگ تم، اعلان گروهی کنار ساعت و کاهش حرکت حفظ شده‌اند."
     },
     {
-      "id": "inbox",
+      "id": "link-grabber",
       "type": "bullet",
-      "en": "Persistent Link Grabber accepts pasted text and TXT imports, deduplicates URLs, checks availability, filters extensions and downloads selected files. The bounded recursive folder/page scanner previews linked files, supports depth/page limits and cancellation, and stays within the seed origin and containing folder. It cannot discover hidden files the server never exposes or recreate remote subfolders automatically.",
-      "fa": "لینک‌گربر پایدار، متن چسبانده‌شده و فایل TXT را می‌پذیرد، لینک تکراری را حذف، دسترسی را بررسی، پسوندها را فیلتر و فایل‌های انتخابی را دانلود می‌کند. اسکنر محدود و بازگشتی پوشه/صفحه، فایل‌های لینک‌شده را پیش‌نمایش می‌دهد، سقف عمق/صفحه و لغو دارد و در مبدأ و پوشهٔ لینک آغازین می‌ماند. فایل پنهانی که سرور نمایش نمی‌دهد را پیدا نمی‌کند و زیرپوشه‌های راه‌دور را خودکار بازسازی نمی‌کند."
+      "en": "Persistent Link Grabber accepts pasted links, TXT and bounded JSON review packages, deduplicates entries and starts only selected downloads. Recursive page/folder scanning stays within its origin/path and limits. GitHub/Hugging Face trees, authorized binary Drive folders and HTTP/FTP/FTPS listings support selected paths with preview expiry and traversal checks. Unlisted files, Google Docs exports and inaccessible private content are not invented.",
+      "fa": "لینک‌گیر پایدار، لینک چسبانده‌شده، TXT و بستهٔ محدود JSON برای بررسی را می‌پذیرد، تکرار را حذف می‌کند و فقط دانلودهای انتخابی را شروع می‌کند. اسکن تودرتوی صفحه و پوشه در مبدأ، مسیر و سقف تعیین‌شده می‌ماند. درخت GitHub/Hugging Face، پوشهٔ باینری Drive با دسترسی مجاز و فهرست HTTP/FTP/FTPS از مسیر انتخابی با انقضای پیش‌نمایش و بررسی خروج از محدوده پشتیبانی می‌کنند. فایل فهرست‌نشده، خروجی Google Docs یا محتوای خصوصیِ دسترس‌ناپذیر حدس زده نمی‌شود."
     },
     {
-      "id": "scheduling",
+      "id": "zip",
       "type": "bullet",
-      "en": "Saved per-file/batch schedules and optional Windows WakeToRun tasks launch Baran for the next queued time. Wake requires a signed-in session, supported hardware and permitted wake timers; it cannot power on a shut-down PC. Startup opens All downloads; the hamburger menu starts collapsed, closes after 15 seconds outside and can stay open by preference. Startup/tray, notifications and disk-space display are included.",
-      "fa": "زمان‌بندی ذخیره‌شدهٔ فایل/گروه و تسک اختیاری WakeToRun ویندوز، باران را برای نزدیک‌ترین زمان صف اجرا می‌کنند. بیدارکردن نیازمند حساب واردشده، سخت‌افزار سازگار و مجازبودن Wake timer است؛ کامپیوتر خاموش را روشن نمی‌کند. برنامه با همهٔ دانلودها باز می‌شود؛ منوی سه‌خطی ابتدا بسته است، پس از ۱۵ ثانیه حضورنداشتن بسته می‌شود و با انتخاب کاربر همیشه باز می‌ماند. اجرای همراه ویندوز، Tray، اعلان و نمایش فضای دیسک نیز وجود دارند."
+      "en": "Preview local or validated remote classic ZIPs and extract selected members to a separate safe directory. Selective repair checks matching layout, strong source validators, member CRCs and an independently trusted whole-file SHA-256 before publishing a new copy. Original data is preserved. Bounded extraction refuses unsafe paths, links, ZIP64, split/encrypted ZIP and unsupported formats; CRC32 is not an authenticity signature.",
+      "fa": "ZIP کلاسیک محلی یا راه‌دورِ بررسی‌شده را پیش‌نمایش کنید و اعضای انتخابی را در پوشهٔ امن و جداگانه استخراج کنید. تعمیر انتخابی پیش از تحویل نسخهٔ جدید، ساختار یکسان، شناسهٔ قوی مبدأ، CRC اعضا و SHA-256 کل فایل از منبع معتبر مستقل را بررسی می‌کند. دادهٔ اصلی حفظ می‌شود. استخراج محدود، مسیر ناامن، لینک، ZIP64، ZIP چندپارته یا رمزدار و قالب پشتیبانی‌نشده را رد می‌کند؛ CRC32 امضای اصالت نیست."
+    },
+    {
+      "id": "subscriptions-preferences",
+      "type": "bullet",
+      "en": "RSS/Atom torrent subscriptions and a nonrecursive watch folder use explicit filters, queue choices and persistent deduplication while Baran runs in supported direct mode. Destination rules apply only to opted-in new direct downloads. Link-package exports omit credential-bearing rows; portable-preference exports allow ordinary settings only, with preview and confirmation. Neither is a full profile backup.",
+      "fa": "اشتراک تورنت RSS/Atom و پوشهٔ پایش غیرتودرتو، فیلتر صریح، انتخاب صف و حذف تکرار پایدار دارند و هنگام اجرای باران در حالت مستقیمِ پشتیبانی‌شده کار می‌کنند. قواعد مقصد فقط برای دانلود مستقیم جدیدی اعمال می‌شوند که کاربر آن را انتخاب کرده باشد. خروجی بستهٔ لینک، ردیف دارای اطلاعات ورود را کنار می‌گذارد؛ خروجی تنظیمات قابل‌انتقال فقط تنظیمات معمول را با پیش‌نمایش و تأیید می‌پذیرد. هیچ‌کدام پشتیبان کامل پروفایل نیستند."
+    },
+    {
+      "id": "routes-heading",
+      "type": "heading",
+      "en": "Connections and torrents",
+      "fa": "اتصال‌ها و تورنت"
+    },
+    {
+      "id": "web-routing",
+      "type": "paragraph",
+      "en": "Web downloads support direct, system/PAC or manual HTTP(S)/SOCKS routing. Opt-in selected-interface IPv4 modes bind DNS/TCP and stop instead of selecting an unapproved system route. HTTP multi-route mode can use one to eight adapters after file-identity checks, with HTTP-specific route caps and counters. Exclusive single-interface mode can proxy supported media requests; multi-route media, routed FTP and incompatible proxy/mirror combinations are refused.",
+      "fa": "دانلود وب از اتصال مستقیم، پراکسی سیستم/PAC یا HTTP(S)/SOCKS دستی پشتیبانی می‌کند. حالت اختیاری رابط IPv4 انتخابی، DNS/TCP را به رابط متصل می‌کند و به‌جای رفتن به مسیر تأییدنشدهٔ سیستم، متوقف می‌شود. HTTP چندمسیره پس از بررسی هویت فایل می‌تواند از یک تا هشت آداپتور، با سقف و شمارندهٔ مخصوص HTTP، استفاده کند. حالت انحصاری تک‌رابط می‌تواند درخواست رسانهٔ پشتیبانی‌شده را از پراکسی عبور دهد؛ رسانهٔ چندمسیره، FTP مسیر‌بندی‌شده و ترکیب ناسازگار پراکسی یا آینه رد می‌شوند."
+    },
+    {
+      "id": "torrent-routing",
+      "type": "paragraph",
+      "en": "Torrents provide file selection, independent download/upload limits, optional seeding, peer/tracker details and stop-seeding controls. A verified, separately pinned aria2 engine supports selected IPv4 routes using one piece scheduler/store. Peer/tracker TCP rotates across selected routes; DNS binds before connect; UDP trackers, DHT and incoming listeners use the first route. The app requires compiled artifact pins, a matching executable and an active-policy handshake, and stops its owned engine after route identity changes.",
+      "fa": "تورنت انتخاب فایل، سقف مستقل دریافت و ارسال، اشتراک‌گذاری اختیاری پس از دانلود، جزئیات همتا و ردیاب و کنترل توقف اشتراک‌گذاری پس از دانلود دارد. موتور جداگانه و بررسی‌شدهٔ aria2 با هویت تثبیت‌شده، مسیرهای IPv4 انتخابی را با یک زمان‌بند قطعه و یک محل ذخیره پشتیبانی می‌کند. TCP همتا و ردیاب به‌نوبت میان مسیرهای انتخابی می‌رود؛ DNS پیش از ارتباط به رابط متصل می‌شود؛ ردیاب UDP، DHT و شنوندهٔ ورودی از مسیر اول استفاده می‌کنند. برنامه هش‌های تثبیت‌شده، فایل اجرایی متناظر و تأیید سیاست فعال را الزامی می‌داند و پس از تغییر هویت مسیر، موتور متعلق به خودش را متوقف می‌کند."
+    },
+    {
+      "id": "route-limits",
+      "type": "paragraph",
+      "en": "Bound torrent mode disables/refuses IPv6, local peer discovery and multicast. HTTPS requires valid cached Windows chain, hostname, server-auth usage, time and revocation evidence; missing evidence fails without issuer/root/CRL/OCSP retrieval. There is no system-wide kill switch, DHT bandwidth aggregation or guaranteed speed increase. HTTP route metrics/caps do not apply to torrents. Two independent physical uplinks, public swarms and real adapter loss under load need installed acceptance. [Route contract](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/native/aria2/README.md).",
+      "fa": "در حالت تورنتِ متصل به رابط، IPv6، کشف محلی همتا و چندپخشی غیرفعال یا رد می‌شوند. HTTPS به زنجیرهٔ معتبر ذخیره‌شدهٔ ویندوز، نام میزبان، کاربرد احراز هویت سرور، زمان و شواهد ابطال نیاز دارد؛ نبودن شواهد، بدون دریافت صادرکننده، ریشه، CRL یا OCSP باعث شکست می‌شود. کلید قطع سراسری سیستم، تجمیع پهنای باند DHT یا افزایش تضمینی سرعت وجود ندارد. آمار و سقف هر مسیر HTTP برای تورنت اعمال نمی‌شود. دو اینترنت فیزیکی مستقل، تورنت عمومی و قطع واقعی آداپتور زیر بار به آزمون نسخهٔ نصب‌شده نیاز دارند. [قرارداد مسیر](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/native/aria2/README.md)."
+    },
+    {
+      "id": "media-heading",
+      "type": "heading",
+      "en": "Media and connected services",
+      "fa": "رسانه و سرویس‌های متصل"
     },
     {
       "id": "media",
       "type": "bullet",
-      "en": "yt-dlp handles video quality, audio, subtitles and playlists; gallery-dl collects Instagram posts, reels, carousels, photos and accessible stories. Settings → Tools installs/updates yt-dlp, FFmpeg/ffprobe, Deno and official gallery-dl nightly builds with required SHA-256 checks. Custom tool paths take priority. FFmpeg is required for separate-track merging and relevant postprocessing; postprocessing is shown separately from receiving data.",
-      "fa": "yt-dlp انتخاب کیفیت ویدیو، صدا، زیرنویس و فهرست پخش را انجام می‌دهد؛ gallery-dl پست، ریلز، کاروسل، عکس و استوری قابل‌دسترسی اینستاگرام را جمع می‌کند. تنظیمات ← ابزارها، yt-dlp، FFmpeg/ffprobe، Deno و ساخت شبانهٔ رسمی gallery-dl را با بررسی الزامی SHA-256 نصب/به‌روز می‌کند. مسیر سفارشی ابزار اولویت دارد. برای ادغام جریان‌های جدا و پس‌پردازش مربوط، FFmpeg لازم است؛ پس‌پردازش جدا از دریافت داده نمایش داده می‌شود."
+      "en": "yt-dlp supports quality, playlists, audio, literal subtitle languages and chapters; FFmpeg handles required merges/postprocessing. Task-owned staging preserves pauses and existing output files, keeps sidecars with the chosen filename and publishes the main file last. Settings → Tools installs or updates yt-dlp, FFmpeg/ffprobe, Deno and gallery-dl with exact upstream assets, mandatory hashes and verified active/previous generations. Custom paths take priority; unsigned helpers remain labelled unsigned.",
+      "fa": "yt-dlp کیفیت، فهرست پخش، صدا، زبان دقیق زیرنویس و فصل‌ها را پشتیبانی می‌کند؛ FFmpeg ادغام و پردازش نهایی لازم را انجام می‌دهد. پوشهٔ موقت متعلق به وظیفه، توقف و فایل خروجی موجود را حفظ می‌کند، فایل همراه را با نام انتخابی نگه می‌دارد و فایل اصلی را آخر تحویل می‌دهد. تنظیمات ← ابزارها، yt-dlp، FFmpeg/ffprobe، Deno و gallery-dl را از فایل دقیق سازنده، با هش اجباری و نسل فعال و قبلیِ بررسی‌شده نصب یا به‌روز می‌کند. مسیر سفارشی اولویت دارد؛ ابزار بدون امضا همچنان با همین برچسب دیده می‌شود."
+    },
+    {
+      "id": "galleries",
+      "type": "bullet",
+      "en": "gallery-dl collects supported Instagram/gallery media within the site’s access rules. Public previews do not automatically use saved account cookies. Optional recurring public-gallery watches retain encrypted URLs/history, deduplicate results and send new items to the review Inbox. Baran must be running; pause, check-now and removal are available. Watches do not silently start downloads.",
+      "fa": "gallery-dl رسانهٔ پشتیبانی‌شدهٔ اینستاگرام و گالری را در محدودهٔ دسترسی سایت جمع می‌کند. پیش‌نمایش عمومی، کوکی ذخیره‌شدهٔ حساب را خودکار مصرف نمی‌کند. پایش تکرارشوندهٔ اختیاری گالری عمومی، نشانی و سابقه را رمزگذاری‌شده نگه می‌دارد، تکرار را حذف می‌کند و مورد تازه را برای بررسی به صندوق می‌فرستد. باران باید باز باشد؛ توقف، بررسی فوری و حذف در دسترس‌اند. پایش، دانلود را پنهانی شروع نمی‌کند."
     },
     {
       "id": "debrid",
       "type": "bullet",
-      "en": "Connected services supports Real-Debrid, AllDebrid, Premiumize and TorBox HTTP links with independent Windows-account-encrypted tokens. Generated files enter Link Grabber for selection. AllDebrid delayed jobs and TorBox web-download jobs survive restart and can be checked without creating another job. Generation sends your URL to the selected provider and may consume its quota; account/host restrictions still apply. This is not cloud-torrent account management or every provider streaming-quality workflow.",
-      "fa": "بخش سرویس‌ها از لینک HTTP در Real-Debrid، AllDebrid، Premiumize و TorBox با توکن مستقل و رمزگذاری‌شده برای حساب ویندوز پشتیبانی می‌کند. فایل‌های تولیدشده برای انتخاب وارد لینک‌گربر می‌شوند. درخواست‌های تأخیردار AllDebrid و دانلود وب TorBox پس از بازکردن دوباره باقی می‌مانند و بدون ساخت درخواست دیگر بررسی می‌شوند. تولید لینک، نشانی شما را به سرویس انتخابی می‌فرستد و ممکن است سهمیه مصرف کند؛ محدودیت حساب/میزبان برقرار است. این قابلیت، مدیریت حساب تورنت ابری یا تمام گردش‌های انتخاب کیفیت استریم هر سرویس نیست."
+      "en": "Real-Debrid, AllDebrid, Premiumize, TorBox and Mega-Debrid use separate Windows-account-protected credentials. Real-Debrid supports device sign-in and protected refresh; pending jobs survive restart and results enter Link Grabber for selection. Cloud/account operations stay explicit. Submitted URLs go to your chosen provider and may consume its quota; no paid account, host availability or subscription purchase is included.",
+      "fa": "Real-Debrid، AllDebrid، Premiumize، TorBox و Mega-Debrid از اطلاعات ورود جداگانه و محافظت‌شده برای حساب ویندوز استفاده می‌کنند. Real-Debrid ورود دستگاهی و تازه‌سازی محافظت‌شده دارد؛ کار در انتظار پس از بستن برنامه باقی می‌ماند و نتیجه برای انتخاب وارد لینک‌گیر می‌شود. عملیات ابری و حساب با انتخاب صریح انجام می‌شوند. نشانی ارسالی به سرویس انتخابی شما می‌رود و ممکن است سهمیهٔ آن را مصرف کند؛ حساب پولی، دسترسی میزبان یا خرید اشتراک همراه برنامه نیست."
+    },
+    {
+      "id": "media-sessions",
+      "type": "paragraph",
+      "en": "Public media can work without a session; an open browser tab does not automatically authorize Baran. Restricted content may require your own authorized cookies/session and service permissions. The browser’s separate one-link session import is explicit and origin-scoped. No DRM bypass, arbitrary POST/blob support or universal extractor success is promised. Provider or CDN changes can require a helper update or fresh extraction.",
+      "fa": "رسانهٔ عمومی ممکن است بدون نشست کار کند؛ بازبودن یک تب مرورگر، خودکار به باران دسترسی نمی‌دهد. محتوای محدود ممکن است به کوکی یا نشست مجاز خودتان و مجوز سرویس نیاز داشته باشد. ورود جداگانهٔ نشست برای یک لینک در مرورگر، صریح و محدود به همان مبدأ است. دورزدن DRM، پشتیبانی دلخواه از POST/blob یا موفقیت همهٔ استخراج‌کننده‌ها تضمین نمی‌شود. تغییر سرویس یا CDN ممکن است به به‌روزرسانی ابزار یا استخراج دوباره نیاز داشته باشد."
+    },
+    {
+      "id": "remote-heading",
+      "type": "heading",
+      "en": "Mobile and local automation",
+      "fa": "موبایل و خودکارسازی محلی"
     },
     {
       "id": "mobile",
-      "type": "bullet",
-      "en": "Optional authenticated mobile control on a trusted private LAN shows task names/status, pauses/resumes downloads and sends links into the review inbox. It uses unencrypted HTTP and a revocable pairing token, never opens firewall/port forwarding automatically and does not expose provider credentials or local paths in mobile snapshots.",
-      "fa": "کنترل اختیاری موبایل با احراز هویت روی شبکهٔ محلی خصوصیِ قابل اعتماد، نام/وضعیت وظیفه‌ها را نمایش می‌دهد، توقف/ادامه دارد و لینک را به صندوق بررسی می‌فرستد. از HTTP رمزگذاری‌نشده و کد اتصال قابل‌ابطال استفاده می‌کند، فایروال/Port forwarding را خودکار باز نمی‌کند و توکن سرویس‌ها یا مسیرهای محلی را در وضعیت موبایل نمایش نمی‌دهد."
-    },
-    {
-      "id": "network",
-      "type": "bullet",
-      "en": "Direct, system/PAC or manual HTTP(S)/SOCKS routing covers web downloads and media requests. Torrent download/upload limits and optional seeding are separate. Experimental selected-interface IPv4 binding includes HTTP DNS and proxy-routed media HTTP with no fallback; yt-dlp uses its native downloader and FFmpeg processes local files. Media processes stop on interface loss. Torrent peers/DHT are not proxied and torrents are blocked while interface binding is enabled. There is no system-wide kill switch or promised IPv6/VPN protection for arbitrary external tools.",
-      "fa": "مسیر مستقیم، سیستم/PAC یا HTTP(S)/SOCKS دستی، دانلود وب و درخواست رسانه را پوشش می‌دهد. سقف دانلود/آپلود تورنت و ارسال اختیاری جدا هستند. اتصال آزمایشی IPv4 به اینترفیس انتخابی، DNS دانلود HTTP و دریافت HTTP رسانه از پراکسی را بدون مسیر جایگزین پوشش می‌دهد؛ yt-dlp از دریافت‌کنندهٔ داخلی و FFmpeg از فایل محلی استفاده می‌کنند. با قطع اینترفیس، فرایند رسانه متوقف می‌شود. همتاها/DHT تورنت پراکسی نمی‌شوند و با اتصال اجباری به اینترفیس، تورنت مسدود است. Kill-switch کل سیستم یا حفاظت تضمینی IPv6/VPN برای ابزار خارجی دلخواه وجود ندارد."
-    },
-    {
-      "id": "install",
-      "type": "heading",
-      "en": "Install and connect",
-      "fa": "نصب و اتصال"
-    },
-    {
-      "id": "setup",
       "type": "paragraph",
-      "en": "Finish or pause active downloads and Quit Baran from its tray menu before upgrading. Run `Baran-Download-Manager-Native-Setup-2.1.4-x64.exe`, or extract `Baran-Download-Manager-Native-Portable-2.1.4-x64.zip` and run `Baran Download Manager.exe`. Setup refreshes browser-host paths and registers Firefox; Portable users use Repair connection after moving the folder. Existing tasks, inbox and partial files remain in your profile. Windows x64 needs .NET Framework 4.6.2 or later (4.8 recommended) and Microsoft WebView2 Evergreen.",
-      "fa": "پیش از ارتقا، دانلود فعال را تمام یا متوقف و از منوی Tray باران Quit را انتخاب کنید. فایل `Baran-Download-Manager-Native-Setup-2.1.4-x64.exe` را اجرا کنید، یا `Baran-Download-Manager-Native-Portable-2.1.4-x64.zip` را باز و `Baran Download Manager.exe` را اجرا کنید. نصاب مسیر میزبان مرورگر را تازه و فایرفاکس را ثبت می‌کند؛ کاربران قابل‌حمل پس از جابه‌جایی پوشه از ترمیم اتصال استفاده کنند. وظیفه، صندوق لینک و فایل ناقص در پروفایل شما می‌مانند. ویندوز ۶۴ بیتی به .NET Framework نسخهٔ 4.6.2 یا بالاتر (4.8 پیشنهاد می‌شود) و Microsoft WebView2 Evergreen نیاز دارد."
+      "en": "Optional private-LAN mobile control offers TLS 1.2, certificate-fingerprint display and read/review/control device scopes with expiry and revocation. Select a valid server certificate from the current Windows user’s Personal store; the phone must trust it and match its hostname/IP. Unencrypted legacy HTTP requires explicit consent. Baran changes no trust store, firewall or port forwarding, and mobile snapshots omit provider credentials and local paths.",
+      "fa": "کنترل اختیاری موبایل در شبکهٔ خصوصی، TLS 1.2، نمایش اثر انگشت گواهی و دسترسی خواندن، بررسی یا کنترلِ دستگاه با انقضا و لغو دارد. گواهی معتبر سرور را از مخزن Personal حساب فعلی ویندوز انتخاب کنید؛ گوشی باید به آن اعتماد داشته باشد و نام میزبان یا IP آن را معتبر بداند. HTTP قدیمیِ بدون رمزگذاری به پذیرش صریح نیاز دارد. باران مخزن اعتماد، فایروال یا انتقال پورت را تغییر نمی‌دهد و خروجی موبایل اطلاعات ورود سرویس و مسیر محلی را نشان نمی‌دهد."
+    },
+    {
+      "id": "automation",
+      "type": "paragraph",
+      "en": "Enable Local CLI / MCP only when needed: `baran-cli.exe` exposes list, status, add HTTP(S), pause and resume through a same-user named pipe. For a stdio MCP client, use its absolute path with argument `mcp`. A separate optional loopback RPC has its own secret and a bounded aria2-compatible subset. After closing the desktop, `--headless` runs the same native Core without WebView2; `--headless-stop` requests shutdown. These are local Windows features, not an external AI service, arbitrary shell, Windows Service or Docker/Linux daemon.",
+      "fa": "CLI / MCP محلی را فقط هنگام نیاز روشن کنید: `baran-cli.exe` فهرست، وضعیت، افزودن HTTP(S)، توقف و ادامه را از راه named pipe همان کاربر ارائه می‌کند. برای کلاینت MCP با stdio، مسیر کامل آن را با آرگومان `mcp` بدهید. RPC اختیاری و جداگانهٔ حلقهٔ محلی، کلید خودش و زیرمجموعهٔ محدود سازگار با aria2 دارد. پس از خروج از دسکتاپ، `--headless` همان هستهٔ بومی را بدون WebView2 اجرا می‌کند و `--headless-stop` درخواست توقف می‌دهد. این‌ها قابلیت محلی ویندوزند؛ سرویس هوش مصنوعی بیرونی، پوستهٔ فرمان دلخواه، Windows Service یا سرویس Docker/Linux نیستند."
+    },
+    {
+      "id": "browser-heading",
+      "type": "heading",
+      "en": "Connect your browser",
+      "fa": "اتصال مرورگر"
     },
     {
       "id": "firefox",
       "type": "paragraph",
-      "en": "Firefox: Settings → Browser integration → Install & connect Firefox opens the bundled Mozilla-signed `Baran-Firefox-Extension-1.0.3-signed.xpi`. Confirm Add in Firefox; no copied ID or PowerShell is needed. In the popup choose Check connection, then enable Use Baran for new downloads and accept the browser permissions. Old desktop beta.2 may report Unsupported browser command and clear the checkbox; upgrade the desktop. The user verified a real Firefox GitHub ZIP click opens New download with beta.3. [Signing evidence](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md).",
-      "fa": "فایرفاکس: تنظیمات ← اتصال مرورگرها ← نصب و اتصال Firefox، فایل همراه با امضای موزیلا یعنی `Baran-Firefox-Extension-1.0.3-signed.xpi` را باز می‌کند. Add را در فایرفاکس تأیید کنید؛ کپی شناسه یا PowerShell لازم نیست. در افزونه ابتدا Check connection و سپس Use Baran for new downloads را فعال و دسترسی مرورگر را تأیید کنید. دسکتاپ قدیمی بتا ۲ ممکن است Unsupported browser command نشان دهد و تیک را بردارد؛ برنامه را ارتقا دهید. کاربر تأیید کرد کلیک واقعی ZIP گیت‌هاب در فایرفاکس با بتا ۳، دانلود جدید را باز می‌کند. [شواهد امضا](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md)."
+      "en": "Firefox: Settings → Browser integration → Install & connect Firefox opens the bundled genuine Mozilla-signed XPI. Confirm Add in Firefox, use Check connection, then explicitly enable new-download capture and accept the requested permissions. Release preparation for `2.2.0` is awaiting genuine Firefox `1.0.4` signing; the verified `1.0.3` package remains preserved until the new signed file and source match are confirmed. An unsigned ZIP is not a normal Firefox installation. [Signing record](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md).",
+      "fa": "فایرفاکس: تنظیمات ← اتصال مرورگر ← «نصب و اتصال فایرفاکس»، XPI همراه برنامه با امضای واقعی موزیلا را باز می‌کند. افزودن را در فایرفاکس تأیید کنید، «بررسی اتصال» را بزنید و سپس دریافت دانلود جدید را صریحاً روشن کنید و مجوزهای درخواستی را بپذیرید. آماده‌سازی انتشار `2.2.0` در انتظار امضای واقعی فایرفاکس `1.0.4` است؛ بستهٔ تأییدشدهٔ `1.0.3` تا تأیید فایل امضاشدهٔ جدید و تطابق سورس حفظ می‌شود. ZIP بدون امضا، نصب معمول فایرفاکس نیست. [سابقهٔ امضا](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md)."
     },
     {
-      "id": "chrome",
+      "id": "chromium",
       "type": "paragraph",
-      "en": "Chrome/Edge: store publication is pending because the owner has no developer account yet. The release includes a store-submission ZIP, not a store-approved installer. For development, open the prepared extension folder from Baran, use Load unpacked in `chrome://extensions` or `edge://extensions` with Developer mode enabled, copy its ID and Connect browser in Baran. Setup preserves registered IDs during upgrades. No fake store link, enterprise-policy bypass or automatic disabling of another extension is used. Firefox cannot grant exclusive priority to a download manager. Handoff cancels a browser download only after desktop acknowledgement and keeps/resumes it on failure.",
-      "fa": "کروم/اج: انتشار فروشگاهی باقی است چون مالک هنوز حساب توسعه‌دهنده ندارد. بستهٔ ارسال به استور در انتشار وجود دارد و نصب‌کنندهٔ تأییدشدهٔ استور نیست. برای توسعه، پوشهٔ آمادهٔ افزونه را از باران باز کنید، در `chrome://extensions` یا `edge://extensions` با Developer mode روشن، Load unpacked را بزنید، شناسه را کپی و در باران اتصال مرورگر را فعال کنید. نصاب شناسه‌های ثبت‌شده را هنگام ارتقا حفظ می‌کند. لینک جعلی استور، دورزدن سیاست سازمانی یا خاموش‌کردن خودکار افزونهٔ دیگر وجود ندارد. فایرفاکس به دانلودمنیجر اولویت انحصاری نمی‌دهد. دریافت مرورگر فقط پس از تأیید دسکتاپ لغو می‌شود و با شکست اتصال حفظ/ادامه داده می‌شود."
+      "en": "Chrome/Edge and compatible Chromium browsers: store publication remains pending. Open Baran’s prepared extension folder, enable Developer mode in `chrome://extensions` or `edge://extensions`, use Load unpacked, copy its ID and Connect browser in Baran. Setup retains valid registered origins during upgrades. The store-submission ZIP is not store approval; no managed-browser policy or competing extension is changed. Browser capture cancels only after desktop acknowledgement and falls back on failure.",
+      "fa": "کروم، اج و مرورگرهای سازگار با Chromium: انتشار فروشگاهی هنوز انجام نشده است. پوشهٔ آمادهٔ افزونه را از باران باز کنید، Developer mode را در `chrome://extensions` یا `edge://extensions` روشن کنید، Load unpacked را بزنید، شناسه را کپی و در باران «اتصال مرورگر» را انتخاب کنید. نصب‌کننده هنگام ارتقا مبدأهای ثبت‌شدهٔ معتبر را حفظ می‌کند. ZIP آمادهٔ ارسال به فروشگاه به معنی تأیید فروشگاه نیست؛ سیاست مرورگر مدیریت‌شده یا افزونهٔ رقیب تغییر نمی‌کند. دریافت مرورگر فقط پس از تأیید دسکتاپ لغو می‌شود و در شکست به مرورگر برمی‌گردد."
     },
     {
-      "id": "login",
+      "id": "browser-new-controls",
+      "type": "paragraph",
+      "en": "The matching new extension adds exact-origin one-link session import, filename/host/type/size exclusions, single-use expired-link recapture and an opt-in visible video/audio overlay with HLS/DASH preview. Credential expiry, private-request checks, renderer readiness and durable Inbox acknowledgement are enforced. Search Console verification remains in the signed-in browser; known Google login HTML is not saved as a successful file. Installed permission and competing-extension behavior still need acceptance on the browser you use.",
+      "fa": "نسخهٔ جدید و متناظر افزونه، ورود نشست یک لینک برای مبدأ دقیق، استثنای نام فایل، میزبان، نوع و حجم، دریافت دوبارهٔ یک‌بارمصرف لینک منقضی و لایهٔ اختیاری ویدئو و صدای قابل‌مشاهده با پیش‌نمایش HLS/DASH را اضافه می‌کند. انقضای اطلاعات ورود، بررسی درخواست خصوصی، آمادگی رابط و تأیید ذخیره‌شدهٔ صندوق رعایت می‌شوند. تأیید Search Console در مرورگر واردشده به حساب می‌ماند؛ HTML شناخته‌شدهٔ ورود گوگل به‌عنوان فایل موفق ذخیره نمی‌شود. رفتار مجوز و افزونهٔ رقیب باید روی مرورگر نصب‌شدهٔ خودتان نیز تأیید شود."
+    },
+    {
+      "id": "trust-heading",
       "type": "heading",
-      "en": "Media sessions and limits",
-      "fa": "نشست رسانه و محدودیت‌ها"
+      "en": "Update trust and platform limits",
+      "fa": "اعتماد به به‌روزرسانی و محدودیت بستر"
     },
     {
-      "id": "cookies",
+      "id": "windows-trust",
       "type": "paragraph",
-      "en": "Public media may work anonymously; an open browser tab does not automatically give Baran its session. Private posts, restricted stories, age checks and service bot checks may need your own authorized browser session or cookies file selected in Settings → Tools. The extension collects visible HTTP(S) URLs, not cookies, Authorization headers, passwords or POST bodies. It does not guarantee blob/POST/DRM downloads or every site. Expired CDN links may require re-extraction; manual replacement still verifies file identity.",
-      "fa": "رسانهٔ عمومی ممکن است بدون ورود کار کند؛ بازبودن تب مرورگر خودکار نشست آن را به باران نمی‌دهد. پست خصوصی، استوری محدود، بررسی سن و آزمون ربات ممکن است به نشست مجاز خودتان یا فایل کوکی انتخاب‌شده در تنظیمات ← ابزارها نیاز داشته باشد. افزونه نشانی HTTP(S) قابل مشاهده را جمع می‌کند، نه کوکی، هدر Authorization، رمز عبور یا بدنهٔ POST. دانلود blob/POST/DRM یا تمام سایت‌ها تضمین نمی‌شود. لینک CDN منقضی ممکن است استخراج دوباره بخواهد؛ جایگزینی دستی همچنان هویت فایل را بررسی می‌کند."
+      "en": "Official update checks and hash-verified downloads are available. Launching an in-app installer additionally requires matching trusted Authenticode publishers and an attached CMS manifest; bounded backups and a journal support verified rollback. Public Windows signing is not configured for this release, so unsigned builds refuse that signed handoff. Install manually from the reviewed release assets; SmartScreen warnings may appear. A checksum or self-signed certificate is not public publisher trust.",
+      "fa": "بررسی انتشار رسمی و دانلود با تطبیق هش در دسترس است. اجرای نصب‌کننده از داخل برنامه علاوه بر آن به ناشر معتبر و یکسان Authenticode و فهرست CMS ضمیمه نیاز دارد؛ پشتیبان محدود و دفتر ثبت، بازگشت بررسی‌شده را پشتیبانی می‌کنند. امضای عمومی ویندوز برای این انتشار تنظیم نشده است؛ بنابراین ساخت بدون امضا آن تحویل امضاشده را رد می‌کند. نصب را دستی از فایل‌های بررسی‌شدهٔ انتشار انجام دهید؛ ممکن است SmartScreen هشدار دهد. چک‌سام یا گواهی خودامضا، اعتماد عمومی به ناشر نیست."
     },
     {
-      "id": "boundaries",
+      "id": "platform-limits",
       "type": "paragraph",
-      "en": "This release targets native Windows x64. Native Linux/macOS packages, public trusted Windows code signing, browser-store listings, automatic recapture of expired links and full torrent VPN/proxy confinement remain outside this release. Unsigned Windows binaries may show SmartScreen warnings; self-signed certificates do not establish public publisher trust. No clean security audit is claimed. [Runtime inventory](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/native/runtime-components.json) · [Roadmap](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/ROADMAP.md).",
-      "fa": "این انتشار برای ویندوز بومی ۶۴ بیتی است. بستهٔ بومی لینوکس/macOS، امضای معتبر عمومی ویندوز، عرضه در استور مرورگر، گرفتن خودکار لینک منقضی و محصورسازی کامل VPN/پراکسی تورنت در این انتشار نیستند. فایل بدون امضای ویندوز ممکن است SmartScreen نشان دهد؛ گواهی خودامضا اعتماد عمومی ناشر ایجاد نمی‌کند. ادعای ممیزی امنیتی بی‌نقص نداریم. [فهرست اجزای اجرا](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/native/runtime-components.json) · [نقشهٔ راه](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/ROADMAP.md)."
+      "en": "The shipping native platform is Windows x64. Native Linux/macOS, browser-store listings and nine separately planned roadmap targets are outside this release. Real paid-account/media-site behavior, phone certificates, physical wake/adapter loss, screen readers and mixed-DPI displays remain environment-specific acceptance. This project does not claim an exhaustive security audit, universal website support or a guaranteed speedup. [Implementation evidence](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/ROADMAP-15-PARTIAL-CLOSURE.md).",
+      "fa": "بستر بومیِ منتشرشده، ویندوز ۶۴ بیتی است. نسخهٔ بومی لینوکس/macOS، فهرست فروشگاه مرورگر و نه هدف جداگانهٔ برنامه‌ریزی‌شدهٔ نقشهٔ راه در این انتشار نیستند. رفتار حساب پولی و سایت رسانه، گواهی گوشی، بیدارشدن یا قطع فیزیکی آداپتور، صفحه‌خوان و نمایشگر با DPI متفاوت به تأیید محیط مربوط نیاز دارند. پروژه بررسی امنیتی جامع، پشتیبانی از همهٔ سایت‌ها یا افزایش تضمینی سرعت را ادعا نمی‌کند. [شواهد پیاده‌سازی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/ROADMAP-15-PARTIAL-CLOSURE.md)."
     },
     {
-      "id": "build",
+      "id": "build-heading",
       "type": "heading",
       "en": "Build and verify",
       "fa": "ساخت و بررسی"
@@ -135,14 +219,26 @@
     {
       "id": "commands",
       "type": "paragraph",
-      "en": "Clone this repository and use Windows, Node.js 24, npm and the .NET Framework C# compiler. Run `npm ci`, `npm test`, `npm run typecheck`, `npm run build:native`, `npm run test:native`, `npm run test:connected`, `npm run test:advanced` and `npm start`. Native SDK/engine archives are pinned and checksum-verified. `npm run build` builds the renderer; `npm run dist:win` builds native Windows artifacts. Retained Electron rollback/development commands are `dev:electron`, `start:electron`, `dist:electron:win` and `dist:electron:linux`; they are not the lightweight shipping runtime or native Linux acceptance.",
-      "fa": "این مخزن را دریافت کنید و از ویندوز، Node.js نسخهٔ ۲۴، npm و کامپایلر C# در .NET Framework استفاده کنید. دستورهای `npm ci`، `npm test`، `npm run typecheck`، `npm run build:native`، `npm run test:native`، `npm run test:connected`، `npm run test:advanced` و `npm start` را اجرا کنید. آرشیو SDK/موتور بومی با نسخه و هش ثابت بررسی می‌شود. `npm run build` رابط و `npm run dist:win` بستهٔ بومی ویندوز را می‌سازد. دستورهای نگه‌داری‌شدهٔ Electron برای توسعه/بازگشت عبارت‌اند از `dev:electron`، `start:electron`، `dist:electron:win` و `dist:electron:linux`؛ این‌ها محیط اجرای سبکِ عرضه‌شده یا پذیرش نسخهٔ بومی لینوکس نیستند."
+      "en": "Use Windows, Node.js 24, npm and the .NET Framework C# compiler. Run `npm ci`, `npm test`, `npm run typecheck`, `npm run build:native`, `npm run test:native`, `npm run test:connected`, `npm run test:advanced` and `npm start`. The native CI workflow also builds the pinned route engine, executes its real Windows socket gate and supplies the accepted artifact to the app build. A local build without that verified artifact refuses bound torrents. [Transport build recipe](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/ARIA2-ROUTE-BUILD.md).",
+      "fa": "از ویندوز، Node.js 24، npm و کامپایلر C# در .NET Framework استفاده کنید. دستورهای `npm ci`، `npm test`، `npm run typecheck`، `npm run build:native`، `npm run test:native`، `npm run test:connected`، `npm run test:advanced` و `npm start` را اجرا کنید. گردش CI بومی، موتور مسیر‌بندی تثبیت‌شده را نیز می‌سازد، آزمون سوکت واقعی ویندوز را اجرا می‌کند و خروجی پذیرفته‌شده را به ساخت برنامه می‌دهد. ساخت محلی بدون آن خروجی تأییدشده، تورنتِ متصل به رابط را رد می‌کند. [دستور ساخت موتور انتقال](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/ARIA2-ROUTE-BUILD.md)."
     },
     {
-      "id": "evidence",
+      "id": "developer-modes",
       "type": "paragraph",
-      "en": "Local checks cover unit/types, native downloads/resume, checksums, live caps, media fixtures, private local torrents, provider API contracts, mobile pairing, wake-task XML/registration, selected-interface sockets and tool archive verification. They do not establish live paid-provider success, real FFmpeg merging, every authenticated site, Chrome/cold-start capture, mixed-DPI visuals or screen-reader acceptance. [Validation](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/VALIDATION.md) · [Active work](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/WORK-ITEMS.md).",
-      "fa": "بررسی محلی، واحد/نوع‌ها، دانلود و ادامهٔ بومی، چک‌سام، سقف زنده، ابزار آزمایشی رسانه، تورنت خصوصی محلی، قرارداد API سرویس، اتصال موبایل، XML/ثبت تسک بیدارکردن، سوکت اینترفیس انتخابی و آرشیو ابزار را پوشش می‌دهد. این آزمون‌ها موفقیت زندهٔ سرویس پولی، ادغام واقعی FFmpeg، تمام سایت‌های نیازمند ورود، دریافت کروم/شروع با برنامهٔ بسته، ظاهر در DPI متفاوت یا پذیرش صفحه‌خوان را اثبات نمی‌کنند. [اعتبارسنجی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/VALIDATION.md) · [کارهای فعال](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/WORK-ITEMS.md)."
+      "en": "`npm run build` builds the renderer; `npm run dist:win` produces native Windows artifacts. Retained Electron commands `dev:electron`, `start:electron`, `dist:electron:win` and `dist:electron:linux` are development/rollback paths, not the native shipping runtime or accepted native Linux packages. README source is `docs/readme.json`; release notes use complete English/Persian pairs under `docs/releases` and the shared RTL renderer.",
+      "fa": "`npm run build` رابط را می‌سازد و `npm run dist:win` خروجی بومی ویندوز تولید می‌کند. دستورهای باقی‌ماندهٔ Electron یعنی `dev:electron`، `start:electron`، `dist:electron:win` و `dist:electron:linux` مسیر توسعه یا بازگشت‌اند، نه محیط اجرای بومیِ منتشرشده یا بستهٔ تأییدشدهٔ بومی لینوکس. منبع README، فایل `docs/readme.json` است؛ توضیحات انتشار از جفت کامل انگلیسی و فارسی در `docs/releases` و تولیدکنندهٔ مشترک راست‌چین استفاده می‌کنند."
+    },
+    {
+      "id": "ci-evidence",
+      "type": "paragraph",
+      "en": "Implementation `3594151229bdbafba513c70f58f6fecefb070fdb` passed [native Windows CI](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939024), [source validation](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939248) and [Gitleaks](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392938923): 36 Windows unit tests, 2,247 closure assertions, 44 route-parser checks, 46 app route-policy checks and every integration group. Tests include actual yt-dlp/FFmpeg subtitles/chapters, exact-byte private swarms, HTTP/FTP, bound DNS/TCP/UDP/DHT, TLS without certificate retrieval, real mobile TLS/expiry, browser handoff, rollback and Edge accessibility. Release packages have their own versioned build and checksums.",
+      "fa": "پیاده‌سازی `3594151229bdbafba513c70f58f6fecefb070fdb`، [CI بومی ویندوز](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939024)، [بررسی سورس](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939248) و [Gitleaks](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392938923) را گذرانده است: ۳۶ تست واحد ویندوز، ۲۲۴۷ بررسی تکمیلی، ۴۴ بررسی تجزیه‌گر مسیر، ۴۶ بررسی سیاست مسیر برنامه و همهٔ گروه‌های یکپارچه‌سازی. آزمون‌ها زیرنویس و فصل با yt-dlp/FFmpeg واقعی، تورنت خصوصی با تطبیق بایت، HTTP/FTP، DNS/TCP/UDP/DHT متصل به رابط، TLS بدون دریافت گواهی، TLS واقعی موبایل و انقضا، تحویل مرورگر، بازگشت به‌روزرسانی و دسترس‌پذیری Edge را شامل می‌شوند. بستهٔ انتشار، ساخت شماره‌دار و چک‌سام خودش را دارد."
+    },
+    {
+      "id": "render-baseline",
+      "type": "paragraph",
+      "en": "The renderer baseline actually ran on SwiftShader software rendering: 160 synchronized 512×512 WebGL2 clear/readback iterations, about 0.10 ms p95 and about 5.6 MiB fixture JavaScript heap. It measures an isolated headless fixture with timer/driver overhead, not app FPS, total application RAM or physical GPU performance. Likewise, one-adapter CI proves those measured route checks, not dual-uplink speed.",
+      "fa": "مبنای رندر واقعاً با SwiftShader و رندر نرم‌افزاری اجرا شد: ۱۶۰ نوبت همگامِ پاک‌کردن و خواندن نتیجهٔ WebGL2 در اندازهٔ ۵۱۲×۵۱۲، صدک ۹۵ حدود ۰٫۱۰ میلی‌ثانیه و حدود ۵٫۶ MiB حافظهٔ JavaScript همان آزمون. این اندازه‌گیری متعلق به آزمون جداگانهٔ بدون پنجره و شامل اثر زمان‌سنج و درایور است؛ نرخ فریم برنامه، کل RAM برنامه یا کارایی GPU فیزیکی نیست. به همین ترتیب، CI تک‌آداپتور همان بررسی مسیر اندازه‌گیری‌شده را ثابت می‌کند، نه سرعت دو اتصال اینترنت."
     },
     {
       "id": "references",
@@ -161,12 +257,6 @@
       "type": "paragraph",
       "en": "An independently maintained fork of [Pulse Download Manager](https://github.com/TheGreatAzizi/Pulse-Download-Manager). Original application copyright © 2026 TheGreatAzizi and Pulse contributors; Baran extensions, integration and identity © 2026 Mehdi Porbaba. Distributed under GNU GPL v3.0 or later; see [LICENSE](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/LICENSE). Source is in this repository. yt-dlp, gallery-dl, FFmpeg, Deno, aria2, WebView2, React, Electron, WebTorrent and other dependencies retain their respective licenses.",
       "fa": "فورکی با نگهداری مستقل از [Pulse Download Manager](https://github.com/TheGreatAzizi/Pulse-Download-Manager) است. حق نشر برنامهٔ اصلی © ۲۰۲۶ متعلق به TheGreatAzizi و مشارکت‌کنندگان Pulse؛ افزوده‌ها، یکپارچه‌سازی و هویت باران © ۲۰۲۶ متعلق به مهدی پوربابا است. با مجوز عمومی همگانی گنو نسخهٔ ۳ یا بالاتر عرضه می‌شود؛ [LICENSE](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/LICENSE) را ببینید. سورس در همین مخزن است. yt-dlp، gallery-dl، FFmpeg، Deno، aria2، WebView2، React، Electron، WebTorrent و سایر وابستگی‌ها مجوز مربوط به خود را حفظ می‌کنند."
-    },
-    {
-      "id": "browser-session-file",
-      "type": "paragraph",
-      "en": "Session-bound Google Search Console verification downloads remain in the signed-in browser. Baran refuses capture before acknowledgement and rejects known Google sign-in HTML during probing, preventing a login page being saved as the requested file. This is a scoped safeguard, not general browser cookie/session transfer.",
-      "fa": "دانلود فایل تأیید Google Search Console وابسته به نشست، در مرورگر واردشده باقی می‌ماند. باران پیش از تأیید دریافت، تحویل را رد و هنگام بررسی لینک، HTML شناخته‌شدهٔ ورود گوگل را نمی‌پذیرد تا صفحهٔ ورود به‌جای فایل درخواستی ذخیره نشود. این حفاظت محدود است و انتقال عمومی کوکی/نشست مرورگر نیست."
     }
   ]
 }
