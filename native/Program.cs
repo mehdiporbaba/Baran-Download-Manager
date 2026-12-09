@@ -70,7 +70,7 @@ namespace Baran {
     readonly WindowPlacement placement;
     readonly LatestBackgroundWork placementWrites=new LatestBackgroundWork();
     readonly System.Windows.Forms.Timer placementTimer = new System.Windows.Forms.Timer();
-    BrowserPipe browserPipe; bool quitting, stopping; string lastClipboard = "";
+    BrowserPipe browserPipe; bool quitting, stopping, stopped; string lastClipboard = "";
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wparam, IntPtr lparam);
@@ -117,6 +117,7 @@ namespace Baran {
         if (WindowState == FormWindowState.Minimized && J.Bool(core.Store.Settings, "minimizeToTray")) Hide(); Post(J.Obj("type", "window:state", "maximized", WindowState == FormWindowState.Maximized));
       };
       FormClosing += async (s, e) => {
+        if(stopping){e.Cancel=!stopped;return;}
         SavePlacement();
         if (!quitting && J.Bool(core.Store.Settings, "minimizeToTray")) { e.Cancel = true; Hide(); return; }
         if (!stopping) {
@@ -126,7 +127,7 @@ namespace Baran {
             // Do not write raw request errors or perform slow profile I/O on
             // the closing UI thread. The state writer preserves its backup.
           }
-          placementTimer.Stop(); placementTimer.Dispose(); tray.Visible = false; tray.Dispose(); web.Dispose(); BeginInvoke(new Action(Close));
+          placementTimer.Stop(); placementTimer.Dispose(); tray.Visible = false; tray.Dispose(); web.Dispose(); stopped=true;BeginInvoke(new Action(Close));
         }
       };
       clipboardTimer.Interval = 1200;
@@ -271,8 +272,18 @@ namespace Baran {
         var result=UpdatePackage.Verify(J.Str(plan,"installer"),UpdatePackage.ReadManifest(J.Str(plan,"manifest")),app,core.Version);
         if(J.Str(ToolTrust.Inspect(helper,true),"certificateSha256")!=J.Str(result,"certificateSha256"))throw new System.Security.Cryptography.CryptographicException("Update helper publisher differs from the app");
         if(core.ActiveTaskIds().Length>0)throw new InvalidOperationException("Pause active downloads before installing the update");
+        // Run outside the installation directory so Setup can replace the
+        // packaged helper after the app exits. The copied bytes retain their
+        // publisher signature and stay locked through process creation.
+        string stagedHelper=Path.Combine(Path.GetDirectoryName(J.Str(plan,"installer")),"baran-update.exe");
+        UpdatePackage.OrdinaryPath(Path.GetDirectoryName(stagedHelper));
+        if(locked.Length>8*1024*1024)throw new InvalidDataException("Update helper exceeds its size limit");
+        using(var output=new FileStream(stagedHelper,FileMode.CreateNew,FileAccess.Write,FileShare.None)){locked.CopyTo(output);output.Flush(true);}
         string arguments=Process.GetCurrentProcess().Id+" "+J.Quote(J.Str(plan,"installer"))+" "+J.Quote(J.Str(plan,"manifest"))+" "+J.Quote(app);
-        Process.Start(new ProcessStartInfo(helper,arguments){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root});
+        using(var stagedLock=new FileStream(stagedHelper,FileMode.Open,FileAccess.Read,FileShare.Read)){
+          if(J.Str(ToolTrust.Inspect(stagedHelper,true),"certificateSha256")!=J.Str(result,"certificateSha256"))throw new System.Security.Cryptography.CryptographicException("Staged update helper publisher differs from the app");
+          Process.Start(new ProcessStartInfo(stagedHelper,arguments){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(stagedHelper)});
+        }
         }
       }).ConfigureAwait(false);
       BeginInvoke(new Action(()=>{quitting=true;Close();}));return J.Obj("closing",true);

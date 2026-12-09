@@ -28,30 +28,46 @@ jobs:
         shell: pwsh
         run: Get-ChildItem tests/*.mjs | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { throw 'Integration script syntax failed' } }
       - name: Build native Windows app and installer
+        id: native_build
         run: npm run build:native
       - name: Test native downloads, migration, proxies, inbox and local torrent
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: npm run test:native
       - name: Test connected services, pairing, provider contracts and VPN binding
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: npm run test:connected
       - name: Test advanced provider, media routing and tool installation boundaries
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: npm run test:advanced
       - name: Test real yt-dlp and FFmpeg merge, subtitles and chapters
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/media-real.integration.mjs
       - name: Test saved window placement and first-paint theme
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: npm run test:window
       - name: Test browser session-bound download policy
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/browser-session.integration.mjs
       - name: Test browser cold-start lifetime
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/browser-startup.integration.mjs
       - name: Test torrent controls and bounded repository parsing
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/native-transport.integration.mjs
       - name: Test selected HTTP and FTP folder transfers
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/repository-folders.integration.mjs
       - name: Test real mobile HTTPS, device scopes and revocation
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/mobile-tls.integration.mjs
       - name: Test background writes, protected sessions and update verification
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/closure.integration.mjs
+      - name: Test update rollback, interrupted recovery and owner file preservation
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
+        run: node tests/update-rollback.integration.mjs
       - name: Test keyboard access, RTL and reduced motion in Edge
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/accessibility.integration.mjs
       - name: Package browser extensions
         shell: pwsh
