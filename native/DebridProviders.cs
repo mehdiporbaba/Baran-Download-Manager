@@ -8,9 +8,10 @@ using System.Threading.Tasks;
 namespace Baran {
   // Provider credentials never enter ordinary settings, returned jobs or URLs in the Inbox.
   public sealed class DebridProviders {
-    public static readonly string[] Ids = { "real-debrid", "alldebrid", "premiumize", "torbox" };
+    public static readonly string[] Ids = { "real-debrid", "alldebrid", "premiumize", "torbox", "mega-debrid" };
     readonly Dictionary<string, UserSecrets> vaults = new Dictionary<string, UserSecrets>();
     readonly NativeNetwork network; readonly RealDebrid real;
+    readonly RealDebridDevice oauth;
     readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
     readonly Dictionary<string, string> endpoints;
     readonly string jobsPath;
@@ -19,15 +20,17 @@ namespace Baran {
       network = net; jobsPath = Path.Combine(root, "debrid-jobs.json");
       jobs = File.Exists(jobsPath) ? J.Map(J.Decode(File.ReadAllText(jobsPath))) : J.Obj();
       foreach (string id in Ids) vaults[id] = new UserSecrets(root, id == "real-debrid" ? "connected-secrets" : "debrid-" + id);
-      endpoints = api ?? new Dictionary<string, string> { {"real-debrid", "https://api.real-debrid.com/rest/1.0/"}, {"alldebrid", "https://api.alldebrid.com/v4/"}, {"premiumize", "https://www.premiumize.me/api/"}, {"torbox", "https://api.torbox.app/v1/api/"} };
+      endpoints = api ?? new Dictionary<string, string> { {"real-debrid", "https://api.real-debrid.com/rest/1.0/"}, {"alldebrid", "https://api.alldebrid.com/v4/"}, {"premiumize", "https://www.premiumize.me/api/"}, {"torbox", "https://api.torbox.app/v1/api/"}, {"mega-debrid","https://www.mega-debrid.eu/api.php"} };
       real = new RealDebrid(vaults["real-debrid"], net, endpoints["real-debrid"]);
+      oauth=new RealDebridDevice(root,net,vaults["real-debrid"]);
     }
     static string Id(string id) { if (!Ids.Contains(id)) throw new Exception("Unsupported Debrid provider"); return id; }
     public object[] Status() { lock (jobs) return Ids.Select(id => (object)J.Obj("id", id, "configured", vaults[id].Exists, "pending", jobs.ContainsKey(id) ? jobs[id] : null)).ToArray(); }
     public bool Configured { get { return vaults["real-debrid"].Exists; } }
     public void Save(string id, string token) {
-      Id(id); gate.Wait(); try { bool changed = vaults[id].Read() != token; vaults[id].Write(token); if (changed || token.Length == 0) Pending(id, null); } finally { gate.Release(); }
+      Id(id); gate.Wait(); try { bool changed = vaults[id].Read() != token; vaults[id].Write(token); if (id=="real-debrid")oauth.Forget();if (changed || token.Length == 0) Pending(id, null); } finally { gate.Release(); }
     }
+    public async Task<object> OAuth(string action){await gate.WaitAsync().ConfigureAwait(false);try{string previous=vaults["real-debrid"].Read();var result=await oauth.Command(action).ConfigureAwait(false);if(J.Str(result,"state")=="connected"&&previous!=vaults["real-debrid"].Read())Pending("real-debrid",null);return result;}finally{gate.Release();}}
     public void Complete(string id) { Pending(Id(id), null); }
     void Pending(string id, object value) { lock (jobs) { if (value == null) jobs.Remove(id); else jobs[id] = value; J.Atomic(jobsPath, jobs); } }
     async Task<object> Call(string id, string route, string form = null) {
@@ -42,13 +45,28 @@ namespace Baran {
       }
       return id == "premiumize" ? data : J.Get(data, "data");
     }
+    async Task<object> Mega(string action,string form=null,string query=""){
+      string token=vaults["mega-debrid"].Read();if(token.Length==0)throw new InvalidOperationException("Connect your Mega-Debrid API token first");
+      var result=J.Decode(await network.Api(endpoints["mega-debrid"]+"?action="+action+"&token="+Uri.EscapeDataString(token)+query,J.Obj(),form).ConfigureAwait(false));
+      if(J.Str(result,"response_code")!="ok"){
+        string code=J.Str(result,"response_code");
+        if(!System.Text.RegularExpressions.Regex.IsMatch(code,"^[A-Za-z0-9_-]{1,60}$"))code="request_failed";
+        throw new InvalidOperationException("Mega-Debrid: "+code+". Check the API token, premium access and quota.");
+      }
+      return result;
+    }
     public static object Link(string url, string name, long size, string token = "") {
       var parsed = J.Url(url);
       if (token.Length > 0 && (url.Contains(token) || url.Contains(Uri.EscapeDataString(token)))) throw new Exception("Provider returned a credential-bearing URL; it was not saved");
       return J.Obj("url", parsed.AbsoluteUri, "fileName", J.SafeName(name.Length > 0 ? name : Path.GetFileName(parsed.AbsolutePath)), "size", Math.Max(0, size));
     }
     public async Task<object> Account(string id) {
-      Id(id); if (id == "real-debrid") return await real.Request("user", "").ConfigureAwait(false);
+      Id(id); if (id == "real-debrid") {await oauth.EnsureFresh().ConfigureAwait(false);return await real.Request("user", "").ConfigureAwait(false);}
+      if(id=="mega-debrid"){
+        // The documented API has no account-profile method. Validate its token
+        // with a one-entry history request; never return or store the history.
+        await Mega("getUserHistory",null,"&limit=1").ConfigureAwait(false);return J.Obj("username","Mega-Debrid","type","API token accepted");
+      }
       var data = await Call(id, id == "alldebrid" ? "user" : id == "premiumize" ? "account/info" : "user/me").ConfigureAwait(false);
       if (id == "alldebrid") { var user = J.Get(data, "user"); return J.Obj("username", J.Str(user, "username"), "type", J.Bool(user, "isPremium") ? "premium" : "free"); }
       return J.Obj("username", id == "premiumize" ? J.Str(data, "customer_id") : "TorBox", "type", id == "premiumize" ? (J.Num(data, "premium_until") > J.Now()/1000 ? "premium" : "standard") : J.Str(data, "plan"));
@@ -60,6 +78,7 @@ namespace Baran {
     }
     object CloudJob(){lock(jobs)return jobs.ContainsKey("real-debrid")?jobs["real-debrid"]:null;}
     async Task<object> CloudApi(string route,string form=null){
+      await oauth.EnsureFresh().ConfigureAwait(false);
       string token=vaults["real-debrid"].Read();if(token.Length==0)throw new InvalidOperationException("Connect your Real-Debrid account first");
       string raw=await network.Api(endpoints["real-debrid"]+route,J.Obj("Authorization","Bearer "+token),form).ConfigureAwait(false);
       if(String.IsNullOrWhiteSpace(raw))return J.Obj();
@@ -106,6 +125,7 @@ namespace Baran {
     public async Task<object> Resolve(string id, string input, bool checkPending = false) {
       Id(id); await gate.WaitAsync().ConfigureAwait(false);
       try {
+        if(id=="real-debrid")await oauth.EnsureFresh().ConfigureAwait(false);
         string token = vaults[id].Read(); if (token.Length == 0) throw new Exception("Connect your " + id + " account first");
         string url = checkPending ? "" : J.Url(input).AbsoluteUri;
         object job; lock (jobs) job = jobs.ContainsKey(id) ? jobs[id] : null;
@@ -114,7 +134,11 @@ namespace Baran {
         if (checkPending && job == null) throw new Exception("No pending provider job");
         var links = new List<object>();
         if (id == "real-debrid") links.Add(await real.Request("unrestrict/link", url).ConfigureAwait(false));
-        else if (id == "premiumize") {
+        else if(id=="mega-debrid"){
+          if(checkPending)throw new InvalidOperationException("Mega-Debrid HTTP links do not use pending jobs");
+          var result=await Mega("getLink","link="+Uri.EscapeDataString(url)).ConfigureAwait(false);
+          links.Add(Link(J.Str(result,"debridLink"),J.Str(result,"filename"),J.Num(result,"filesize"),token));
+        }else if (id == "premiumize") {
           var result = await Call(id, "transfer/directdl", "src=" + Uri.EscapeDataString(url)).ConfigureAwait(false);
           foreach (var item in J.List(J.Get(result, "content"))) links.Add(Link(J.Str(item, "link"), Path.GetFileName(J.Str(item, "path")), J.Num(item, "size"), token));
         } else if (id == "alldebrid") {

@@ -12,6 +12,7 @@ api.runtime.onInstalled.addListener(async () => {
 function captureAllowed(settings, value, size, fileName = '') {
   try {
     const url = new URL(value)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return false
     const hosts = Array.isArray(settings.excludedHosts) ? settings.excludedHosts : []
     const extensions = Array.isArray(settings.excludedExtensions) ? settings.excludedExtensions : []
     const path = (fileName || url.pathname).toLowerCase()
@@ -31,6 +32,8 @@ function cookieHeader(cookies, target) {
     if (!(target.pathname === path || target.pathname.startsWith(path.endsWith('/') ? path : path + '/'))) continue
     if (cookie.secure && target.protocol !== 'https:' || cookie.partitionKey || cookie.firstPartyDomain || cookie.expirationDate && cookie.expirationDate <= Date.now()/1000) continue
     if (!/^[!#$%&'*+\-.^_|~0-9A-Za-z]+$/.test(cookie.name) || !/^[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*$/.test(cookie.value)) continue
+    if (cookie.name.startsWith('__Host-') && (!cookie.secure || !cookie.hostOnly || path !== '/')) continue
+    if (cookie.name.startsWith('__Secure-') && !cookie.secure) continue
     valid.push({name:cookie.name,value:cookie.value,path})
   }
   return valid.sort((a,b) => b.path.length - a.path.length).map(c => c.name + '=' + c.value).join('; ')
@@ -47,6 +50,7 @@ async function collectSession(value) {
   const store = stores.find(s => s.tabIds.includes(tab.id))
   if (!store) throw new Error('The active tab cookie store could not be identified.')
   const cookies = await api.cookies.getAll({url:target.href,storeId:store.id})
+  if (cookies.length > 500) throw new Error('This site has too many cookies for one-link transfer.')
   const header = cookieHeader(cookies,target)
   if (!header || header.length > 8192) throw new Error('No supported session cookies, or cookie header exceeds its limit.')
   const result = await api.runtime.sendNativeMessage(HOST,{action:'sessionImport',url:target.href,cookie:header,expiresAt:Date.now()+10*60*1000})
@@ -75,24 +79,128 @@ async function captureStatus(ok, message) {
   await api.action.setTitle({ title: message }).catch(() => {})
 }
 
+// This function is serialized into the selected tab. It uses no page scripts,
+// performance request history, authentication data or hidden media elements.
+function pageLinks(mediaOnly) {
+  const selection = window.getSelection()
+  const range = selection?.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) : null
+  const urls = new Set()
+  const add = value => {
+    if (typeof value !== 'string' || !value) return
+    try { const u = new URL(value, document.baseURI); if (['http:', 'https:'].includes(u.protocol) && !u.username && !u.password && u.href.length <= 8192) urls.add(u.href) } catch { /* Unsupported page URL. */ }
+  }
+  let inspected = 0
+  for (const node of document.querySelectorAll(mediaOnly ? 'img,video,audio' : 'a[href],area[href],video,audio')) {
+    if (++inspected > 4000 || urls.size > 2000) break
+    if (range && !range.intersectsNode(node)) continue
+    if (mediaOnly && (!node.getClientRects().length || getComputedStyle(node).visibility === 'hidden')) continue
+    if (node.tagName === 'VIDEO' || node.tagName === 'AUDIO') {
+      if (node.mediaKeys || node.dataset.baranEncrypted === 'true') continue
+      if (node.currentSrc && !/^https?:/i.test(node.currentSrc)) continue
+      add(node.currentSrc || node.src)
+      for (const source of node.querySelectorAll('source[src]')) add(source.src)
+    } else add(node.currentSrc || node.href || node.src)
+  }
+  return [...urls]
+}
 async function collect(tabId, mediaOnly = false, preview = false) {
-  const results = await api.scripting.executeScript({
-    target: { tabId },
-    args: [mediaOnly],
-    func: (mediaOnly) => {
-      const selection = window.getSelection()
-      const range = selection?.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) : null
-      const selector = mediaOnly ? 'img[src],img[srcset],video,audio,source[src]' : 'a[href],area[href],video[src],audio[src],source[src]'
-      return [...document.querySelectorAll(selector)]
-        .filter(node => !range || range.intersectsNode(node))
-        .filter(node => !mediaOnly || (node.tagName==='SOURCE'?node.parentElement:node)?.getClientRects().length)
-        .map(node => node.currentSrc || node.href || node.src)
-        .filter(Boolean).slice(0, 2001)
-    }
-  })
+  const results = await api.scripting.executeScript({ target: { tabId }, world: 'ISOLATED', args: [mediaOnly], func: pageLinks })
   const urls = results[0]?.result || []
-  if(preview) return [...new Set(urls)].filter(value=>{try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&value.length<=8192}catch{return false}}).slice(0,200)
+  if (preview) return [...new Set(urls)].filter(value => { try { const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&value.length<=8192 } catch { return false } }).slice(0,200)
   return send(urls)
+}
+
+// Enabled only by an explicit popup action for the current normal tab. This
+// isolated-world observer follows SPA video changes; navigation removes it.
+function mediaOverlay(enabled) {
+  const stateKey = '__baranMediaOverlay'
+  if (globalThis[stateKey]) globalThis[stateKey].stop()
+  if (!enabled) return { enabled: false, count: 0 }
+  const extension = globalThis.browser || globalThis.chrome
+  const root = document.createElement('div')
+  root.setAttribute('data-baran-overlay', '')
+  const shadow = root.attachShadow({ mode: 'closed' })
+  const style = document.createElement('style')
+  style.textContent = ':host{all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647}button{position:fixed;pointer-events:auto;font:13px system-ui;color:#fff;background:#086bb4;border:1px solid #b5dfff;border-radius:6px;padding:7px 10px;max-width:220px;cursor:pointer}button:focus-visible{outline:3px solid #fff;outline-offset:2px}button:disabled{opacity:.7}'
+  shadow.append(style)
+  const controls = new Map()
+  let timer = 0, closed = false
+  const eligible = node => {
+    if (!node.isConnected || node.mediaKeys || node.dataset.baranEncrypted === 'true' || !node.getClientRects().length) return ''
+    const css = getComputedStyle(node)
+    if (css.visibility === 'hidden' || css.display === 'none') return ''
+    const value = node.currentSrc || node.src || node.querySelector('source[src]')?.src
+    if (!value) return ''
+    try { const u = new URL(value, document.baseURI); return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password && u.href.length <= 8192 ? u.href : '' } catch { return '' }
+  }
+  const update = () => {
+    timer = 0
+    if (closed) return
+    const visible = new Set()
+    let inspected = 0
+    for (const node of document.querySelectorAll('video,audio')) {
+      if (++inspected > 200 || visible.size >= 30) break
+      const url = eligible(node), rect = node.getBoundingClientRect()
+      if (!url || rect.width < 40 || rect.height < 20 || rect.bottom < 0 || rect.top >= innerHeight || rect.right < 0 || rect.left >= innerWidth) continue
+      visible.add(node)
+      let button = controls.get(node)
+      if (!button) {
+        button = document.createElement('button'); button.type = 'button'
+        button.textContent = 'Baran · دریافت با باران'; button.title = 'Send this media URL to Baran for review · ارسال رسانه برای بررسی'
+        button.addEventListener('click', async event => {
+          if (!event.isTrusted) return
+          event.stopPropagation(); event.preventDefault()
+          const current = eligible(node); if (!current) { schedule(); return }
+          button.disabled = true
+          try {
+            const result = await extension.runtime.sendMessage({ action: 'overlayCollect', url: current })
+            if (!result?.ok) throw new Error(result?.error || 'Open Baran and try again.')
+            button.textContent = 'Added · اضافه شد'
+          } catch { button.textContent = 'Try again · تلاش دوباره' }
+          finally { button.disabled = false }
+        })
+        controls.set(node, button); shadow.append(button)
+      }
+      button.style.top = Math.max(4, Math.min(innerHeight - 38, rect.top + 6)) + 'px'
+      button.style.left = Math.max(4, Math.min(innerWidth - 210, rect.right - 210)) + 'px'
+    }
+    for (const [node, button] of controls) if (!visible.has(node)) { button.remove(); controls.delete(node) }
+  }
+  const schedule = () => { if (!timer && !closed) timer = setTimeout(update, 100) }
+  const encrypted = event => { if (event.isTrusted && event.target instanceof HTMLMediaElement) { event.target.dataset.baranEncrypted = 'true'; schedule() } }
+  const observer = new MutationObserver(schedule)
+  observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'class', 'style', 'hidden'] })
+  window.addEventListener('scroll', schedule, true); window.addEventListener('resize', schedule)
+  document.addEventListener('loadedmetadata', schedule, true); document.addEventListener('encrypted', encrypted, true)
+  const stop = () => {
+    closed = true; clearTimeout(timer); observer.disconnect()
+    window.removeEventListener('scroll', schedule, true); window.removeEventListener('resize', schedule)
+    document.removeEventListener('loadedmetadata', schedule, true); document.removeEventListener('encrypted', encrypted, true)
+    window.removeEventListener('pagehide', stop); root.remove(); delete globalThis[stateKey]
+  }
+  globalThis[stateKey] = { stop }; window.addEventListener('pagehide', stop, { once: true })
+  document.documentElement.append(root); update()
+  return { enabled: true, count: controls.size }
+}
+async function reviewDownloads() {
+  const result = await api.runtime.sendNativeMessage(HOST, { action: 'recentDownloads' })
+  if (!result?.ok) throw new Error(result?.error || 'Update Baran desktop to view downloads.')
+  return result
+}
+async function armedRecapture(value) {
+  if (!api.storage.session) return null
+  const { browserRecapture: item } = await api.storage.session.get('browserRecapture')
+  if (!item) return null
+  if (!Number.isFinite(item.expiresAt) || item.expiresAt <= Date.now()) { await api.storage.session.remove('browserRecapture'); return null }
+  return new URL(value).origin === item.origin ? item : null
+}
+async function handoff(value) {
+  const pending = await armedRecapture(value)
+  if (!pending) return transfer([value], 'download')
+  const result = await api.runtime.sendNativeMessage(HOST, { action: 'recapture', ticket: pending.ticket, url: value })
+  if (!result?.ok || !result.replaced) throw new Error(result?.error || 'The replacement was not verified. Browser download kept.')
+  await api.storage.session.remove('browserRecapture')
+  return { ...result, recaptured: true }
 }
 
 api.contextMenus.onClicked.addListener((info, tab) => {
@@ -109,27 +217,53 @@ api.contextMenus.onClicked.addListener((info, tab) => {
   })
 })
 
-api.runtime.onMessage.addListener((message, _sender, respond) => {
-  if (message?.action === 'connection') {
-    api.runtime.sendNativeMessage(HOST, { action: 'ping' }).then(result => respond(result)).catch(error => respond({ ok: false, error: error.message }))
+api.runtime.onMessage.addListener((message, sender, respond) => {
+  const popup = sender?.id === api.runtime.id && sender.url === api.runtime.getURL('popup.html')
+  if (message?.action === 'overlayCollect') {
+    if (sender?.id !== api.runtime.id || !sender.tab?.id || sender.tab.incognito) return false
+    collect(sender.tab.id, true, true).then(urls => {
+      if (!urls.includes(message.url)) throw new Error('Media changed or is no longer available on this page.')
+      return send([message.url])
+    }).then(count => respond({ok:true,count})).catch(error => respond({ok:false,error:error.message}))
     return true
   }
-  if(message?.action==='sessionCollect'){
-    collectSession(message.url).then(result=>respond(result)).catch(error=>respond({ok:false,error:error.message}))
-    return true
-  }
-  if(message?.action==='mediaSelection'){
-    api.tabs.query({active:true,currentWindow:true}).then(tabs=>{
-      if(!tabs[0]?.id||tabs[0].incognito)throw new Error('Open a normal tab.')
-      return collect(tabs[0].id,true,true)
-    }).then(urls=>send(urls.filter(url=>Array.isArray(message.urls)&&message.urls.includes(url)))).then(count=>respond({ok:true,count})).catch(error=>respond({ok:false,error:error.message}))
-    return true
-  }
-  if (!['collect', 'media','mediaPreview'].includes(message?.action)) return false
-  api.tabs.query({ active: true, currentWindow: true }).then(tabs => {
-    if (!tabs[0]?.id||tabs[0].incognito) throw new Error('Open a normal web page first.')
-    return collect(tabs[0].id, message.action !== 'collect',message.action==='mediaPreview')
-  }).then(value => respond(message.action==='mediaPreview'?{ok:true,urls:value}:{ok:true,count:value})).catch(error => respond({ ok: false, error: error.message }))
+  if (!popup) return false
+  ;(async () => {
+    switch (message?.action) {
+      case 'connection': return api.runtime.sendNativeMessage(HOST, { action: 'ping' })
+      case 'recentDownloads': return reviewDownloads()
+      case 'recaptureDisarm': await api.storage.session?.remove('browserRecapture'); return {ok:true}
+      case 'recaptureArm': {
+        if (!api.storage.session) throw new Error('This browser does not support session-only capture tickets.')
+        const review = await reviewDownloads()
+        const pending = (review.recaptures || []).find(item => item.ticket === message.ticket && item.expiresAt > Date.now())
+        const [tab] = await api.tabs.query({active:true,currentWindow:true})
+        if (!pending || !tab?.url || tab.incognito || new URL(tab.url).origin !== pending.origin) throw new Error('Open the original site in a normal tab, then choose its pending task.')
+        const settings = await api.storage.local.get('captureDownloads')
+        if (!settings.captureDownloads || !await api.permissions.contains({permissions:['downloads']})) throw new Error('Enable browser download capture first.')
+        await api.storage.session.set({browserRecapture:pending}); return {ok:true,expiresAt:pending.expiresAt}
+      }
+      case 'sessionCollect': return collectSession(message.url)
+      case 'overlayToggle': {
+        const [tab] = await api.tabs.query({active:true,currentWindow:true})
+        if (!tab?.id || tab.incognito || !/^https?:/i.test(tab.url || '')) throw new Error('Open a normal web page first.')
+        const results = await api.scripting.executeScript({target:{tabId:tab.id},world:'ISOLATED',args:[message.enabled===true],func:mediaOverlay})
+        return {ok:true,...results[0]?.result}
+      }
+      case 'collect': case 'media': case 'mediaPreview': case 'mediaSelection': {
+        const [tab] = await api.tabs.query({active:true,currentWindow:true})
+        if (!tab?.id || tab.incognito) throw new Error('Open a normal web page first.')
+        if (message.action === 'mediaSelection') {
+          if (!Array.isArray(message.urls) || message.urls.length > 200) throw new Error('Select at most 200 media links.')
+          const urls = await collect(tab.id,true,true)
+          return {ok:true,count:await send(urls.filter(url=>message.urls.includes(url)))}
+        }
+        const value = await collect(tab.id,message.action!=='collect',message.action==='mediaPreview')
+        return message.action==='mediaPreview'?{ok:true,urls:value}:{ok:true,count:value}
+      }
+      default: throw new Error('Unsupported browser action.')
+    }
+  })().then(respond).catch(error=>respond({ok:false,error:error.message}))
   return true
 })
 
@@ -149,12 +283,12 @@ async function captureDownload(item) {
     await api.downloads.pause(item.id)
     paused = true
     const [current] = await api.downloads.search({ id: item.id })
-    if (!current || current.state !== 'in_progress' || !current.paused) return
+    if (!current || current.state !== 'in_progress' || !current.paused || current.incognito || current.byExtensionId) return
     if(!captureAllowed(settings,current.finalUrl||current.url||url.href,current.totalBytes??item.totalBytes,current.filename||item.filename))return
-    await transfer([current.finalUrl||current.url||url.href], 'download')
+    const result = await handoff(current.finalUrl||current.url||url.href)
     await api.downloads.cancel(item.id)
     paused = false
-    await captureStatus(true, 'Download received by Baran. Confirm its New download window.')
+    await captureStatus(true, result.recaptured ? 'Existing task link verified. Resume it in Baran.' : 'Download received by Baran. Confirm its New download window.')
   } catch (error) {
     await captureStatus(false, `Browser download kept: ${error.message}. If another download manager is active, disable its Firefox integration.`)
   } finally {
@@ -180,17 +314,25 @@ function isDownloadResponse(details) {
   if (type && type !== 'application/octet-stream' && type !== 'binary/octet-stream') return false
   try { return /\.(?:zip|rar|7z|gz|tgz|bz2|xz|tar|exe|msi|msix|iso|img|dmg|deb|rpm|torrent)$/i.test(new URL(details.url).pathname) } catch { return false }
 }
+function attachmentFileName(headers) {
+  const value = (headers || []).find(h=>h.name.toLowerCase()==='content-disposition')?.value || ''
+  if (value.length > 4096) return ''
+  const encoded = /(?:^|;)\s*filename\*\s*=\s*UTF-8''([^;\s]+)/i.exec(value)
+  if (encoded) { try { return decodeURIComponent(encoded[1]) } catch { return '' } }
+  const plain = /(?:^|;)\s*filename\s*=\s*(?:"([^"\r\n]*)"|([^;\s]+))/i.exec(value)
+  return plain ? plain[1] || plain[2] || '' : ''
+}
 async function captureAttachment(details) {
   if (details.incognito || details.tabId < 0 || details.method !== 'GET' || details.statusCode !== 200 || !['main_frame', 'sub_frame'].includes(details.type)) return {}
   if (/^(moz|chrome)-extension:/i.test(details.originUrl || details.initiator || '')) return {}
   if (!isDownloadResponse(details)) return {}
   const setting = await api.storage.local.get(['captureDownloads','excludedHosts','excludedExtensions','minimumBytes'])
   const length=(details.responseHeaders||[]).find(h=>h.name.toLowerCase()==='content-length')?.value
-  if(!captureAllowed(setting,details.url,length&&/^\d+$/.test(length)?Number(length):-1))return {}
+  if(!captureAllowed(setting,details.url,length&&/^\d+$/.test(length)?Number(length):-1,attachmentFileName(details.responseHeaders)))return {}
   if (!setting.captureDownloads || !await api.permissions.contains({permissions: ['webRequest', 'webRequestBlocking'], origins: ['http://*/*', 'https://*/*']})) return {}
   try {
-    await transfer([details.url], 'download')
-    await captureStatus(true, 'Attachment received by Baran. Confirm its New download window.')
+    const result = await handoff(details.url)
+    await captureStatus(true, result.recaptured ? 'Existing task link verified. Resume it in Baran.' : 'Attachment received by Baran. Confirm its New download window.')
     return { cancel: true }
   } catch (error) {
     await captureStatus(false, `Browser download kept: ${error.message}`)

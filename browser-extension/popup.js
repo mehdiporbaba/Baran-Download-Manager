@@ -101,3 +101,49 @@ document.getElementById('mediaSelected').addEventListener('click',async()=>{
     status.textContent=result.count+' links staged for review.'
   }catch(error){status.textContent=error.message}
 })
+
+let overlaysEnabled = false
+document.getElementById('overlayToggle').addEventListener('click', async () => {
+  try {
+    const result = await api.runtime.sendMessage({action:'overlayToggle',enabled:!overlaysEnabled})
+    if (!result?.ok) throw new Error(result?.error || 'Could not change media buttons.')
+    overlaysEnabled = result.enabled
+    document.getElementById('overlayToggle').setAttribute('aria-pressed',String(overlaysEnabled))
+    status.textContent = overlaysEnabled ? 'Media buttons enabled on this tab. / دکمهٔ باران روی رسانه‌های این تب فعال شد.' : 'Media buttons removed. / دکمه‌های رسانه برداشته شد.'
+  } catch (error) { status.textContent = error.message }
+})
+document.getElementById('recentRefresh').addEventListener('click', async () => {
+  try {
+    const result = await api.runtime.sendMessage({action:'recentDownloads'})
+    if (!result?.ok) throw new Error(result?.error || 'Could not read recent downloads.')
+    const list = document.getElementById('recentList'); list.replaceChildren()
+    for (const task of (result.tasks || []).slice(0,20)) {
+      const row = document.createElement('li'), name = document.createElement('bdi'), state = document.createElement('span')
+      name.textContent = task.name || 'Download'
+      const percent = task.size > 0 ? Math.min(100,Math.floor(task.downloaded/task.size*100))+'%' : ''
+      state.textContent = ' — '+(task.status || '')+' '+percent
+      row.append(name,state); list.append(row)
+    }
+    if (!result.tasks?.length) { const row=document.createElement('li');row.textContent='No recent downloads · دانلودی وجود ندارد';list.append(row) }
+    const select=document.getElementById('recaptureTicket');select.replaceChildren()
+    const empty=document.createElement('option');empty.value='';empty.textContent='Choose a task · انتخاب دانلود';select.append(empty)
+    for (const pending of result.recaptures || []) {
+      const option=document.createElement('option');option.value=pending.ticket
+      option.textContent=pending.name+' — '+pending.origin;select.append(option)
+    }
+    status.textContent='Recent downloads refreshed. / فهرست دانلودها به‌روز شد.'
+  } catch (error) { status.textContent=error.message }
+})
+document.getElementById('recaptureArm').addEventListener('click', async () => {
+  try {
+    const ticket=document.getElementById('recaptureTicket').value
+    if (!ticket) throw new Error('First request browser recapture for a paused task in Baran, then refresh this list.')
+    const result=await api.runtime.sendMessage({action:'recaptureArm',ticket})
+    if (!result?.ok) throw new Error(result?.error || 'Could not arm recapture.')
+    status.textContent='Click the file download on its original site. Baran will verify and replace the existing task link. / لینک فایل را در سایت اصلی بزنید؛ پس از بررسی، لینک همان دانلود جایگزین می‌شود.'
+  } catch (error) { status.textContent=error.message }
+})
+document.getElementById('recaptureDisarm').addEventListener('click', async () => {
+  const result=await api.runtime.sendMessage({action:'recaptureDisarm'})
+  status.textContent=result?.ok?'Recapture disarmed. / دریافت لینک جایگزین متوقف شد.':result?.error || 'Could not disarm recapture.'
+})

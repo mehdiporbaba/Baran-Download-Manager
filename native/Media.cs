@@ -11,21 +11,21 @@ using System.Threading.Tasks;
 namespace Baran {
   public sealed class Media {
     readonly object routing = new object(); int running;bool updating;
-    readonly object galleryGate=new object();string galleryId="";long galleryUntil;Dictionary<string,object>[] galleryRows=new Dictionary<string,object>[0];
+    readonly object galleryGate=new object();string galleryId="",gallerySource="";long galleryUntil;Dictionary<string,object>[] galleryRows=new Dictionary<string,object>[0];
     public void ConfigureRouting(Action change) { lock (routing) { if (running != 0||updating) throw new Exception("Wait for media inspection, downloads or tool updates to stop before changing VPN binding"); change(); } }
     readonly StateStore store; readonly NativeNetwork network; readonly string root;
     public Media(StateStore state, NativeNetwork net, string directory) { store = state; network = net; root = directory; }
-    public string Binary(string name) {
+    public string Binary(string name,bool verify=true) {
       string custom = name == "yt-dlp" ? J.Str(store.Settings, "ytDlpPath") : name == "ffmpeg" ? J.Str(store.Settings, "ffmpegPath") : "";
       if (File.Exists(custom)) return Path.GetFullPath(custom);
-      string managed=ToolInstaller.ActiveBinary(store,name);if(managed!=null)return managed;
+      string managed=ToolInstaller.ActiveBinary(store,name,verify);if(managed!=null)return managed;
       foreach (string directory in new [] { Path.Combine(store.Root, "bin"), Path.Combine(root, "bin") }.Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))) {
         try { string file = Path.Combine(directory.Trim('"'), name + ".exe"); if (File.Exists(file)) return Path.GetFullPath(file); } catch { }
       }
       return "";
     }
     public Dictionary<string, object> Status(string name) {
-      string file,version="";try{file=Binary(name);}catch{return J.Obj("available",false,"path","","version","","error","Managed tool generation is invalid; inspect tool settings");}
+      string file,version="";try{file=Binary(name,false);}catch{return J.Obj("available",false,"path","","version","","error","Managed tool generation is invalid; inspect tool settings");}
       if (file.Length > 0 && Path.GetDirectoryName(file).Equals(Path.Combine(store.Root, "bin"), StringComparison.OrdinalIgnoreCase)) {
         string stamp = Path.Combine(store.Root, "bin", name + ".source.json");
         try { if (File.Exists(stamp)) version = J.Str(J.Decode(File.ReadAllText(stamp)), "version"); } catch { }
@@ -66,7 +66,7 @@ namespace Baran {
         if (timeout > 0) limit.CancelAfter(timeout);
         var exited = new TaskCompletionSource<int>();
         process.EnableRaisingEvents = true; process.Exited += (sender, e) => exited.TrySetResult(process.ExitCode);
-        process.OutputDataReceived += (sender, e) => { if (e.Data == null) return; lock (stdout) { if (stdout.Length > 16 * 1024 * 1024) { limit.Cancel(); return; } stdout.AppendLine(e.Data); } if (line != null) line(e.Data); };
+        process.OutputDataReceived += (sender, e) => { if (e.Data == null) return; lock (stdout) { if (stdout.Length > 16 * 1024 * 1024) { limit.Cancel(); return; } if(line==null||!e.Data.StartsWith("BARAN_PROGRESS:"))stdout.AppendLine(e.Data); } if (line != null) line(e.Data); };
         process.ErrorDataReceived += (sender, e) => {
           if (e.Data == null) return;
           if (line != null && (e.Data.StartsWith("BARAN_PROGRESS:") || e.Data.StartsWith("BARAN_POSTPROCESS:"))) { line(e.Data); return; }
@@ -106,7 +106,8 @@ namespace Baran {
     public async Task Download(DownloadRecord task, CancellationToken token, Action<DownloadRecord, Dictionary<string, object>> patch) {
       var data = task.Data; string url = J.Str(data, "url"); var meta = J.Get(data, "youtube");
       var args = Common(url, false); string ffmpeg = Binary("ffmpeg");
-      args.AddRange(new [] { "--newline", "--progress", "--continue", "--no-overwrites", "--no-playlist", "--progress-template", "download:BARAN_PROGRESS:%(progress.downloaded_bytes)s|%(progress.total_bytes,progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s", "--progress-template", "postprocess:BARAN_POSTPROCESS:%(progress.status)s", "--print", "after_move:BARAN_FILE:%(filepath)s", "-P", J.Str(data, "dir"), "-o", J.SafeName(Path.GetFileNameWithoutExtension(J.Str(data, "fileName"))).Replace("%","%%") + ".%(ext)s" });
+      string stage=MediaOutput.Prepare(data);
+      args.AddRange(new [] { "--newline", "--progress", "--continue", "--no-overwrites", "--no-playlist", "--windows-filenames", "--no-cache-dir", "--progress-template", "download:BARAN_PROGRESS:%(progress.downloaded_bytes)s|%(progress.total_bytes,progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s", "--progress-template", "postprocess:BARAN_POSTPROCESS:%(progress.status)s", "--print", "after_move:BARAN_FILE:%(filepath)s", "-P", stage, "-o", J.SafeName(Path.GetFileNameWithoutExtension(J.Str(data, "fileName"))).Replace("%","%%") + ".%(ext)s" });
       if (ffmpeg.Length > 0) args.AddRange(new [] { "--ffmpeg-location", ffmpeg });
       string selector = J.Str(meta, "selector", J.Str(meta, "formatId", J.Bool(meta, "audioOnly") ? "bestaudio/best" : "bv*+ba/b")); args.AddRange(new [] { "-f", selector });
       if (ffmpeg.Length == 0 && (selector.Contains("+") || (J.Bool(meta, "audioOnly") && J.Str(meta, "audioFormat") == "mp3") || J.Bool(meta, "embedThumbnail")||J.Bool(meta,"embedChapters"))) throw new Exception("FFmpeg is required for this format or postprocessing. Select it in Settings > Tools, or choose a combined video/audio format.");
@@ -127,16 +128,14 @@ namespace Baran {
         if (line.StartsWith("BARAN_PROGRESS:")) {
           string[] values = line.Substring(15).Split('|');
           var update = J.Obj("status", "downloading"); var keys = new [] { "downloaded", "size", "speed", "eta" };
-          for (int i = 0; i < Math.Min(4, values.Length); i++) { double value; if (Double.TryParse(values[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value)) update[keys[i]] = (long)value; }
+          for (int i = 0; i < Math.Min(4, values.Length); i++) { double value; if (Double.TryParse(values[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value)&&!Double.IsNaN(value)&&!Double.IsInfinity(value)&&value>=0&&value<Int64.MaxValue) update[keys[i]] = (long)value; }
           patch(task, update);
         }
       }).ConfigureAwait(false);
       if (String.IsNullOrEmpty(resultPath) || !File.Exists(resultPath)) throw new Exception("The media tool finished without a verified output file");
-      resultPath=Path.GetFullPath(resultPath);
-      string outputDir=Path.GetFullPath(J.Str(data,"dir"));
-      if(!Path.GetDirectoryName(resultPath).Equals(outputDir.TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase)&&!Path.GetDirectoryName(resultPath).Equals(outputDir,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Media output is outside the chosen directory");
-      if((File.GetAttributes(resultPath)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Media output cannot be a reparse point");
-      long size = new FileInfo(resultPath).Length;InternetMark.Apply(resultPath);
+      token.ThrowIfCancellationRequested();
+      resultPath=MediaOutput.Publish(stage,resultPath,J.Str(data,"dir"));
+      long size = new FileInfo(resultPath).Length;
       patch(task, J.Obj("filePath", resultPath, "fileName", Path.GetFileName(resultPath), "size", size, "downloaded", size, "status", "completed", "completedAt", J.Now(), "speed", 0, "eta", 0, "connections", 0));
     }
     public async Task<List<Dictionary<string, object>>> Instagram(string input) {
@@ -171,11 +170,11 @@ namespace Baran {
       if(origin=="flickr.com"||origin=="www.flickr.com")return host.EndsWith(".staticflickr.com");
       return false;
     }
-    public async Task<object> GalleryPreview(string input){
+    public async Task<Dictionary<string,object>[]> PublicGalleryFiles(string input,CancellationToken token){
       var source=J.Url(input);if(source.Scheme!="https")throw new ArgumentException("Choose a public HTTPS gallery URL");
       // Public mode deliberately excludes saved cookies and browser profiles.
       var args=new[]{"--config-ignore","--no-colors","--proxy",network.MediaProxy(source.AbsoluteUri),"--no-input","--no-postprocessors","-j","--range","1-100","--http-timeout","20","--retries","2","--",source.AbsoluteUri};
-      var messages=J.List(J.Decode(await Run(Binary("gallery-dl"),args,90000,CancellationToken.None).ConfigureAwait(false)));
+      var messages=J.List(J.Decode(await Run(Binary("gallery-dl"),args,90000,token).ConfigureAwait(false)));
       var rows=new List<Dictionary<string,object>>();var known=new HashSet<string>();
       foreach(var message in messages){
         var parts=J.List(message);if(parts.Length<3||Convert.ToString(parts[0])!="3")continue;
@@ -184,10 +183,23 @@ namespace Baran {
         string ext=J.Str(parts[2],"extension").ToLowerInvariant();
         if(!new[]{"jpg","jpeg","png","webp","gif","avif","mp4","webm","m4a","mp3"}.Contains(ext))continue;
         string name=J.SafeName("gallery_"+J.Str(parts[2],"id",J.Str(parts[2],"post_id","file"))+"_"+(rows.Count+1)+"."+ext);
-        rows.Add(J.Obj("id",rows.Count,"url",media.AbsoluteUri,"fileName",name));if(rows.Count>=100)break;
+        string identity=source.GetLeftPart(UriPartial.Path)+"\n"+J.Str(parts[2],"id",J.Str(parts[2],"post_id"))+"\n"+J.Str(parts[2],"num")+"\n"+media.GetLeftPart(UriPartial.Path);
+        string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(identity))).Replace("-","").ToLowerInvariant();
+        rows.Add(J.Obj("id",rows.Count,"url",media.AbsoluteUri,"fileName",name,"galleryKey",key));if(rows.Count>=100)break;
       }
       if(rows.Count==0)throw new InvalidDataException("No supported public media links found");
-      lock(galleryGate){galleryId=Guid.NewGuid().ToString("N");galleryUntil=J.Now()+600000;galleryRows=rows.ToArray();return J.Obj("previewId",galleryId,"entries",galleryRows);}
+      return rows.ToArray();
+    }
+    public async Task<object> GalleryPreview(string input){
+      string source=J.Url(input).AbsoluteUri;
+      var rows=await PublicGalleryFiles(source,CancellationToken.None).ConfigureAwait(false);
+      lock(galleryGate){galleryId=Guid.NewGuid().ToString("N");gallerySource=source;galleryUntil=J.Now()+600000;galleryRows=rows;return J.Obj("previewId",galleryId,"entries",galleryRows);}
+    }
+    public object GalleryWatchSeed(string id){
+      lock(galleryGate){
+        if(id!=galleryId||J.Now()>=galleryUntil)throw new InvalidOperationException("Gallery preview expired; inspect it again");
+        return J.Obj("url",gallerySource,"seen",galleryRows.Select(r=>J.Str(r,"galleryKey")).ToArray());
+      }
     }
     public Dictionary<string,object>[] GallerySelection(string id,object values){
       lock(galleryGate){
@@ -197,9 +209,9 @@ namespace Baran {
         return selected.Select(i=>galleryRows[i]).ToArray();
       }
     }
-    public async Task InstallManaged(string name,bool rollback=false){
+    public async Task InstallManaged(string name,bool rollback=false,bool requirePublisherSignature=false){
       lock(routing){if(running!=0||updating)throw new InvalidOperationException("Stop media processes before replacing managed tools");updating=true;}
-      try{if(rollback)await ToolInstaller.Rollback(name,store).ConfigureAwait(false);else await ToolInstaller.Install(name,store,network).ConfigureAwait(false);}
+      try{if(rollback)await ToolInstaller.Rollback(name,store).ConfigureAwait(false);else await ToolInstaller.Install(name,store,network,requirePublisherSignature).ConfigureAwait(false);}
       finally{lock(routing)updating=false;}
     }
     public Task Install(bool gallery) { return InstallManaged(gallery ? "gallery-dl" : "yt-dlp"); }

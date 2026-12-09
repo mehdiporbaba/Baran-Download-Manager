@@ -230,6 +230,12 @@ export interface DownloadTask {
   torrent?: TorrentMeta
   checksum?: string
   expectedSha256?: string
+  officialUpdate?: { version: string; sha256: string; size: number }
+  sessionExpiresAt?: number
+  sessionExpired?: boolean
+  fileIndices?: number[]
+  seedMinutes?: number
+  seedRatioPercent?: number
   /** Size evidence, distinct from a cryptographic checksum. */
   sizeVerified?: boolean
   archiveVerification?: string

@@ -55,7 +55,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Native application compilation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Native messaging host compilation failed' }
 & $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$destination/baran-cli.exe" /r:System.Web.Extensions.dll /r:System.Core.dll (Join-Path $PSScriptRoot 'cli/BaranCli.cs') (Join-Path $PSScriptRoot 'Json.cs') (Join-Path $PSScriptRoot 'AutomationContract.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Native CLI compilation failed' }
-if ($CertificateThumbprint) { & (Join-Path $PSScriptRoot 'sign.ps1') -Files @((Join-Path $destination 'Baran Download Manager.exe'), (Join-Path $destination 'native-host/BaranNativeHost.exe'), (Join-Path $destination 'baran-cli.exe')) -CertificateThumbprint $CertificateThumbprint }
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$destination/baran-update.exe" /r:System.Web.Extensions.dll /r:System.Core.dll /r:System.Security.dll (Join-Path $PSScriptRoot 'update/BaranUpdate.cs') (Join-Path $PSScriptRoot 'Json.cs') (Join-Path $PSScriptRoot 'ToolTrust.cs') (Join-Path $PSScriptRoot 'UpdatePackage.cs') (Join-Path $PSScriptRoot 'AssemblyInfo.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Verified update helper compilation failed' }
+if ($CertificateThumbprint) { & (Join-Path $PSScriptRoot 'sign.ps1') -Files @((Join-Path $destination 'Baran Download Manager.exe'), (Join-Path $destination 'native-host/BaranNativeHost.exe'), (Join-Path $destination 'baran-cli.exe'), (Join-Path $destination 'baran-update.exe')) -CertificateThumbprint $CertificateThumbprint }
 $archive = Join-Path $repository "dist/Baran-Download-Manager-Native-Portable-$version-x64.zip"
 Compress-Archive -Path (Join-Path $destination '*') -DestinationPath $archive -Force
 Write-Output $archive
@@ -76,5 +78,9 @@ if (-not $SkipInstaller) {
     }
     & $nsis.FullName "/DAPP_VERSION=$version" "/DAPP_SOURCE=$destination" "/DOUTPUT=$(Join-Path $repository "dist/Baran-Download-Manager-Native-Setup-$version-x64.exe")" (Join-Path $PSScriptRoot 'installer.nsi')
     if ($LASTEXITCODE -ne 0) { throw 'Native installer compilation failed' }
-    if ($CertificateThumbprint) { & (Join-Path $PSScriptRoot 'sign.ps1') -Files @((Join-Path $repository "dist/Baran-Download-Manager-Native-Setup-$version-x64.exe")) -CertificateThumbprint $CertificateThumbprint }
+    if ($CertificateThumbprint) {
+        $installer = Join-Path $repository "dist/Baran-Download-Manager-Native-Setup-$version-x64.exe"
+        & (Join-Path $PSScriptRoot 'sign.ps1') -Files @($installer) -CertificateThumbprint $CertificateThumbprint
+        & (Join-Path $PSScriptRoot 'sign-update.ps1') -Installer $installer -Version $version -CertificateThumbprint $CertificateThumbprint
+    }
 }

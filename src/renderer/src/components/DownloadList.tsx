@@ -254,6 +254,7 @@ function ReplaceLinkDialog({ task, onClose }: { task: DownloadTask; onClose: () 
   const fa = lang === 'fa'
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
+  const [recapture, setRecapture] = useState<{origin: string; expiresAt: number}>()
   const replace = async (): Promise<void> => {
     setBusy(true)
     try {
@@ -269,6 +270,16 @@ function ReplaceLinkDialog({ task, onClose }: { task: DownloadTask; onClose: () 
     <p className="text-[12px] leading-6 text-muted">{fa ? 'لینک تازهٔ همان فایل را وارد کن. حجم، شناسهٔ معتبر فایل و بخش‌هایی از دادهٔ ذخیره‌شده بررسی می‌شود. اگر تطابق تأیید نشود، فایل ناقص دست‌نخورده باقی می‌ماند. این بررسی به پشتیبانی Range و ETag معتبر از سمت سرور نیاز دارد.' : 'Enter a fresh URL for the same file. Baran checks size, a strong ETag and saved segment boundaries. If verification fails, the partial file is kept. The server must support Range requests and a strong ETag.'}</p>
     <input autoFocus className="field w-full px-3 py-2" type="url" dir="ltr" aria-label={fa ? 'لینک جدید فایل' : 'New file URL'} value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.com/file?new-token=..." disabled={busy} />
     <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy || !url.trim()} onClick={() => void replace()}>{busy ? (fa ? 'در حال بررسی تطابق…' : 'Verifying file…') : (fa ? 'بررسی و تعویض لینک' : 'Verify and replace link')}</button><button className="btn btn-ghost" disabled={busy} onClick={onClose}>{fa ? 'انصراف' : 'Cancel'}</button></div>
+    {window.pulse.connected && <section className="space-y-2 border-t border-line pt-3">
+      <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => {
+        setBusy(true)
+        void window.pulse.connected!('browserRecaptureBegin', {id: task.id}).then(result => setRecapture(result as {origin: string; expiresAt: number})).catch(error => pushToast('error', error.message)).finally(() => setBusy(false))
+      }}>{fa ? 'گرفتن لینک تازه از مرورگر' : 'Recapture link in browser'}</button>
+      {recapture && <div role="status" className="text-[12px] leading-6">
+        <p>{fa ? 'تا پنج دقیقه فرصت داری: صفحهٔ دانلود را در همان سایت باز کن، افزونهٔ باران را بزن و این دانلود را برای دریافت لینک تازه انتخاب کن. سپس لینک فایل را دوباره بزن. فایل قبلی پس از بررسی تطابق ادامه پیدا می‌کند.' : 'Within five minutes, open the download page on the same site, open the Baran extension, and arm this download for recapture. Click its file link again. The existing partial is reused only after file identity checks.'}</p>
+        <p dir="ltr">{recapture.origin}</p>
+      </div>}
+    </section>}
   </div></Modal>
 }
 

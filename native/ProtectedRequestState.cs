@@ -55,10 +55,26 @@ namespace Baran {
     }
     public static object SaveSettings(object value){return Seal(value,"settings",SettingFields);}
     public static Dictionary<string,object> LoadSettings(object value){return Open(value,"settings",SettingFields);}
-    public static object SaveTask(object value){return Seal(value,"task:"+J.Str(value,"id"),TaskFields);}
-    public static Dictionary<string,object> LoadTask(object value){return Open(value,"task:"+J.Str(value,"id"),TaskFields);}
-    public static object SaveLink(object value){return Seal(value,"link:"+J.Str(value,"id"),LinkFields);}
-    public static Dictionary<string,object> LoadLink(object value){return Open(value,"link:"+J.Str(value,"id"),LinkFields);}
+    public static Dictionary<string,object> ScrubSession(object value,long now){
+      var result=new Dictionary<string,object>(J.Map(value));
+      if(result.ContainsKey("headers")){
+        var headers=new Dictionary<string,object>(J.Map(result["headers"]));
+        BrowserSessionPolicy.ScrubExpired(headers,now);result["headers"]=headers;
+      }
+      return result;
+    }
+    // Renderer views need a session expiry indicator, never its credentials.
+    public static Dictionary<string,object> PublicTask(object value){
+      var result=new Dictionary<string,object>(J.Map(value));
+      var headers=J.Map(J.Get(result,"headers"));
+      string expiry=headers.Keys.FirstOrDefault(k=>k.Equals(BrowserSessionPolicy.ExpiryKey,StringComparison.OrdinalIgnoreCase));
+      if(expiry!=null){long timestamp;Int64.TryParse(Convert.ToString(headers[expiry]),out timestamp);result["sessionExpiresAt"]=timestamp;result["sessionExpired"]=timestamp<=J.Now();}
+      result.Remove("headers");return result;
+    }
+    public static object SaveTask(object value){return Seal(ScrubSession(value,J.Now()),"task:"+J.Str(value,"id"),TaskFields);}
+    public static Dictionary<string,object> LoadTask(object value){return ScrubSession(Open(value,"task:"+J.Str(value,"id"),TaskFields),J.Now());}
+    public static object SaveLink(object value){return Seal(ScrubSession(value,J.Now()),"link:"+J.Str(value,"id"),LinkFields);}
+    public static Dictionary<string,object> LoadLink(object value){return ScrubSession(Open(value,"link:"+J.Str(value,"id"),LinkFields),J.Now());}
     public static object SavePart(object value,string id){return Seal(value,"part:"+id,PartFields);}
     public static Dictionary<string,object> LoadPart(object value,string id){return Open(value,"part:"+id,PartFields);}
     public static object Document(object settings,IEnumerable<object> tasks) {

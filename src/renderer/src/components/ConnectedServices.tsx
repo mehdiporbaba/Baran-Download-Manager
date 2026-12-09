@@ -8,6 +8,7 @@ import { RpcSettings } from './RpcSettings'
 import { PortableTools } from './PortableTools'
 import { PublicGallery } from './PublicGallery'
 import { RepositoryTools } from './RepositoryTools'
+import { DebridDeviceLogin } from './DebridDeviceLogin'
 
 type FusionProfile = { id: string; name: string; color: string; speedLimit: number }
 type FusionStat = FusionProfile & { bytes: number; speed: number; active: number; up: boolean }
@@ -38,7 +39,7 @@ export function ConnectedServices(): React.JSX.Element {
   const [fusion,setFusion] = useState<FusionProfile[]>([])
   const [account, setAccount] = useState('')
   const [provider, setProvider] = useState('real-debrid')
-  const providers = { 'real-debrid': ['Real-Debrid', 'https://real-debrid.com/apitoken'], alldebrid: ['AllDebrid', 'https://alldebrid.com/apikeys/'], premiumize: ['Premiumize', 'https://www.premiumize.me/account'], torbox: ['TorBox', 'https://torbox.app/settings'] } as const
+  const providers = { 'real-debrid': ['Real-Debrid', 'https://real-debrid.com/apitoken'], alldebrid: ['AllDebrid', 'https://alldebrid.com/apikeys/'], premiumize: ['Premiumize', 'https://www.premiumize.me/account'], torbox: ['TorBox', 'https://torbox.app/settings'], 'mega-debrid': ['Mega-Debrid', 'https://www.mega-debrid.eu/index.php?page=api'] } as const
   const api = window.pulse.connected
   async function refresh(): Promise<void> {
     if (!api) return
@@ -72,6 +73,7 @@ export function ConnectedServices(): React.JSX.Element {
     <RepositoryTools />
     <section className={box}>
       <h3 className="font-semibold text-ink">Debrid</h3>
+      {provider === 'real-debrid' && <DebridDeviceLogin onConnected={refresh} refreshKey={status} />}
       <label className="block">{fa ? 'سرویس حساب' : 'Account provider'}<select className={input} disabled={busy} value={provider} onChange={event => { setProvider(event.target.value); setToken(''); setAccount(''); setLink('') }}>{Object.entries(providers).map(([id, info]) => <option key={id} value={id}>{info[0]}</option>)}</select></label>
       <p className="text-muted">{fa ? 'توکن حساب خودت را ذخیره کن؛ فایل‌های تولیدشده برای انتخاب وارد لینک‌گیر می‌شوند. تولید لینک، نشانی را به سرویس انتخابی می‌فرستد و ممکن است سهمیه مصرف کند. باران خرید یا اشتراک ایجاد نمی‌کند.' : 'Use your own account token. Resolved files go to Link Grabber for selection. Generating sends the source URL to the selected provider and may consume account quota. Baran does not purchase a subscription.'}</p>
       <button className="text-brand underline" type="button" onClick={() => void window.pulse.openExternal(providerInfo[1])}>{fa ? `دریافت توکن از حساب ${providerInfo[0]}` : `Get your ${providerInfo[0]} token`}</button>

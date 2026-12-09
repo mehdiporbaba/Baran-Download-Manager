@@ -16,11 +16,13 @@ namespace Baran {
         if (!String.Equals(BitConverter.ToString(sha.ComputeHash(input)).Replace("-", ""), digest.Substring(7), StringComparison.OrdinalIgnoreCase)) throw new Exception("Tool checksum did not match");
     }
     public static void Extract(string archive, string stage, string[] names) {
+      if(names==null||names.Length==0||names.Length>4||names.Any(name=>name!=Path.GetFileName(name)||!System.Text.RegularExpressions.Regex.IsMatch(name,"^[A-Za-z0-9-]+[.]exe$")))throw new ArgumentException("Use fixed executable filenames");
+      DestinationRule.CheckFolder(stage);
       using (var zip = ZipFile.OpenRead(archive)) foreach (string name in names) {
-        var entries = zip.Entries.Where(entry => Path.GetFileName(entry.FullName) == name).ToArray();
+        var entries = zip.Entries.Where(entry => Path.GetFileName(entry.FullName).Equals(name,StringComparison.OrdinalIgnoreCase)).ToArray();
         if (entries.Length != 1 || entries[0].Length <= 0 || entries[0].Length > 300L * 1024 * 1024) throw new Exception("Invalid or oversized tool archive entry: " + name);
         // Only fixed filenames are extracted; archive paths can never select a destination.
-        using (var input = entries[0].Open()) using (var output = File.Create(Path.Combine(stage, name))) {
+        using (var input = entries[0].Open()) using (var output = new FileStream(Path.Combine(stage,name),FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
           var buffer = new byte[65536]; long total = 0; int count;
           while ((count = input.Read(buffer, 0, buffer.Length)) > 0) { total += count; if (total > entries[0].Length || total > 300L * 1024 * 1024) throw new Exception("Tool entry exceeds its declared size"); output.Write(buffer, 0, count); }
           if (total != entries[0].Length) throw new Exception("Tool entry is truncated");
@@ -39,6 +41,7 @@ namespace Baran {
     static object Active(string bin,string tool){string pointer=Pointer(bin,tool);return File.Exists(pointer)?J.Decode(File.ReadAllText(pointer)):null;}
     static object Manifest(string bin,string tool,string name,bool verify){
       string dir=Generation(bin,tool,name);
+      if((File.GetAttributes(Path.Combine(dir,"generation.json"))&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Managed tool manifest cannot be a reparse point");
       var manifest=J.Decode(File.ReadAllText(Path.Combine(dir,"generation.json")));
       if(J.Num(manifest,"version")!=1||J.Str(manifest,"tool")!=tool)throw new InvalidDataException("Invalid managed tool manifest");
       foreach(string file in Names(tool)){
@@ -48,12 +51,12 @@ namespace Baran {
       }
       return manifest;
     }
-    public static string ActiveBinary(StateStore store,string name){
+    public static string ActiveBinary(StateStore store,string name,bool verify=true){
       string tool=name=="ffprobe"?"ffmpeg":name;
       if(!new[]{"yt-dlp","gallery-dl","ffmpeg","deno"}.Contains(tool))return null;
       string bin=Path.Combine(store.Root,"bin");var active=Active(bin,tool);
       if(active==null)return null;string generation=J.Str(active,"active");
-      Manifest(bin,tool,generation,false);return Path.Combine(Generation(bin,tool,generation),name+".exe");
+      Manifest(bin,tool,generation,verify);return Path.Combine(Generation(bin,tool,generation),name+".exe");
     }
     public static void Publish(string stage,string bin,string tool,object metadata){
       var names=Names(tool);Directory.CreateDirectory(bin);DestinationRule.CheckFolder(bin);
@@ -80,11 +83,13 @@ namespace Baran {
         string bin=Path.Combine(store.Root,"bin");var pointer=Active(bin,tool);
         string previous=J.Str(pointer,"previous"),current=J.Str(pointer,"active");
         if(previous.Length==0||current.Length==0)throw new InvalidOperationException("No previous managed generation");
-        Manifest(bin,tool,previous,true);Manifest(bin,tool,current,true);
+        // Recovery must remain possible when the active executable was
+        // damaged. Only the generation being activated must verify in full.
+        Manifest(bin,tool,previous,true);Generation(bin,tool,current);
         J.Atomic(Pointer(bin,tool),J.Obj("version",1,"active",previous,"previous",current));
       }finally{gate.Release();}
     }
-    public static async Task Install(string tool, StateStore store, NativeNetwork network) {
+    public static async Task Install(string tool, StateStore store, NativeNetwork network,bool requirePublisherSignature=false) {
       string repo, assetName; string[] names;
       switch (tool) {
         case "yt-dlp": repo = "yt-dlp/yt-dlp"; assetName = "yt-dlp.exe"; names = new [] { assetName }; break;
@@ -108,7 +113,10 @@ namespace Baran {
           var previous=J.Get(Manifest(bin,tool,J.Str(current,"active"),true),"metadata");DateTimeOffset oldDate,newDate;Version oldVersion,newVersion;
           if(DateTimeOffset.TryParse(J.Str(previous,"publishedAt"),out oldDate)&&DateTimeOffset.TryParse(published,out newDate)&&newDate<oldDate)throw new InvalidOperationException("Automatic downgrade refused; use explicit rollback");
           if(Version.TryParse(J.Str(previous,"version").TrimStart('v'),out oldVersion)&&Version.TryParse(tag.TrimStart('v'),out newVersion)&&newVersion.CompareTo(oldVersion)<0)throw new InvalidOperationException("Automatic downgrade refused; use explicit rollback");
-          if(J.Str(previous,"sha256")==digest)return;
+          if(J.Str(previous,"sha256")==digest){
+            foreach(string name in names)ToolTrust.Inspect(Path.Combine(Generation(bin,tool,J.Str(current,"active")),name),requirePublisherSignature);
+            return;
+          }
         }
         string download = Path.Combine(stage, "package.download"); long total = 0;
         using (var cancel = new CancellationTokenSource(600000))
@@ -127,8 +135,29 @@ namespace Baran {
         Verify(download, digest);
         if (assetName.EndsWith(".zip")) Extract(download, stage, names); else File.Move(download, Path.Combine(stage, names[0]));
         foreach (string name in names) using (var input = File.OpenRead(Path.Combine(stage, name))) if (input.ReadByte() != 'M' || input.ReadByte() != 'Z') throw new Exception("Tool is not a Windows executable");
-        Publish(stage,bin,tool,J.Obj("repository",repo,"version",tag,"sha256",digest,"publishedAt",published,"installedAt",J.Now()));
+        var signatures=J.Obj();
+        foreach(string name in names)signatures[name]=ToolTrust.Inspect(Path.Combine(stage,name),requirePublisherSignature);
+        Publish(stage,bin,tool,J.Obj("repository",repo,"version",tag,"sha256",digest,"publishedAt",published,"installedAt",J.Now(),"signatures",signatures));
+        try{Cleanup(bin,tool);}catch(IOException){}catch(UnauthorizedAccessException){}
       } finally { try { if (Directory.Exists(stage)) Directory.Delete(stage, true); } finally { gate.Release(); } }
+    }
+    public static int Cleanup(string bin,string tool){
+      Names(tool);DestinationRule.CheckFolder(bin);var pointer=Active(bin,tool);if(pointer==null)return 0;
+      var retained=new HashSet<string>(new[]{J.Str(pointer,"active"),J.Str(pointer,"previous")},StringComparer.OrdinalIgnoreCase);
+      int removed=0;
+      foreach(string directory in Directory.GetDirectories(bin,"tool-gen-"+tool+"-*")){
+        string name=Path.GetFileName(directory);if(retained.Contains(name))continue;
+        try{
+          Manifest(bin,tool,name,true);
+          // A generation is owned only if it contains exactly our fixed files.
+          var files=Directory.GetFiles(directory).Select(Path.GetFileName).ToArray();
+          if(Directory.GetDirectories(directory).Length!=0||files.Length!=Names(tool).Length+1||files.Any(file=>file!="generation.json"&&!Names(tool).Contains(file)))continue;
+          if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)continue;
+          foreach(string file in files)if((File.GetAttributes(Path.Combine(directory,file))&FileAttributes.ReparsePoint)!=0)throw new IOException("Unowned generation entry");
+          Directory.Delete(directory,true);removed++;
+        }catch(Exception){/* Unknown, modified or locked files are preserved. */}
+      }
+      return removed;
     }
   }
 }

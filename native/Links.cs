@@ -27,12 +27,25 @@ namespace Baran {
           if (!urls.Add(url)) continue;
           item["url"] = url; if (J.Str(item, "id").Length == 0) item["id"] = Guid.NewGuid().ToString("N");
           if (J.Str(item, "status") == "checking") item["status"] = "new";
+          if(J.Bool(ProtectedRequestState.PublicTask(item),"sessionExpired")){item["status"]="error";item["error"]="Browser session expired; capture the link again.";}
           inbox.Add(item);
         } catch (System.Security.Cryptography.CryptographicException) { throw; } catch { }
       }
     }
     void Save() { persistTimer.Change(Timeout.Infinite, Timeout.Infinite); J.Atomic(file, J.Obj("version", 1, "links", inbox.Select(ProtectedRequestState.SaveLink).ToArray())); }
-    public object[] List() { lock (gate) return inbox.Select(link => (object)new Dictionary<string, object>(link)).ToArray(); }
+    public object[] List() { lock (gate) return inbox.Select(link => (object)ProtectedRequestState.PublicTask(link)).ToArray(); }
+    public void ExpireSessions(long now) {
+      bool expired=false;
+      lock(gate){
+        foreach(var row in inbox){
+          var headers=new Dictionary<string,object>(J.Map(J.Get(row,"headers")));
+          if(!BrowserSessionPolicy.ScrubExpired(headers,now))continue;
+          row["headers"]=headers;row["status"]="error";row["error"]="Browser session expired; capture the link again.";expired=true;
+        }
+        if(expired)Save();
+      }
+      if(expired)changed();
+    }
     public Dictionary<string, object> Find(string id) { lock (gate) { var item = inbox.FirstOrDefault(row => J.Str(row, "id") == id); if (item == null) throw new Exception("Link is no longer in the inbox"); return item; } }
     public int Add(IEnumerable<string> values, string source = "paste") {
       string[] input = values.ToArray(); if (input.Length > 2000) throw new Exception("Maximum 2000 links per import");

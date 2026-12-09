@@ -43,6 +43,7 @@ export function SettingsModal(): React.JSX.Element {
   const [browser, setBrowser] = useState<'firefox' | 'chrome' | 'edge' | 'brave' | 'vivaldi' | 'opera'>('firefox')
   const [extensionId, setExtensionId] = useState('')
   const [connectingBrowser, setConnectingBrowser] = useState(false)
+  const [requirePublisherSignature, setRequirePublisherSignature] = useState(false)
   const fa = settings.language === 'fa'
 
   useEffect(() => {
@@ -461,10 +462,11 @@ export function SettingsModal(): React.JSX.Element {
               </section>}
               {window.pulse.connected && <section className="space-y-3 rounded-xl border border-line bg-panel/50 p-4">
                 <h3 className="text-sm font-semibold">{fa ? 'نصب و به‌روزرسانی ابزارهای رسانه' : 'Install and update media tools'}</h3>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={requirePublisherSignature} disabled={Boolean(managedTool)} onChange={event => setRequirePublisherSignature(event.target.checked)}/>{fa ? 'فقط ابزار دارای امضای معتبر ناشر نصب شود؛ ابزار بدون امضا رد می‌شود.' : 'Require a trusted publisher signature; reject unsigned tools.'}</label>
                 <p className="text-xs leading-6 text-muted">{fa ? 'ابزارها فقط با انتخاب شما از مخزن سازنده دانلود و با SHA-256 بررسی می‌شوند؛ داخل نصاب سبک باران نیستند. FFmpeg از ساخت BtbN معرفی‌شده در سایت FFmpeg و gallery-dl از ساخت شبانهٔ رسمی gdl-org دریافت می‌شود. مسیر سفارشیِ تنظیم‌شده همچنان اولویت دارد.' : 'Tools are downloaded on request from their maintainers and checked against SHA-256; they are separate from Baran’s small installer. FFmpeg uses the BtbN build linked by FFmpeg; gallery-dl uses official gdl-org nightly builds. A configured custom path still takes priority.'}</p>
                 <div className="flex flex-wrap gap-2">{['yt-dlp','gallery-dl','ffmpeg','deno'].map(name => <button key={name} type="button" className="btn btn-ghost" disabled={Boolean(managedTool) || installing} onClick={() => {
                   setManagedTool(name)
-                  void window.pulse.connected!('installTool', { name }).then(async () => { await refreshTools(); pushToast('success', fa ? `${name} نصب و بررسی شد.` : `${name} installed and verified.`) }).catch(error => pushToast('error', error.message)).finally(() => setManagedTool(''))
+                  void window.pulse.connected!('installTool', { name, requirePublisherSignature }).then(async () => { await refreshTools(); pushToast('success', fa ? `${name} نصب و بررسی شد.` : `${name} installed and verified.`) }).catch(error => pushToast('error', error.message)).finally(() => setManagedTool(''))
                 }}>{managedTool === name && <Loader2 size={14} className="animate-spin"/>}{name}</button>)}</div>
                 <details className="text-xs"><summary>{fa?"بازگشت به نسل قبلی ابزار":"Restore previous managed tool generation"}</summary><p className="text-muted">{fa?"در زمان فعال بودن پردازش رسانه مجاز نیست. نسخه قبلی با هش ثبت‌شده بررسی می‌شود.":"Not available during media processing. The previous generation is checked against its stored hashes."}</p><div className="flex flex-wrap gap-2">{["yt-dlp","gallery-dl","ffmpeg","deno"].map(name=><button type="button" className="btn btn-ghost" key={name} disabled={Boolean(managedTool)} onClick={()=>{setManagedTool(name);void window.pulse.connected!("rollbackTool",{name}).then(async()=>{await refreshTools();pushToast("success",fa?"نسخه قبلی بازگردانده شد.":"Previous generation restored.")}).catch(error=>pushToast("error",error.message)).finally(()=>setManagedTool(""))}}>{name}</button>)}</div></details>
                 {managedTool && <p role="status" className="text-xs text-brand">{fa ? `در حال دریافت و بررسی ${managedTool}؛ پنجره را باز نگه دارید…` : `Downloading and verifying ${managedTool}; keep this window open…`}</p>}

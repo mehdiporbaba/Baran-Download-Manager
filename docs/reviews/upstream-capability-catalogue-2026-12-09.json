@@ -310,7 +310,7 @@
       "baran_target": "native/Program.cs;native/Core.cs",
       "status": "candidate-source",
       "acceptance_fa": "شبیه‌سازی HDD/USB/UNC کند، X در حال بررسی، عدم قفل thread رابط",
-      "evidence": "Reviewed native Program and ProgressWindow: existing Task.Run around Core.Invoke offloads state and disk operations; ZipWorkbench also runs in background with cancel. Installed WinForms responsiveness under slow/UNC storage and full GUI regression not proven.\n2026-12-09 scoped implementation: Offloaded openTask/revealTask/revealDir/openExternal filesystem and process operations from the UI thread; existing async task engine and progress-window isolation retained. Outstanding: Real slow HDD/USB/UNC responsiveness and close-during-verification testing not performed. Batch CI pending."
+      "evidence": "Reviewed native Program and ProgressWindow: existing Task.Run around Core.Invoke offloads state and disk operations; ZipWorkbench also runs in background with cancel. Installed WinForms responsiveness under slow/UNC storage and full GUI regression not proven.\n2026-12-09 scoped implementation: Offloaded openTask/revealTask/revealDir/openExternal filesystem and process operations from the UI thread; existing async task engine and progress-window isolation retained. Outstanding: Real slow HDD/USB/UNC responsiveness and close-during-verification testing not performed. Batch CI pending.\n2026-12-09 continuation from 192cdb6: C#5 Task.Run overload fixed; shell operations and shutdown run off the UI thread; progress windows receive a snapshot; placement writes use a bounded latest-write worker; slow drive checks no longer run inside the task snapshot lock. Verification: ClosureFixture background blocking/coalescing/drain tests; existing window/startup fixtures. Remaining: Installed slow USB/UNC and real WinForms responsiveness remain acceptance checks. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "I11",
@@ -599,7 +599,7 @@
       "baran_target": "browser-extension;native/BrowserPipe.cs;native/Connected.cs",
       "status": "candidate-source",
       "acceptance_fa": "opt-in site، عدم capture خصوصی پیش‌فرض، cookie redirect و پاک‌سازی، عدم persist plaintext، re-sign Firefox",
-      "evidence": "\n2026-12-09 scoped implementation: Browser 1.0.4 optional exact-origin permission and explicit single HTTPS link collection; cookie domain/path/secure/expiry checks, no private/partitioned cookies; exact URL and ten-minute expiry gate; encrypted local inbox; same-user pipe with NETWORK deny. Outstanding: Actual signed Firefox 1.0.4, installed permission acceptance, deletion of expired stored cookie data and broader cookie semantics remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Browser 1.0.4 optional exact-origin permission and explicit single HTTPS link collection; cookie domain/path/secure/expiry checks, no private/partitioned cookies; exact URL and ten-minute expiry gate; encrypted local inbox; same-user pipe with NETWORK deny. Outstanding: Actual signed Firefox 1.0.4, installed permission acceptance, deletion of expired stored cookie data and broader cookie semantics remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Exact-origin, one-link session import; popup sender authorization; cookie prefix/store/path/expiry rules; DPAPI request state; expiry actively removes credentials on tick and load/save; public snapshots omit headers. Verification: 22 browser behavior tests; BrowserSessionFixture and ClosureFixture DPAPI/expiry/scope/tamper checks. Remaining: Genuine Firefox 1.0.4 signing and installed browser permission acceptance require external signing/installation. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "B02",
@@ -614,7 +614,7 @@
       "baran_target": "browser-extension;native/BrowserRegistration.cs",
       "status": "candidate-source",
       "acceptance_fa": "Chrome/Edge/Brave/Opera/Vivaldi و Firefox، skip small/exclusions، شکست handoff مرورگر ادامه دهد",
-      "evidence": "\n2026-12-09 scoped implementation: Exact host/extension/minimum-size capture rules; fail-safe browser continuation; native Brave registration and Chromium registration options for Opera/Vivaldi. Outstanding: Installed Chrome/Edge/Brave/Opera/Vivaldi/Firefox interoperability and final signing are unverified. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Exact host/extension/minimum-size capture rules; fail-safe browser continuation; native Brave registration and Chromium registration options for Opera/Vivaldi. Outstanding: Installed Chrome/Edge/Brave/Opera/Vivaldi/Firefox interoperability and final signing are unverified. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Filename and encoded Content-Disposition exclusions, explicit host/type/size rules, private/extension-owned recheck after pause, acknowledged handoff with browser fallback; Chromium-family registration retained. Verification: Browser capture/fallback/private-request tests and native cold-start fixture. Remaining: Installed Chrome/Edge/Brave/Opera/Vivaldi/Firefox interoperability remains a release acceptance check. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "B03",
@@ -628,7 +628,7 @@
       "baran_target": "native/HttpDownload.cs;native/BrowserPipe.cs",
       "status": "candidate-source",
       "acceptance_fa": "ربط به وظیفه صحیح؛ عدم ساخت duplicate، عدم ترکیب نسخه‌ها، درخواست کاربر",
-      "evidence": "\n2026-12-09 scoped implementation: Recapture from selected inbox item into a paused/failed existing task, with existing strong ETag, size, range and local sample verification before sidecar update. No extra task created. Outstanding: Automatic association and real expired signed URL acceptance remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Recapture from selected inbox item into a paused/failed existing task, with existing strong ETag, size, range and local sample verification before sidecar update. No extra task created. Outstanding: Automatic association and real expired signed URL acceptance remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Five-minute single-use origin-scoped recapture tickets; explicit arm-next-capture UI; same-task replacement validates ETag/ranges/size/local sample before changing state; mismatch resumes browser download. Verification: Browser no-duplicate/replay tests plus actual NativeHost/Core.Replace private HTTP fixture with preserved partial data and final byte equality. Remaining: Real expiring third-party signed URLs remain provider acceptance, without importing owner credentials into tests. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "B04",
@@ -658,7 +658,7 @@
       "baran_target": "browser-extension",
       "status": "candidate-source",
       "acceptance_fa": "permission واضح، صفحه SPA، HLS/DASH بدون DRM، آگاهانه، fallback در سایت ناسازگار",
-      "evidence": "\n2026-12-09 scoped implementation: Explicit visible-media preview and selection in extension popup; excludes private tab and non-HTTP(S) sources. Outstanding: On-page video overlay, recent downloads UI, SPA and HLS/DASH installed acceptance remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Explicit visible-media preview and selection in extension popup; excludes private tab and non-HTTP(S) sources. Outstanding: On-page video overlay, recent downloads UI, SPA and HLS/DASH installed acceptance remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Opt-in on-page video/audio overlay, SPA mutation updates and cleanup, recent downloads popup, visible HLS/DASH preview; rejects hidden/DRM/blob/private sources and revalidates transfer URL. Verification: Browser overlay lifecycle, encrypted-media exclusion, forged sender, SPA and HLS/DASH selection fixtures. Remaining: New source extension is unsigned; installed site/browser acceptance remains separate. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "Q01",
@@ -766,7 +766,7 @@
       "baran_target": "native/Links.cs;src/main/github.ts",
       "status": "candidate-source",
       "acceptance_fa": "عمق/تعداد/اندازه محدود، manifest مسیر امن، SHA ناشر، private with permission",
-      "evidence": "\n2026-12-09 scoped implementation: Public GitHub tree pinned to commit and public ungated Hugging Face model tree pinned to revision; selection preserves safe relative folders, bounded count/size/depth and case collisions; HF LFS SHA-256 passed to engine; deterministic parser checks. Outstanding: FTP/HTTP folder enumeration, Google Drive, authorized private trees, paginated HF listings and live provider acceptance remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Public GitHub tree pinned to commit and public ungated Hugging Face model tree pinned to revision; selection preserves safe relative folders, bounded count/size/depth and case collisions; HF LFS SHA-256 passed to engine; deterministic parser checks. Outstanding: FTP/HTTP folder enumeration, Google Drive, authorized private trees, paginated HF listings and live provider acceptance remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Pinned GitHub/Hugging Face trees with authorized private access, bounded truncated-tree recovery/pagination, HTTP/FTP/FTPS and authorized Drive binary folders; safe selected paths, encrypted credentials, preview expiry and duplicate queue protection; UI exposes all providers. Verification: NativeTransportFixture parser boundaries plus real loopback HTTP/passive FTP preview and selected byte-for-byte transfers. Remaining: Real authorized private/cloud accounts and FTPS servers remain provider acceptance. Google Docs/shortcuts are deliberately refused rather than silently exported. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "L03",
@@ -840,7 +840,7 @@
       "baran_target": "native/Media.cs",
       "status": "candidate-source",
       "acceptance_fa": "yt-dlp استخراج، ادغام واقعی، زیرنویس، فصل، pause/retry و FFmpeg",
-      "evidence": "\n2026-12-09 scoped implementation: Media chapter preview/embedding, literal subtitle languages and output containment; retained existing quality, playlist and native downloader process. Outstanding: Real authorized media fixture with actual FFmpeg merge and installed acceptance remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Media chapter preview/embedding, literal subtitle languages and output containment; retained existing quality, playlist and native downloader process. Outstanding: Real authorized media fixture with actual FFmpeg merge and installed acceptance remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Task-owned media staging; collision-safe final media/subtitles; pause retains partial files; literal subtitle languages and chapters; postprocessing lifecycle; output containment and bounded helper interaction. Verification: Advanced fixtures and real-media runner using actual yt-dlp, FFmpeg and ffprobe on generated loopback video/audio/subtitles/chapters. Remaining: The synthetic fixture exercises actual processing, not authenticated extractor acceptance on every public service. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "M02",
@@ -883,7 +883,7 @@
       "baran_target": "native/Media.cs",
       "status": "candidate-source",
       "acceptance_fa": "preview/select، dedup، نرخ متناسب میزبان، مسیر امن، مجوز محتوا",
-      "evidence": "\n2026-12-09 scoped implementation: Separate public gallery preview (up to 100), exact host/known CDN policy, no saved cookies, dedup and explicit selected links into inbox. Outstanding: Real public-provider gallery acceptance and recurring new-image monitoring remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Separate public gallery preview (up to 100), exact host/known CDN policy, no saved cookies, dedup and explicit selected links into inbox. Outstanding: Real public-provider gallery acceptance and recurring new-image monitoring remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Opt-in encrypted recurring public-gallery watches, bounded identities and stable dedup; new items enter the review inbox; pause/remove/run controls and restart persistence. Verification: AdvancedFixture scheduling, same-batch/repeat dedup, encrypted persistence/reload, error/retry and cancellation checks. Remaining: Live provider extractor changes and real recurring public gallery acceptance remain external. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "M05",
@@ -898,7 +898,7 @@
       "baran_target": "native/ToolInstaller.cs",
       "status": "candidate-source",
       "acceptance_fa": "نسخه قبلی باقی، انتظار پایان process فعال، امضای ناشر، no downgrade، helper واقعی",
-      "evidence": "\n2026-12-09 scoped implementation: Managed helper immutable generations, per-file hashes, atomic active/previous pointer, explicit checksum-verified rollback and no replacement during active media process; older release checks and no overwrite of legacy binaries. Outstanding: Authenticode/publisher-signature verification, interruption/real helper acceptance and old-generation cleanup remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Managed helper immutable generations, per-file hashes, atomic active/previous pointer, explicit checksum-verified rollback and no replacement during active media process; older release checks and no overwrite of legacy binaries. Outstanding: Authenticode/publisher-signature verification, interruption/real helper acceptance and old-generation cleanup remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Immutable hashed helper generations, verification before execution, active/previous rollback including damaged-current recovery; bounded owned-generation cleanup; optional mandatory Authenticode with invalid-signature refusal. Verification: Advanced fixture interruption/tamper/rollback/cleanup checks; real-media gate downloads missing upstream helpers through the production managed installer. Remaining: Unsigned upstream builds remain labelled unsigned. Baran does not invent a publisher signature or silently trust an invalid one. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "M06",
@@ -914,7 +914,7 @@
       "baran_target": "native/DebridProviders.cs",
       "status": "candidate-source",
       "acceptance_fa": "اختیاری و حساب مجاز، quota/charge notice، DPAPI، job recovery؛ قرارداد واقعی هر provider",
-      "evidence": "\n2026-12-09 scoped implementation: Real-Debrid confirmed magnet submission, persistent pending ID, inspect/select/collect, local mock API fixture and existing DPAPI account storage; no new purchases. Outstanding: Mega-Debrid and OAuth, real authorized account acceptance and provider-specific contracts remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Real-Debrid confirmed magnet submission, persistent pending ID, inspect/select/collect, local mock API fixture and existing DPAPI account storage; no new purchases. Outstanding: Mega-Debrid and OAuth, real authorized account acceptance and provider-specific contracts remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Mega-Debrid documented token/getLink flow; Real-Debrid public-client device OAuth, DPAPI refresh and device-login UI; existing authorized cloud magnet/select/collect flow remains explicit. Verification: Mock provider contract, credential separation, pending/expiry/retry and OAuth refresh fixtures. Remaining: Live paid accounts are not purchased or accessed by tests; actual account authorization remains user-controlled. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "T01",
@@ -929,7 +929,7 @@
       "baran_target": "native/Torrents.cs",
       "status": "candidate-source",
       "acceptance_fa": "private swarm، قطعه معتبر، peer binding، no leak، aria2 limitations → transport redesign",
-      "evidence": "\n2026-12-09 scoped implementation: Validated distinct zero-based file indices and bounded task-specific seeding time/ratio, plus explicit multi-interface rejection in torrent engine; existing private swarm tests retained. Outstanding: True multi-network BitTorrent, tracker/peer binding and no-leak acceptance require transport redesign; deliberately not enabled. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Validated distinct zero-based file indices and bounded task-specific seeding time/ratio, plus explicit multi-interface rejection in torrent engine; existing private swarm tests retained. Outstanding: True multi-network BitTorrent, tracker/peer binding and no-leak acceptance require transport redesign; deliberately not enabled. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Selected-file byte accounting, metadata/path/ownership validation, private swarm transfer, peer/tracker details, explicit tracker consent, paused file and seed controls, stop-seeding UI. Verification: Real private multi-file swarm, existing-file collision preservation, paused configuration, selected bytes and metadata validation. Remaining: PARTIAL: full multi-interface peer/DNS/DHT/listener confinement is unfinished transport work. Stock aria2 multiple-interface rotates peer TCP source addresses but does not implement route-bound DNS or Windows adapter lifecycle enforcement. No unsafe flag-only substitute is enabled. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "T02",
@@ -1016,7 +1016,7 @@
       "baran_target": "native/MobileControl.cs",
       "status": "candidate-source",
       "acceptance_fa": "certificate fingerprint، device scoped tokens، rate limit، private interface، off by default",
-      "evidence": "\n2026-12-09 scoped implementation: Optional TLS 1.2 with existing user-installed server certificate, SHA-256 certificate fingerprint, 8 session-only devices with expiry/scopes/revoke, bounded IP request rate and legacy HTTP opt-in. Outstanding: Actual trusted phone certificate/hostname acceptance and encrypted transport testing remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Optional TLS 1.2 with existing user-installed server certificate, SHA-256 certificate fingerprint, 8 session-only devices with expiry/scopes/revoke, bounded IP request rate and legacy HTTP opt-in. Outstanding: Actual trusted phone certificate/hostname acceptance and encrypted transport testing remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: TLS 1.2 mobile server with certificate fingerprint, scoped expiring paired devices, revoke/re-authentication after body receive, bounded framing/UTF-8/rate/clients and scope-aware mobile UI. Verification: Real TLS fixture with isolated temporary certificate: encrypted requests, scope/revoke, race, rate, client/device caps and actual one-minute expiry. Remaining: A real phone must trust the matching certificate/hostname. Tests never install a system trust bypass. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "R02",
@@ -1106,7 +1106,7 @@
       "baran_target": "native/sign.ps1;browser-extension",
       "status": "candidate-source",
       "acceptance_fa": "manifest signed، digest، rollback، حساب/امضای معتبر جداگانه، Firefox genuine signature",
-      "evidence": "\n2026-12-09 scoped implementation: Official stable GitHub release check and explicit queue-only installer retrieval with strict asset name, expected origin and SHA-256; no downgrade; new unsigned 1.0.4 package segregated from signed 1.0.3. Outstanding: Actual trusted Windows and Mozilla signatures, signed release manifest, verified installer handoff/rollback, store distribution require external prerequisites. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Official stable GitHub release check and explicit queue-only installer retrieval with strict asset name, expected origin and SHA-256; no downgrade; new unsigned 1.0.4 package segregated from signed 1.0.3. Outstanding: Actual trusted Windows and Mozilla signatures, signed release manifest, verified installer handoff/rollback, store distribution require external prerequisites. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Reviewed official version/hash queue; bounded attached CMS manifest plus same-publisher Authenticode validation; staged installer and helper locked through process launch; explicit confirmation, no downgrade, new signed-manifest build script. Verification: ClosureFixture strict metadata/content/unsigned-anchor rejection, bounded manifest reads and parser mutations. Remaining: Production signing certificate, new Mozilla signature and signed future release are external prerequisites. No signed release or successful real installation/rollback is claimed. Existing published assets remain unchanged. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "D03",
@@ -1122,7 +1122,7 @@
       "baran_target": "tests;CI",
       "status": "candidate-source",
       "acceptance_fa": "قابل بازتولید، یک build native در gate، تست‌های سبک قبل از آن، no crash telemetry default",
-      "evidence": "\n2026-12-09 scoped implementation: Added deterministic 1000-case path rejection corpus, public manifest/LFS/update/cloud/tool-generation fixtures, browser session/capture and mobile scope checks; early JS syntax gate before Windows build; one branch update for batch. Outstanding: Full parser fuzz harness, quantitative disk/RAM/GPU performance lab and new CI results remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Added deterministic 1000-case path rejection corpus, public manifest/LFS/update/cloud/tool-generation fixtures, browser session/capture and mobile scope checks; early JS syntax gate before Windows build; one branch update for batch. Outstanding: Full parser fuzz harness, quantitative disk/RAM/GPU performance lab and new CI results remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Grouped source/JS gates before one native app build; bounded parser mutations, actual HTTP/FTP/TLS/torrent/media fixtures, CI disk/RAM measurement and real headless DOM checks. Verification: 35 local tests passed, one Windows-only test skipped locally; Windows runners produce counts and timing/memory/disk measurements. Remaining: This is a reproducible CI baseline, not a physical GPU/drive laboratory or exhaustive security audit. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "D04",
@@ -1137,7 +1137,7 @@
       "baran_target": "src/renderer;native/WindowPresentation.cs",
       "status": "candidate-source",
       "acceptance_fa": "فارسی خوانا با کد LTR، screen reader، contrast، high DPI و چند مانیتور؛ نه کپی pixel",
-      "evidence": "\n2026-12-09 scoped implementation: Accessible native window names, Persian title-bar and control labels, focus-visible, keyboard skip-to-main, reduced motion and forced-colors styles; existing RTL/theme maintained. Outstanding: Actual screen-reader, high-DPI/multiple-monitor and full accessibility acceptance remain open. Batch CI pending."
+      "evidence": "\n2026-12-09 scoped implementation: Accessible native window names, Persian title-bar and control labels, focus-visible, keyboard skip-to-main, reduced motion and forced-colors styles; existing RTL/theme maintained. Outstanding: Actual screen-reader, high-DPI/multiple-monitor and full accessibility acceptance remain open. Batch CI pending.\n2026-12-09 continuation from 192cdb6: Native modal semantics with background inertness, nested Escape isolation and focus restore; accessible names/progress values, higher dark-theme text contrast; Persian RTL with LTR technical fields, reduced motion retained. Verification: Headless Edge tests real Modal and production CSS: keyboard, inertness, nested focus, RTL/LTR, reduced motion and 2x scale. Remaining: Screen reader and physical mixed-DPI/multiple-monitor acceptance remain installed desktop checks. Windows result recorded against the implementation commit in PR #4; see docs/ROADMAP-15-PARTIAL-CLOSURE.md."
     },
     {
       "id": "D05",

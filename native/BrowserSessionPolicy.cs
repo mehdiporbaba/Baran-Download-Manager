@@ -19,6 +19,23 @@ namespace Baran {
       if(!scoped&&!timed)return;
       if(!scoped||!timed||!Int64.TryParse(expiry,out expires)||expires<=now||expires-now>10*60*1000L||!String.Equals(scope,url,StringComparison.Ordinal)||!url.StartsWith("https://",StringComparison.OrdinalIgnoreCase))throw new System.IO.InvalidDataException("Browser session expired or URL changed; recapture this exact link in the browser");
     }
+    // Remove expired browser credentials without making the task look like an
+    // ordinary unauthenticated request. The scope sentinel continues to reject
+    // retries until the user deliberately captures a fresh session.
+    public static bool ScrubExpired(IDictionary<string,object> headers,long now){
+      if(headers==null)return false;
+      string scopeKey=headers.Keys.FirstOrDefault(k=>k.Equals(ScopeKey,StringComparison.OrdinalIgnoreCase));
+      string expiryKey=headers.Keys.FirstOrDefault(k=>k.Equals(ExpiryKey,StringComparison.OrdinalIgnoreCase));
+      if(scopeKey==null&&expiryKey==null)return false;
+      long expires;Uri target;
+      bool valid=scopeKey!=null&&expiryKey!=null&&Int64.TryParse(Convert.ToString(headers[expiryKey]),out expires)&&expires>now&&expires-now<=10*60*1000L&&Uri.TryCreate(Convert.ToString(headers[scopeKey]),UriKind.Absolute,out target)&&target.Scheme=="https"&&target.UserInfo.Length==0;
+      if(valid)return false;
+      bool changed=false;
+      foreach(string key in headers.Keys.Where(k=>!k.Equals(ScopeKey,StringComparison.OrdinalIgnoreCase)&&!k.Equals(ExpiryKey,StringComparison.OrdinalIgnoreCase)).ToArray()){headers.Remove(key);changed=true;}
+      if(expiryKey==null||Convert.ToString(headers[expiryKey])!="0"){if(expiryKey!=null)headers.Remove(expiryKey);headers[ExpiryKey]="0";changed=true;}
+      if(scopeKey==null){headers[ScopeKey]="expired";changed=true;}
+      return changed;
+    }
     public static bool RequiresBrowser(string value) {
       Uri url;
       return Uri.TryCreate(value, UriKind.Absolute, out url) &&
@@ -36,5 +53,36 @@ namespace Baran {
       if ((type.Equals("text/html", StringComparison.OrdinalIgnoreCase) || type.Equals("application/xhtml+xml", StringComparison.OrdinalIgnoreCase)) && IsSignIn(url))
         throw new System.IO.InvalidDataException("Google returned a sign-in page, not the requested file. Download this file in your signed-in browser. / گوگل صفحهٔ ورود برگرداند؛ این فایل را در مرورگر واردشده دانلود کنید.");
     }
+  }
+  // Tickets are created by the desktop only after the user selects a paused
+  // task. They are never persisted or inferred from a similar filename.
+  public static class BrowserRecapture {
+    sealed class Pending { public string Token,TaskId,Name,Origin;public long Expires;public bool Busy; }
+    static readonly object Gate=new object();
+    static readonly List<Pending> Tickets=new List<Pending>();
+    static void Prune(long now){Tickets.RemoveAll(t=>t.Expires<=now);}
+    public static Dictionary<string,object> Begin(string taskId,string name,string sourceUrl,long now){
+      Uri source;if(String.IsNullOrEmpty(taskId)||!Uri.TryCreate(sourceUrl,UriKind.Absolute,out source)||!(source.Scheme=="https"||source.Scheme=="http")||source.UserInfo.Length!=0)throw new ArgumentException("Select a direct HTTP download");
+      lock(Gate){
+        Prune(now);
+        if(Tickets.Any(t=>t.TaskId==taskId&&t.Busy))throw new InvalidOperationException("Link verification is already running");
+        Tickets.RemoveAll(t=>t.TaskId==taskId);
+        if(Tickets.Count>=8)throw new InvalidOperationException("At most eight browser recaptures can be pending");
+        var ticket=new Pending{Token=Guid.NewGuid().ToString("N"),TaskId=taskId,Name=(name??"").Length>180?name.Substring(0,180):name??"",Origin=source.GetLeftPart(UriPartial.Authority),Expires=now+5*60*1000L};
+        Tickets.Add(ticket);return Public(ticket);
+      }
+    }
+    static Dictionary<string,object> Public(Pending t){return new Dictionary<string,object>{{"ticket",t.Token},{"name",t.Name},{"origin",t.Origin},{"expiresAt",t.Expires}};}
+    public static object[] List(long now){lock(Gate){Prune(now);return Tickets.Where(t=>!t.Busy).Select(t=>(object)Public(t)).ToArray();}}
+    public static string Claim(string token,string url,long now){
+      Uri target;if(!Uri.TryCreate(url,UriKind.Absolute,out target)||!(target.Scheme=="https"||target.Scheme=="http")||target.UserInfo.Length!=0||target.Fragment.Length!=0)throw new ArgumentException("Unsupported recapture URL");
+      lock(Gate){
+        Prune(now);var ticket=Tickets.FirstOrDefault(t=>t.Token==token);
+        if(ticket==null||ticket.Busy||!String.Equals(ticket.Origin,target.GetLeftPart(UriPartial.Authority),StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Recapture expired, already used, or belongs to a different site");
+        ticket.Busy=true;return ticket.TaskId;
+      }
+    }
+    public static void Complete(string token){lock(Gate)Tickets.RemoveAll(t=>t.Token==token);}
+    public static void Release(string token){lock(Gate){var ticket=Tickets.FirstOrDefault(t=>t.Token==token);if(ticket!=null)ticket.Busy=false;}}
   }
 }

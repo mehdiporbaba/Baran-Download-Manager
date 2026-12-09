@@ -12,7 +12,7 @@ permissions:
 jobs:
   native:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,12 +35,24 @@ jobs:
         run: npm run test:connected
       - name: Test advanced provider, media routing and tool installation boundaries
         run: npm run test:advanced
+      - name: Test real yt-dlp and FFmpeg merge, subtitles and chapters
+        run: node tests/media-real.integration.mjs
       - name: Test saved window placement and first-paint theme
         run: npm run test:window
       - name: Test browser session-bound download policy
         run: node tests/browser-session.integration.mjs
       - name: Test browser cold-start lifetime
         run: node tests/browser-startup.integration.mjs
+      - name: Test torrent controls and bounded repository parsing
+        run: node tests/native-transport.integration.mjs
+      - name: Test selected HTTP and FTP folder transfers
+        run: node tests/repository-folders.integration.mjs
+      - name: Test real mobile HTTPS, device scopes and revocation
+        run: node tests/mobile-tls.integration.mjs
+      - name: Test background writes, protected sessions and update verification
+        run: node tests/closure.integration.mjs
+      - name: Test keyboard access, RTL and reduced motion in Edge
+        run: node tests/accessibility.integration.mjs
       - name: Package browser extensions
         shell: pwsh
         run: |
@@ -54,6 +66,7 @@ jobs:
           if (Test-Path dist/native/resources/app.asar) { throw 'Electron archive must not be in native runtime' }
           if (Test-Path dist/native/node.exe) { throw 'Node must not be in native runtime' }
           $names = @('Baran-Download-Manager-Native-Setup-2.1.4-x64.exe', 'Baran-Download-Manager-Native-Portable-2.1.4-x64.zip', 'Baran-Browser-Extension-1.0.4.zip', 'Baran-Firefox-Extension-1.0.3-signed.xpi', 'Baran-Chrome-Store-Submission-1.0.4.zip')
+          if (Test-Path -LiteralPath 'dist/Baran-Update-Manifest-v2.1.4.p7s') { $names += 'Baran-Update-Manifest-v2.1.4.p7s' }
           $lines = foreach ($name in $names) {
             $file = Get-Item -LiteralPath "dist/$name"
             if ($file.Length -eq 0) { throw "Empty file: $name" }
@@ -71,6 +84,7 @@ jobs:
             dist/Baran-Firefox-Extension-1.0.3-signed.xpi
             dist/Baran-Chrome-Store-Submission-1.0.4.zip
             dist/SHA256SUMS-Native-2.1.4.txt
+            dist/Baran-Update-Manifest-v2.1.4.p7s
           if-no-files-found: error
 
   publish:

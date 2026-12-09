@@ -58,7 +58,7 @@ namespace Baran {
       lock(pairingGate){if(cancel.IsCancellationRequested)return null;Prune();return devices.Values.FirstOrDefault(x=>Equal(value,"Bearer "+x.Token));}
     }
     bool Authorized(Device d,string action,CancellationToken cancel){
-      lock(pairingGate){Prune();return !cancel.IsCancellationRequested&&devices.ContainsKey(d.Id)&&(d.Scope=="control"||(d.Scope=="review"&&action=="collect"));}
+      lock(pairingGate){Prune();Device current;return !cancel.IsCancellationRequested&&devices.TryGetValue(d.Id,out current)&&Object.ReferenceEquals(current,d)&&(action=="status"||d.Scope=="control"||(d.Scope=="review"&&action=="collect"));}
     }
     bool RateAllowed(string ip,CancellationToken cancel){
       lock(pairingGate){
@@ -111,32 +111,48 @@ namespace Baran {
       using (client)
       using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation)) {
         deadline.CancelAfter(10000);
+        Stream stream=null;
         using (deadline.Token.Register(client.Close)) try {
           if (!Private(((IPEndPoint)client.Client.RemoteEndPoint).Address) && !IPAddress.IsLoopback(((IPEndPoint)client.Client.RemoteEndPoint).Address)) return;
-          Stream stream=client.GetStream();
+          stream=client.GetStream();
           if(connectionCert!=null){var ssl=new SslStream(stream,false);await ssl.AuthenticateAsServerAsync(connectionCert,false,SslProtocols.Tls12,false).ConfigureAwait(false);stream=ssl;}
-          if(!RateAllowed(((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString(),cancellation)){await Reply(stream,429,"application/json","{}").ConfigureAwait(false);return;}
-          var bytes = new List<byte>(); var one = new byte[1];
+          var bytes = new List<byte>(); var one = new byte[1];bool completeHeader=false;
           while (bytes.Count < 8192) {
             if (await stream.ReadAsync(one, 0, 1, deadline.Token).ConfigureAwait(false) == 0) return;
-            bytes.Add(one[0]); int n = bytes.Count; if (n >= 4 && bytes[n-4] == 13 && bytes[n-3] == 10 && bytes[n-2] == 13 && bytes[n-1] == 10) break;
+            if(one[0]>126||(one[0]<32&&one[0]!=13&&one[0]!=10&&one[0]!=9))return;
+            bytes.Add(one[0]); int n = bytes.Count; if (n >= 4 && bytes[n-4] == 13 && bytes[n-3] == 10 && bytes[n-2] == 13 && bytes[n-1] == 10){completeHeader=true;break;}
           }
+          if(!completeHeader){await Reply(stream,431,"application/json","{}").ConfigureAwait(false);return;}
           string[] lines = Encoding.ASCII.GetString(bytes.ToArray()).Split(new [] { "\r\n" }, StringSplitOptions.None);
-          string[] first = lines[0].Split(' '); if (first.Length != 3) return;
+          string[] first = lines[0].Split(' '); if (first.Length != 3||first[2]!="HTTP/1.1"||!new[]{"GET","POST"}.Contains(first[0])||!new[]{"/","/api/status","/api/command"}.Contains(first[1])){await Reply(stream,400,"application/json","{}").ConfigureAwait(false);return;}
           var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-          foreach (string line in lines.Skip(1).Where(line => line.Length > 0)) { int split = line.IndexOf(':'); if (split <= 0 || headers.ContainsKey(line.Substring(0, split))) return; headers[line.Substring(0, split)] = line.Substring(split+1).Trim(); }
+          foreach (string line in lines.Skip(1).Where(line => line.Length > 0)) { int split = line.IndexOf(':'); if (split <= 0 || !Regex.IsMatch(line.Substring(0,split),@"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")||headers.ContainsKey(line.Substring(0, split))||headers.Count>=48) return; headers[line.Substring(0, split)] = line.Substring(split+1).Trim(); }
           string value;
+          int length=0;
+          if(headers.ContainsKey("Transfer-Encoding")||headers.ContainsKey("Expect")||(headers.TryGetValue("Content-Length",out value)&&(!Regex.IsMatch(value,@"^(0|[1-9][0-9]{0,4})$")||!Int32.TryParse(value,out length)||length>16384))){await Reply(stream,400,"application/json","{}").ConfigureAwait(false);return;}
+          // Consume bounded request bytes before rejecting Host, Origin or a token.
+          // Closing a TCP socket with unread POST data can discard the response.
+          byte[] body=new byte[length];int offset=0;
+          while(offset<length){int count=await stream.ReadAsync(body,offset,length-offset,deadline.Token).ConfigureAwait(false);if(count==0)return;offset+=count;}
+          if(!RateAllowed(((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString(),cancellation)){await Reply(stream,429,"application/json","{}").ConfigureAwait(false);return;}
+          if(first[0]=="GET"&&length!=0){await Reply(stream,400,"application/json","{}").ConfigureAwait(false);return;}
           if (!headers.TryGetValue("Host", out value) || value != boundHost || headers.ContainsKey("Transfer-Encoding")) { await Reply(stream, 403, "application/json", "{}"); return; }
           if (headers.TryGetValue("Origin", out value) && value != boundScheme + "://" + boundHost) { await Reply(stream, 403, "application/json", "{}"); return; }
           if (first[0] == "GET" && first[1] == "/") { await Reply(stream, 200, "text/html; charset=utf-8", File.ReadAllText(page)); return; }
           Device device=null;if(headers.TryGetValue("Authorization",out value))device=Authenticate(value,cancellation);
           if (device==null) { await Reply(stream, 401, "application/json", "{\"error\":\"Pair with the token shown in Baran\"}"); return; }
           object result;
-          if (first[0] == "GET" && first[1] == "/api/status") result = core.MobileSnapshot();
+          if (first[0] == "GET" && first[1] == "/api/status") {
+            if(!Authorized(device,"status",cancellation)){await Reply(stream,401,"application/json","{}").ConfigureAwait(false);return;}
+            var snapshot=new Dictionary<string,object>(J.Map(core.MobileSnapshot()));
+            snapshot["scope"]=device.Scope;snapshot["expiresAt"]=device.Until;result=snapshot;
+          }
           else if (first[0] == "POST" && first[1] == "/api/command") {
-            int length; if (!headers.TryGetValue("Content-Length", out value) || !Int32.TryParse(value, out length) || length < 1 || length > 16384 || !headers.TryGetValue("Content-Type", out value) || !value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase)) { await Reply(stream, 400, "application/json", "{}"); return; }
-            byte[] body = new byte[length]; int offset = 0; while (offset < length) { int count = await stream.ReadAsync(body, offset, length-offset, deadline.Token).ConfigureAwait(false); if (count == 0) return; offset += count; }
-            var command = J.Decode(Encoding.UTF8.GetString(body)); string action = J.Str(command, "action");
+            if(length<1||!headers.TryGetValue("Content-Type",out value)||!Regex.IsMatch(value,@"^application/json(?:\s*;\s*charset\s*=\s*(?:utf-8|""utf-8""))?\s*$",RegexOptions.IgnoreCase)){await Reply(stream,400,"application/json","{}").ConfigureAwait(false);return;}
+            object command=null;
+            try{command=J.Decode(new UTF8Encoding(false,true).GetString(body));}catch{}
+            if(!(command is Dictionary<string,object>)){await Reply(stream,400,"application/json","{}").ConfigureAwait(false);return;}
+            string action = J.Str(command, "action");
             if(new[]{"collect","pause","resume"}.Contains(action)&&!Authorized(device,action,cancellation)){await Reply(stream,403,"application/json","{}").ConfigureAwait(false);return;}
             if (action == "collect") { string url = J.Url(J.Str(command, "url")).AbsoluteUri; core.Inbox.Add(new [] { url }, "Mobile"); result = J.Obj("ok", true); }
             else if (action == "pause") { await core.Pause(J.Str(command, "id")).ConfigureAwait(false); result = J.Obj("ok", true); }
@@ -145,6 +161,7 @@ namespace Baran {
           } else { await Reply(stream, 404, "application/json", "{}"); return; }
           await Reply(stream, 200, "application/json; charset=utf-8", J.Encode(result));
         } catch { /* Never write a plaintext error after TLS negotiation fails. */ }
+        finally{if(stream!=null)stream.Dispose();}
       }
       } catch { /* A revoked pairing session may close a client during setup. */ } finally { if(connectionCert!=null)connectionCert.Dispose(); clients.Release(); }
     }
@@ -152,7 +169,8 @@ namespace Baran {
     static async Task Reply(Stream stream, int status, string type, string text) {
       byte[] body = Encoding.UTF8.GetBytes(text);
       byte[] header = Encoding.ASCII.GetBytes("HTTP/1.1 " + status + " Response\r\nContent-Type: " + type + "\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'\r\n\r\n");
-      await stream.WriteAsync(header, 0, header.Length).ConfigureAwait(false); await stream.WriteAsync(body, 0, body.Length).ConfigureAwait(false);
+      byte[] response=new byte[header.Length+body.Length];Buffer.BlockCopy(header,0,response,0,header.Length);Buffer.BlockCopy(body,0,response,header.Length,body.Length);
+      await stream.WriteAsync(response,0,response.Length).ConfigureAwait(false);await stream.FlushAsync().ConfigureAwait(false);
     }
     public void Dispose() { lock(pairingGate){if(stop!=null){stop.Cancel();stop.Dispose();stop=null;}if(listener!=null)listener.Stop();listener=null;devices.Clear();rates.Clear();token="";host="";scheme="http";fingerprint="";if(certificate!=null){certificate.Dispose();certificate=null;}} }
   }
