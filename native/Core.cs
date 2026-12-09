@@ -301,7 +301,7 @@ namespace Baran {
         case "clearCompleted": { string[] ids; lock (gate) ids = records.Values.Where(row => J.Str(row.Data, "status") == "completed").Select(row => J.Str(row.Data, "id")).ToArray(); foreach (string id in ids) await Remove(id, false).ConfigureAwait(false); return null; }
         case "updateSettings": {
           var patch = J.Map(arg(0));
-          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
+          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("multiNetworkInterfaces")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
           Store.Patch(patch); throttle.Set(J.Num(Store.Settings, "globalSpeedLimit")); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
@@ -356,7 +356,7 @@ namespace Baran {
       return result;
     }
     public object MobileSnapshot() { lock (gate) return J.Obj("stats", J.Obj("downSpeed", J.Num(Stats(), "downSpeed"), "upSpeed", J.Num(Stats(), "upSpeed")), "tasks", records.Values.OrderByDescending(row => J.Num(row.Data, "createdAt")).Take(500).Select(row => J.Obj("id", J.Str(row.Data, "id"), "name", J.Str(row.Data, "name"), "status", J.Str(row.Data, "status"), "size", J.Num(row.Data, "size"), "downloaded", J.Num(row.Data, "downloaded"))).ToArray()); }
-    object ConnectedStatus() { return J.Obj("debridConfigured", debrid.Configured, "providers", debrid.Status(), "mobile", Mobile.Status(true), "interfaces", VpnBinding.Interfaces(), "vpnInterfaceId", J.Str(Store.Settings, "vpnInterfaceId"), "wakeEnabled", J.Bool(Store.Settings, "wakeToRun"), "wakeError", wakeError, "nextWake", NextWake()); }
+    object ConnectedStatus() { return J.Obj("debridConfigured", debrid.Configured, "providers", debrid.Status(), "mobile", Mobile.Status(true), "interfaces", VpnBinding.Interfaces(), "vpnInterfaceId", J.Str(Store.Settings, "vpnInterfaceId"), "multiNetworkInterfaces",Network.Routes.Selected,"wakeEnabled", J.Bool(Store.Settings, "wakeToRun"), "wakeError", wakeError, "nextWake", NextWake()); }
     async Task<object> Connected(string action, object input) {
       switch (action) {
         case "status": return ConnectedStatus();
@@ -382,8 +382,19 @@ namespace Baran {
         case "wake": {
           bool enable = J.Bool(input, "enabled"); wake.Sync(enable, NextWake()); Store.Patch(J.Obj("wakeToRun", enable)); wakeError = ""; Save(); return ConnectedStatus();
         }
+        case "multiNetwork": {
+          var ids=BondedRoutePool.ReadIds(J.Obj("multiNetworkInterfaces",J.Get(input,"ids")));
+          if(ids.Any(id=>!VpnBinding.Interfaces().Any(nic=>String.Equals(J.Str(nic,"id"),id,StringComparison.OrdinalIgnoreCase))))throw new Exception("Select installed network interfaces");
+          if(ids.Length>0&&(Network.Vpn.Enabled||J.Str(Store.Settings,"proxyMode")!="direct"))throw new Exception("Disable exclusive VPN binding and select Direct proxy mode first");
+          lock(gate) {
+            if(records.Values.Any(row=>row.Refreshing||(row.Work!=null&&!row.Work.IsCompleted)))throw new Exception("Pause active transfers before changing the selected adapters");
+            Network.Configure(()=>Store.Patch(J.Obj("multiNetworkInterfaces",ids)));
+          }
+          Emit(J.Obj("type","settings","settings",Store.Settings));return ConnectedStatus();
+        }
         case "vpn": {
           string id = J.Str(input, "id");
+          if(id.Length>0&&Network.Routes.Selected.Length>0)throw new Exception("Clear multi-network selection before enabling exclusive VPN binding");
           if (id.Length > 0 && !VpnBinding.Interfaces().Any(value => J.Str(value, "id") == id)) throw new Exception("Select an installed network interface");
           if (Torrent.Ready) throw new Exception("Restart Baran before changing VPN binding after using torrents");
           string[] ids; lock (gate) ids = records.Values.Where(row => row.Work != null && !row.Work.IsCompleted).Select(row => J.Str(row.Data, "id")).ToArray();

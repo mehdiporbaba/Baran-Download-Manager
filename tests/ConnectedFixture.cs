@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -110,6 +111,32 @@ class ConnectedFixture {
       }
       server.Stop();
       Console.WriteLine("PASS connected: selected IPv4 interface binds a real socket and simulated loss closes it without fallback");
+      store.Settings["vpnInterfaceId"]="";
+      store.Settings["multiNetworkInterfaces"]=new object[]{nic.Id};
+      var httpListener=new TcpListener(address,0);httpListener.Start();
+      var listenerJob=Task.Run(async()=>{
+        using(var incoming=await httpListener.AcceptTcpClientAsync()){
+          var stream=incoming.GetStream();var request=new List<byte>();var one=new byte[1];
+          while(request.Count<32768){if(await stream.ReadAsync(one,0,1)==0)throw new IOException("Closed fixture");request.Add(one[0]);int n=request.Count;if(n>=4&&request[n-4]==13&&request[n-3]==10&&request[n-2]==13&&request[n-1]==10)break;}
+          byte[] response=Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx");await stream.WriteAsync(response,0,response.Length);
+        }
+      });
+      try {
+        using(var timeout=new CancellationTokenSource(10000))
+        using(var route=await network.Routes.Enter(timeout.Token)){
+          Assert(route.Id==nic.Id,"Selected route only");
+          using(var response=await network.Open("http://"+address+":"+((IPEndPoint)httpListener.LocalEndpoint).Port+"/",null,timeout.Token,null,null,false,route.Id)){
+            Assert((int)response.StatusCode==200,"HTTP through adapter-bound tunnel");
+            var bytes=await NativeNetwork.Read(response.GetResponseStream(),16,timeout.Token);Assert(bytes.Length==1&&bytes[0]=='x',"Bound HTTP response");
+          }
+        }
+        await listenerJob;
+      }finally{httpListener.Stop();}
+      store.Settings["multiNetworkInterfaces"]=new object[0];
+      var planned=ParallelPlan.Create(20L*1024*1024,2,true);
+      Assert(planned.Length>2&&ParallelPlan.Valid(20L*1024*1024,planned,ParallelPlan.MaxBlocks),"Block plan and bounded worker independence");
+      Assert(ParallelPlan.Valid(Int64.MaxValue,ParallelPlan.Create(Int64.MaxValue,32,true),ParallelPlan.MaxBlocks),"Overflow-safe large-file plan");
+      Console.WriteLine("PASS connected: real selected-adapter HTTP tunnel and bounded block-plan invariants");
     }
     vault.Write(""); Assert(vault.Read() == "", "Token removal");
   }

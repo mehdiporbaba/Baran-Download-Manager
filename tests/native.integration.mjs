@@ -26,6 +26,8 @@ let seeded = 0x125ad73b; for(let i=0;i<multiPayload.length;i++){seeded ^= seeded
 for (let i = 0; i < payload.length; i++) payload[i] = (i * 31 + i % 251) % 256
 const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
 const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
+const planPayload=Buffer.alloc(20*1024*1024);for(let i=0;i<planPayload.length;i++){seeded^=seeded<<13;seeded^=seeded>>>17;seeded^=seeded<<5;planPayload[i]=seeded&255}
+let stalledOnce=false;
 const requests = []
 let remoteTorrentMetadata, origin, redirectReceived = [], budgetActive=0, budgetPeak=0, refusedAt=0, retriedAt=0;
 const redirectTarget=createServer((req,res)=>{redirectReceived.push(req.headers);res.writeHead(200,{'Content-Length':payload.length,'Content-Type':'application/octet-stream'});res.end(payload)})
@@ -76,6 +78,16 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Disposition': 'attachment; filename="google-fixture.html"', 'Content-Length': Buffer.byteLength(text) }); res.end(text); return;
   }
   if (url.pathname==='/html-disguised.zip' || url.pathname==='/allowed.html') { const html='<html><body>Authorized page fixture</body></html>';res.writeHead(200,{'Content-Type':'text/html','Content-Length':Buffer.byteLength(html)});res.end(html);return }
+  if(url.pathname==='/work-queue'||url.pathname==='/recover-stall'){
+    const body=url.pathname==='/work-queue'?planPayload:multiPayload;
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:body.length-1;
+    const headers={ETag:'"work-queue-fixture"','Content-Length':end-start+1};
+    if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+body.length;
+    res.writeHead(match?206:200,headers);
+    if(url.pathname==='/recover-stall'&&end!==0&&!stalledOnce){stalledOnce=true;res.flushHeaders();res.write(body.subarray(start,start+8192));return;}
+    res.end(body.subarray(start,end+1));return;
+  }
   if (url.pathname === '/stall-body') {
     const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '')
     const start = range ? +range[1] : 0, end = range ? +range[2] : payload.length-1
@@ -428,6 +440,17 @@ try {
   await invoke('setTaskSpeedLimit',multi.id,0); const multiDone=await waitTask(multi.id)
   assert.deepEqual(await readFile(multiDone.filePath),multiPayload)
   console.log('PASS native: segmented resume discards canceled throttle debt and completes with exact bytes')
+  const work=await invoke('addDownload',{url:origin+'/work-queue',kind:'http',fileName:'work-queue.bin',connections:2});
+  const workDone=await waitTask(work.id,'completed',30000);
+  assert.deepEqual(await readFile(workDone.filePath),planPayload);
+  assert.ok(requests.filter(r=>r.path==='/work-queue'&&r.range!=='bytes=0-0').length>2,'worker count is distinct from block count');
+  await invoke('updateSettings',{bodyIdleSeconds:1});
+  const recovery=await invoke('addDownload',{url:origin+'/recover-stall',kind:'http',fileName:'recover-stall.bin',connections:1});
+  const recovered=await waitTask(recovery.id,'completed',15000);
+  assert.ok(stalledOnce);assert.deepEqual(await readFile(recovered.filePath),multiPayload);
+  assert.ok(requests.some(r=>r.path==='/recover-stall'&&r.range?.startsWith('bytes=8192-')),'resume exact offset after watchdog');
+  await invoke('updateSettings',{bodyIdleSeconds:30});
+  console.log('PASS native: bounded block work queue and stalled-body retry preserve exact file bytes')
   await invoke('updateSettings',{globalSpeedLimit:65536})
   const globalMulti=await invoke('addDownload',{url:`${origin}/multi-limit`,kind:'http',fileName:'global-multi.bin',connections:8})
   await waitTask(globalMulti.id,'downloading'); await new Promise(done=>setTimeout(done,200)); await invoke('pauseTask',globalMulti.id); await invoke('resumeTask',globalMulti.id)

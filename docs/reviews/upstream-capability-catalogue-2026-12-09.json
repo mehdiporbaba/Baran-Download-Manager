@@ -217,9 +217,9 @@
         "M:crates/extract/src/volumes.rs"
       ],
       "baran_target": "new ArchiveCoordinator",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "RAR قدیمی و partN، ZIP spanned، 7z.001، نام همسان در پوشه/مبدأ دیگر؛ عدم اعلام خرابی برای مجموعه ناقص",
-      "evidence": "Coordinator verifies contiguous completed task-owned multipart sets in separate lane, origin/folder/name scope, file stamps, one result per generation; pinned MIT multipart RAR fixture tested if real 7-Zip installed. Atomic group pre-publication and other format acceptance remain open."
+      "evidence": "Coordinator verifies contiguous completed task-owned multipart sets in separate lane, origin/folder/name scope, file stamps, one result per generation; pinned MIT multipart RAR fixture tested if real 7-Zip installed. Atomic group pre-publication and other format acceptance remain open. | Merged PR #2: 602a2968 native CI 48241211385 passed; main b2ffa057 native CI 48241730371 passed. Acceptance boundaries still apply."
     },
     {
       "id": "I05",
@@ -232,9 +232,9 @@
         "crates/engine/src/hub.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "هش معتبر ناشر الزام‌آور؛ هش سرور با منشأ مشخص؛ MD5 فقط بررسی تصادفی؛ هش پاسخ Range به کل فایل تعمیم داده نشود",
-      "evidence": "Whole SHA-256 Repr-Digest, full 200 Content-Digest/legacy Digest; range payload digest is not treated as full-file; other algorithms and published checksum discovery pending."
+      "evidence": "Whole SHA-256 Repr-Digest, full 200 Content-Digest/legacy Digest; range payload digest is not treated as full-file; other algorithms and published checksum discovery pending. | Merged PR #2: 602a2968 native CI 48241211385 passed; main b2ffa057 native CI 48241730371 passed. Acceptance boundaries still apply."
     },
     {
       "id": "I06",
@@ -248,9 +248,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Json.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "flush پایدار پیش از ثبت offset، قطع هنگام write/save/rename، خراب شدن metadata، از دست رفتن staging، سازگاری .pulse-part",
-      "evidence": "File data flush precedes durable offset checkpoint; atomic JSON temp flush. Sudden power-cut and legacy checkpoint migration acceptance pending."
+      "evidence": "File data flush precedes durable offset checkpoint; atomic JSON temp flush. Sudden power-cut and legacy checkpoint migration acceptance pending. | Merged PR #2: 602a2968 native CI 48241211385 passed; main b2ffa057 native CI 48241730371 passed. Acceptance boundaries still apply."
     },
     {
       "id": "I07",
@@ -263,9 +263,9 @@
         "changes/665-a-save-cut-short-by-a-crash-or.md"
       ],
       "baran_target": "native/Settings.cs;native/Json.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "بازیابی نسل پشتیبان، هیچ فایل ناشناس حذف نشود، migration و rollback",
-      "evidence": "One rolling valid prior generation, preserved corrupted primary and pause on recovery; additional generations and recovery UX pending."
+      "evidence": "One rolling valid prior generation, preserved corrupted primary and pause on recovery; additional generations and recovery UX pending. | Merged PR #2: 602a2968 native CI 48241211385 passed; main b2ffa057 native CI 48241730371 passed. Acceptance boundaries still apply."
     },
     {
       "id": "I08",
@@ -278,9 +278,9 @@
         "M:crates/engine/src/hosts.rs"
       ],
       "baran_target": "native/Network.cs;native/Core.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "429/503 و 403 فقط وقتی برخی درخواست‌ها سالم‌اند؛ سهمیهٔ سراسری همه وظایف، host cap decay، حد retry",
-      "evidence": "FIFO per-origin admission across direct downloads/probes, adaptive cap on explicit 429/503, Retry-After; cross-route/mirror and transport-wide limits pending."
+      "evidence": "FIFO per-origin admission across direct downloads/probes, adaptive cap on explicit 429/503, Retry-After; cross-route/mirror and transport-wide limits pending. | Merged PR #2: 602a2968 native CI 48241211385 passed; main b2ffa057 native CI 48241730371 passed. Acceptance boundaries still apply."
     },
     {
       "id": "I09",
@@ -293,9 +293,9 @@
         "M:crates/engine/src/disk.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "دیسک پر، دو دانلود هم‌نام، دسترسی denied، دیسک جداشده، عدم overwrite",
-      "evidence": "Destination space precheck and stale-sidecar collision preservation; simultaneous reservations and disk-full fixture pending."
+      "evidence": "Destination space precheck and stale-sidecar collision preservation; simultaneous reservations and disk-full fixture pending. | Merged PR #2: 602a2968 native CI 48241211385 passed; main b2ffa057 native CI 48241730371 passed. Acceptance boundaries still apply."
     },
     {
       "id": "I10",
@@ -323,9 +323,9 @@
         "M:crates/engine/tests/fault.rs"
       ],
       "baran_target": "tests/native.integration.mjs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "قطع، مکث، crash، overlap، چند worker، محتوای خراب با طول درست؛ oracle هش نهایی",
-      "evidence": "Nonrepeating deterministic payload and focused queue/digest/redirect tests; comprehensive chaos harness pending."
+      "evidence": "Nonrepeating deterministic payload and focused queue/digest/redirect tests; comprehensive chaos harness pending. | Merged PR #2: 602a2968 native CI 48241211385 passed; main b2ffa057 native CI 48241730371 passed. Acceptance boundaries still apply."
     },
     {
       "id": "I12",
@@ -339,9 +339,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/Network.cs;native/Settings.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "Cookie/Authorization هرگز به origin دیگر، DPAPI برای دادهٔ حساس، URL امضاشده در لاگ redact، مرور state قدیمی",
-      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending."
+      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending. | Merged PR #2: 602a2968 native CI 48241211385 passed; main b2ffa057 native CI 48241730371 passed. Acceptance boundaries still apply."
     },
     {
       "id": "I13",
@@ -353,9 +353,9 @@
         "crates/app/src/webmark.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Media.cs;native/Torrents.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "Zone.Identifier در NTFS، بدون credential/URL token، عدم ادعای آنتی‌ویروس، احترام Group Policy",
-      "evidence": "Direct HTTP Mark of the Web; no signed URLs in ADS, honors attachment policy; media/torrent/extraction coverage pending."
+      "evidence": "Direct HTTP Mark of the Web; no signed URLs in ADS, honors attachment policy; media/torrent/extraction coverage pending. | Merged PR #2: 602a2968 native CI 48241211385 passed; main b2ffa057 native CI 48241730371 passed. Acceptance boundaries still apply."
     },
     {
       "id": "I14",
@@ -382,8 +382,9 @@
         "M:crates/engine/src/planner.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "planned",
-      "acceptance_fa": "plan خالص، پوشش بدون شکاف/تداخل، بلوک bounded، مهاجرت segment قدیمی"
+      "status": "candidate-source",
+      "acceptance_fa": "plan خالص، پوشش بدون شکاف/تداخل، بلوک bounded، مهاجرت segment قدیمی",
+      "evidence": "New version-2 bounded work queue with exclusive blocks and bounded worker pool; legacy native v1 accepted, legacy Electron refuses unsupported partials. Dynamic active-block splitting and adaptive pool growth still pending."
     },
     {
       "id": "E02",
@@ -425,8 +426,9 @@
         "src/main/network/routes.ts"
       ],
       "baran_target": "native/VpnBinding.cs;native/ProxyTunnel.cs",
-      "status": "planned",
-      "acceptance_fa": "دو مسیر اینترنت مستقل؛ socket binding واقعی روی ویندوز ۱۰؛ بدون تغییر مسیر سیستم؛ هر اتصال با IP درست"
+      "status": "candidate-source",
+      "acceptance_fa": "دو مسیر اینترنت مستقل؛ socket binding واقعی روی ویندوز ۱۰؛ بدون تغییر مسیر سیستم؛ هر اتصال با IP درست",
+      "evidence": "Opt-in IPv4 direct HTTP through explicit selected adapters using independent bound TCP/DNS tunnels; no silent default fallback, mutually exclusive with VPN/proxy. Single-NIC real socket fixture; physical dual-uplink acceptance pending."
     },
     {
       "id": "E05",
@@ -439,8 +441,9 @@
         "src/shared/networkPreferences.ts"
       ],
       "baran_target": "new NetworkProfile;renderer",
-      "status": "planned",
-      "acceptance_fa": "قطع اتصال بدون از دست دادن بلوک؛ سریع‌تر کار بیشتر بگیرد؛ مجموع بایت‌ها صحیح"
+      "status": "candidate-source",
+      "acceptance_fa": "قطع اتصال بدون از دست دادن بلوک؛ سریع‌تر کار بیشتر بگیرد؛ مجموع بایت‌ها صحیح",
+      "evidence": "Adapter selection and per-run received-byte/sampled-speed attribution in progress view. Changes require paused transfers; live toggling, custom name/color and independent-route limit remain open."
     },
     {
       "id": "E06",
@@ -482,8 +485,9 @@
         "M:crates/app/src/netwatch.rs"
       ],
       "baran_target": "native/Core.cs;native/Network.cs",
-      "status": "partial",
-      "acceptance_fa": "body stall، شبکه رفت و برگشت، cancel سریع، retry تفکیک خطای شبکه/HTTP"
+      "status": "candidate-source",
+      "acceptance_fa": "body stall، شبکه رفت و برگشت، cancel سریع، retry تفکیک خطای شبکه/HTTP",
+      "evidence": "Response-body idle deadline with resume from exact saved offset; bounded route cooldown and retry. Sleep/reconnect and offline auto-requeue acceptance pending."
     },
     {
       "id": "E09",

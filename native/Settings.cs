@@ -62,7 +62,7 @@ namespace Baran {
     }
     public static Dictionary<string, object> Defaults() {
       string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0,
+      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "bodyIdleSeconds", 30, "multiNetworkInterfaces", new object[0], "globalSpeedLimit", 0,
         "torrentDownloadLimit", 0, "torrentUploadLimit", 0, "proxyMode", "direct", "minimizeToTray", true,
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
         "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
@@ -82,6 +82,9 @@ namespace Baran {
         foreach (var entry in patch) proposed[entry.Key] = entry.Value;
         if (J.Num(proposed, "connections") < 1 || J.Num(proposed, "connections") > 32 || J.Num(proposed, "maxConcurrent") < 1 || J.Num(proposed, "maxConcurrent") > 10) throw new Exception("Invalid connection or queue limit");
         if(J.Num(proposed,"hostMaxConnections")<1||J.Num(proposed,"hostMaxConnections")>64) throw new Exception("Invalid shared HTTP host connection limit");
+        if(J.Num(proposed,"bodyIdleSeconds")<1||J.Num(proposed,"bodyIdleSeconds")>120)throw new Exception("Invalid response idle timeout");
+        var bonded=BondedRoutePool.ReadIds(proposed);
+        if(bonded.Length>0&&(J.Str(proposed,"vpnInterfaceId").Length>0||J.Str(proposed,"proxyMode")!="direct"))throw new Exception("Multi-network mode requires Direct and no exclusive VPN binding");
         if (J.Num(proposed, "archiveTestMaxMiB") < 1 || J.Num(proposed, "archiveTestMaxMiB") > 65536 || !ArchiveIntegrity.ValidToolPath(J.Str(proposed,"archiveToolPath"))) throw new Exception("Invalid archive test limit or absolute 7-Zip executable path");
         foreach (var key in new [] { "globalSpeedLimit", "torrentDownloadLimit", "torrentUploadLimit" }) if (J.Num(proposed, key) < 0) throw new Exception("Speed limits cannot be negative");
         if (!new [] { "direct", "system", "manual" }.Contains(J.Str(proposed, "proxyMode"))) throw new Exception("Invalid proxy mode");

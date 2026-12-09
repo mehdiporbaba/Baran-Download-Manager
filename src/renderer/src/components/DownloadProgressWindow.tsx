@@ -59,6 +59,10 @@ export function DownloadProgressWindow({ taskId }: { taskId: string }): React.JS
         <div className="rounded-xl border border-line bg-panel p-4"><div className="mb-3 flex items-center justify-between gap-3"><span className="text-sm font-semibold">{t.status[task.status]}</span><strong className="tabular text-lg text-brand2">{task.size > 0 ? `${progress.toFixed(1)}%` : '—'}</strong></div><ProgressBar task={task} />
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">{[[text.downloaded,formatBytes(task.downloaded)],[text.size,task.size > 0 ? formatBytes(task.size) : text.unknown],[text.speed,task.status === 'downloading' ? formatSpeed(task.speed) : '—'],[text.eta,task.status === 'downloading' ? formatEta(task.eta,lang) : '—'],[text.resumable,task.resumable === undefined ? text.unknown : task.resumable ? text.yes : text.no],[text.connections,String(task.connections)]].map(([label,value]) => <div key={label}><dt className="text-muted">{label}</dt><dd className="mt-1 break-words font-semibold tabular">{value}</dd></div>)}</dl>
         </div>
+        {!!task.networkRoutes?.length && <section className="space-y-2 rounded-xl border border-line bg-panel p-3">
+          <h2 className="font-semibold text-xs">{lang==='fa'?'سهم هر شبکه در اجرای فعلی':'Network contribution in this run'}</h2>
+          {task.networkRoutes.map(route=><div key={route.id} className="flex items-center justify-between gap-2 text-xs"><span dir="auto">{route.name}</span><span className="tabular" dir="ltr">{formatBytes(route.bytes)} · {active?formatSpeed(route.speed):'—'}</span></div>)}
+        </section>}
         {task.segments?.length ? <div className="space-y-3">
           <button type="button" className="btn btn-ghost text-xs" aria-expanded={showDetails} aria-controls="connection-details" onClick={() => setShowDetails(value => !value)}>{lang === 'fa' ? showDetails ? 'پنهان‌کردن جزئیات' : 'نمایش جزئیات' : showDetails ? 'Hide details' : 'Show details'}</button>
           {showDetails && <section id="connection-details" className="space-y-3 rounded-xl border border-line bg-panel p-3" aria-label={text.details}>

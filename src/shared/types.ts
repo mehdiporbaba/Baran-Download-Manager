@@ -32,6 +32,8 @@ export interface Settings {
   maxConcurrent: number
   connections: number
   hostMaxConnections?: number
+  bodyIdleSeconds?: number
+  multiNetworkInterfaces?: string[]
   globalSpeedLimit: number
   torrentDownloadLimit: number
   torrentUploadLimit: number
@@ -181,6 +183,7 @@ export interface DownloadTask {
   sourceSha256?: string
   sourceChecksumVerified?: boolean
   webMarkStatus?: string
+  networkRoutes?: Array<{ id: string; name: string; bytes: number; speed: number }>
   speedLimit?: number
   closeProgressOnComplete?: boolean
   order: number

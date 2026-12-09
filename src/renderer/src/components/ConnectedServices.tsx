@@ -7,6 +7,7 @@ interface Status {
   mobile: { running: boolean; url: string; token: string; addresses: string[] }
   interfaces: Array<{ id: string; name: string; up: boolean; addresses: string[] }>
   vpnInterfaceId: string
+  multiNetworkInterfaces?: string[]
   wakeEnabled: boolean
   wakeError: string
   nextWake: number
@@ -21,6 +22,7 @@ export function ConnectedServices(): React.JSX.Element {
   const [link, setLink] = useState('')
   const [address, setAddress] = useState('')
   const [vpn, setVpn] = useState('')
+  const [bonded,setBonded]=useState<string[]>([])
   const [account, setAccount] = useState('')
   const [provider, setProvider] = useState('real-debrid')
   const providers = { 'real-debrid': ['Real-Debrid', 'https://real-debrid.com/apitoken'], alldebrid: ['AllDebrid', 'https://alldebrid.com/apikeys/'], premiumize: ['Premiumize', 'https://www.premiumize.me/account'], torbox: ['TorBox', 'https://torbox.app/settings'] } as const
@@ -30,6 +32,7 @@ export function ConnectedServices(): React.JSX.Element {
     const value = await api('status') as Status
     setStatus(value)
     setVpn(value.vpnInterfaceId)
+    setBonded(value.multiNetworkInterfaces ?? [])
     setAddress(previous => previous || value.mobile.addresses[0] || '')
   }
   useEffect(() => { void refresh().catch(error => pushToast('error', error.message)) }, [])
@@ -78,6 +81,12 @@ export function ConnectedServices(): React.JSX.Element {
       <button className="btn btn-primary" disabled={busy} onClick={() => void run(async () => { await api('wake', { enabled: !status.wakeEnabled }) })}>{status.wakeEnabled ? (fa ? 'غیرفعال‌کردن و حذف تسک' : 'Disable and remove task') : (fa ? 'فعال‌کردن Wake timer' : 'Enable wake task')}</button>
       {status.nextWake > 0 && <p>{fa ? 'نزدیک‌ترین زمان: ' : 'Next schedule: '}{new Date(status.nextWake).toLocaleString(fa ? 'fa-IR' : 'en-US')}</p>}
       {status.wakeError && <p role="alert" className="text-warn">{status.wakeError}</p>}
+    </section>
+    <section className={box}>
+      <h3 className="font-semibold">{fa ? 'ترکیب چند اینترنت برای دانلود مستقیم — آزمایشی' : 'Multi-network HTTP downloads — experimental'}</h3>
+      <p className="text-muted">{fa ? 'فقط مسیرهای انتخاب‌شده برای HTTP مستقیم و DNS همان اتصال استفاده می‌شوند. هر مسیر باید اینترنت مستقل داشته باشد؛ دو اتصال به یک مودم الزاماً سرعت را بیشتر نمی‌کنند. فعلاً IPv4 است؛ سایر سرویس‌ها و تورنت مشمول این حالت نیستند. برای تغییر انتخاب، دانلودهای فعال را متوقف کن. حالت VPN اجباری و پراکسی باید خاموش باشند.' : 'Direct HTTP and its DNS use only selected adapters. Independent internet uplinks are needed for added bandwidth. IPv4 only; torrents and other services are not covered. Pause active transfers before changing the selection. Exclusive VPN binding and proxies must be off.'}</p>
+      <div className="space-y-2">{status.interfaces.map(nic=><label key={nic.id} className="flex items-center gap-2"><input type="checkbox" checked={bonded.includes(nic.id)} disabled={busy||(!bonded.includes(nic.id)&&bonded.length>=8)} onChange={e=>setBonded(previous=>e.target.checked?[...previous,nic.id]:previous.filter(id=>id!==nic.id))}/><span dir="auto">{nic.name} · {nic.up?nic.addresses.join(", "):"offline"}</span></label>)}</div>
+      <div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy||(bonded.length>0&&(Boolean(status.vpnInterfaceId)||settings.proxyMode!=="direct"))} onClick={()=>void run(async()=>{await api("multiNetwork",{ids:bonded})})}>{fa?'اعمال انتخاب شبکه‌ها':'Apply selected adapters'}</button><button className="btn btn-ghost" disabled={busy} onClick={()=>void run(async()=>{await api("multiNetwork",{ids:[]})})}>{fa?'بازگشت به مسیر عادی':'Use system route'}</button></div>
     </section>
     <section className={box}>
       <h3 className="font-semibold">{fa ? 'اتصال HTTP و رسانه به اینترفیس VPN — آزمایشی' : 'HTTP and media VPN binding — experimental'}</h3>
