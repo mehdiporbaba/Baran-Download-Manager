@@ -85,6 +85,7 @@ namespace Baran {
       else if(action=="resume")Resume(id);
       var data=row.Data;return J.Obj("id",id,"name",J.Str(data,"name"),"status",J.Str(data,"status"),"size",J.Num(data,"size"),"downloaded",J.Num(data,"downloaded"));
     }
+    public bool HasHeadlessControl {get{return J.Bool(Store.Settings,"automationEnabled")||J.Bool(rpc.Status(),"running");}}
     public Dictionary<string,object>[] RpcRows(){lock(gate)return records.Values.OrderBy(r=>J.Num(r.Data,"order")).Select(r=>LocalRpc.Row(r.Data)).ToArray();}
     string RpcId(string gid){lock(gate){
       var matching=records.Values.Where(r=>LocalRpc.Gid(J.Str(r.Data,"id"))==gid).ToArray();

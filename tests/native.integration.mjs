@@ -27,7 +27,7 @@ const multiPayload = Buffer.alloc(2 * 1024 * 1024)
 let seeded = 0x125ad73b; for(let i=0;i<multiPayload.length;i++){seeded ^= seeded<<13;seeded ^= seeded>>>17;seeded ^= seeded<<5;multiPayload[i]=seeded&255}
 for (let i = 0; i < payload.length; i++) payload[i] = (i * 31 + i % 251) % 256
 const largePayload=Buffer.alloc(24*1024*1024);for(let i=0;i<largePayload.length;i++){seeded^=seeded<<13;seeded^=seeded>>>17;seeded^=seeded<<5;largePayload[i]=seeded&255}
-let blockStalled=false;
+let blockStalled=false;let hedgeRequests=0,hedgeLoserClosed=false;
 function zipCrc(bytes){let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}return (crc^0xffffffff)>>>0}
 function makeZip(entries){
   const local=[],central=[];let offset=0
@@ -82,6 +82,23 @@ const server = createServer((req, res) => {
     const headers={ETag:tag,'Content-Type':'application/zip','Content-Length':end-start+1};
     if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+body.length;
     zipReadBytes+=end-start+1;res.writeHead(match?206:200,headers);res.end(body.subarray(start,end+1));return;
+  }
+  if(url.pathname==='/block-tail'||url.pathname==='/block-hedge'){
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:largePayload.length-1;
+    const h={ETag:'"adaptive-fixture"','Content-Length':end-start+1};
+    if(match)h['Content-Range']='bytes '+start+'-'+end+'/'+largePayload.length;
+    res.writeHead(match?206:200,h);
+    if(url.pathname==='/block-hedge'&&start===0&&end===128*1024-1){
+      hedgeRequests++;if(hedgeRequests===1){res.flushHeaders();res.on('close',()=>{hedgeLoserClosed=true});return;}
+    }
+    if(url.pathname==='/block-tail'&&start===0&&end>0){
+      // A slow first segment with a much faster sibling. Split after a
+      // completed chunk, not while another worker is writing it.
+      let cursor=start;const timer=setInterval(()=>{if(res.destroyed){clearInterval(timer);return}const next=Math.min(cursor+65536,end+1);res.write(largePayload.subarray(cursor,next));cursor=next;if(cursor>end){clearInterval(timer);res.end()}},35)
+      res.on('close',()=>clearInterval(timer));return;
+    }
+    res.end(largePayload.subarray(start,end+1));return;
   }
   if(url.pathname==='/block-queue'||url.pathname==='/block-stall'){
     const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
@@ -365,8 +382,8 @@ try {
   assert.deepEqual((await rpcCall('aria2.tellStatus',[key,gid,['gid','status']])).body.result,{gid,status:'complete'})
   assert.equal((await rpcCall('aria2.remove',[key,gid])).body.error.code,-32601)
   assert.equal((await rpcCall('aria2.addUri',[key,[origin+'/bad-rpc'],{dir:'C:\\Windows'}])).body.error.code,-32602)
-  const multi=await rpcCall('system.multicall',[[{methodName:'aria2.getVersion',params:[key]},{methodName:'aria2.tellStatus',params:[key,gid,['gid']]}]])
-  assert.equal(multi.body.result[1][0].gid,gid)
+  const rpcMulti=await rpcCall('system.multicall',[[{methodName:'aria2.getVersion',params:[key]},{methodName:'aria2.tellStatus',params:[key,gid,['gid']]}]])
+  assert.equal(rpcMulti.body.result[1][0].gid,gid)
   const rotated=await invoke('connected','rpcConfigure',{enabled:true,port:rpcPort,rotate:true});assert.notEqual(rotated.secret,rpc.secret);assert.equal((await rpcCall('aria2.getVersion',[key])).body.error.code,1)
   assert.equal((await rpcCall('aria2.tellStatus',['token:'+rotated.secret,gid,['gid']])).body.result.gid,gid)
   const rpcStored=await readFile(join(profile,'local-rpc-secret.bin'));assert.ok(!rpcStored.includes(Buffer.from(rotated.secret)))
@@ -477,6 +494,14 @@ try {
   const rescuedDone=await waitTask(rescued.id,'completed',35000);assert.ok(blockStalled);assert.deepEqual(await readFile(rescuedDone.filePath),largePayload)
   await invoke('updateSettings',{bodyIdleSeconds:30})
   console.log('PASS native: bounded block queue reuses workers and rescues a stalled HTTP body, exact independent SHA-256')
+  await invoke('updateSettings',{adaptiveBlocks:false,adaptiveTailSplit:true,hedgedPrefix:false})
+  const tailTask=await invoke('addDownload',{url:origin+'/block-tail',kind:'http',fileName:'tail-split.bin',connections:2,expectedSha256:createHash('sha256').update(largePayload).digest('hex')})
+  const tailDone=await waitTask(tailTask.id,'completed',35000);assert.ok(tailDone.tailSplits>=1);assert.ok(tailDone.blockCount>2);assert.deepEqual(await readFile(tailDone.filePath),largePayload)
+  await invoke('updateSettings',{adaptiveBlocks:true,adaptiveTailSplit:false,hedgedPrefix:true})
+  const hedgeTask=await invoke('addDownload',{url:origin+'/block-hedge',kind:'http',fileName:'hedge.bin',connections:2,expectedSha256:createHash('sha256').update(largePayload).digest('hex')})
+  const hedgeDone=await waitTask(hedgeTask.id,'completed',35000);assert.equal(hedgeRequests,2);assert.equal(hedgeDone.hedgeRaces,1);assert.ok(hedgeLoserClosed);assert.ok(hedgeDone.hedgeExtraBytes<=128*1024);assert.deepEqual(await readFile(hedgeDone.filePath),largePayload)
+  await invoke('updateSettings',{hedgedPrefix:false})
+  console.log('PASS native: cooperative tail split, bounded hedged prefix winner and loser cancellation with exact SHA-256')
   const services=await invoke('connected','status');
   const nic=services.interfaces.find(n=>n.up&&n.addresses.length);
   assert.ok(nic,'Windows runner must have a bound IPv4 adapter')

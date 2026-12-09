@@ -146,6 +146,92 @@ namespace Baran {
       if(accepted.Count==0)throw new InvalidDataException("None of the selected interfaces confirmed the same file version; partial data kept.");
       return accepted.ToArray();
     }
+    sealed class SliceResult {
+      public byte[] Bytes;public int Read;public Exception Error;public string Digest="";
+    }
+    async Task<SliceResult> ReadSlice(DownloadRecord task,object meta,long start,int count,string[] routes,CancellationToken token){
+      var result=new SliceResult();
+      try{
+        string url=J.Str(meta,"finalUrl"),tag=J.Str(meta,"etag");
+        var headers=NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),url,NativeNetwork.Headers(J.Get(task.Data,"headers")));
+        foreach(string key in headers.Keys.Where(k=>k.Equals("If-Range",StringComparison.OrdinalIgnoreCase)).ToArray())headers.Remove(key);
+        headers["If-Range"]=tag;
+        using(var limit=CancellationTokenSource.CreateLinkedTokenSource(token)){
+          limit.CancelAfter(20000);
+          using(await network.Budget.Enter(url,limit.Token).ConfigureAwait(false))
+          using(var route=await network.Fusion.Acquire(routes,limit.Token).ConfigureAwait(false))
+          using(var response=await network.Open(url,headers,limit.Token,start,start+count-1,false,route.Id).ConfigureAwait(false))
+          using(limit.Token.Register(response.Close)){
+            int status=(int)response.StatusCode;
+            if(status==429||status==503){network.Budget.Refused(url,response.Headers["Retry-After"]);throw new IOException("Hedged server is busy");}
+            if(status>=500)throw new IOException("Hedged server failed");
+            BrowserSessionPolicy.ValidateResponse(response.ResponseUri,response.ContentType);
+            string encoding=response.Headers["Content-Encoding"]??"";
+            if(status!=206||response.Headers["ETag"]!=tag||response.Headers["Content-Range"]!="bytes "+start+"-"+(start+count-1)+"/"+J.Num(meta,"size")||response.ContentLength!=count||(encoding.Length>0&&!encoding.Equals("identity",StringComparison.OrdinalIgnoreCase))||IsWrongHtml(response.ContentType,J.Str(task.Data,"fileName")))throw new InvalidDataException("Hedged range identity differs; partial data was kept");
+            string digest=IntegrityDigest.WholeSha256(status,response.Headers),pinned=J.Str(meta,"serverSha256"),expected=J.Str(task.Data,"expectedSha256");
+            if(digest.Length>0&&((pinned.Length>0&&!digest.Equals(pinned,StringComparison.OrdinalIgnoreCase))||(expected.Length>0&&!digest.Equals(expected,StringComparison.OrdinalIgnoreCase))))throw new InvalidDataException("Hedged range digest differs");
+            byte[] data=new byte[count];
+            using(var stream=response.GetResponseStream()){
+              while(result.Read<count){
+                int n;
+                using(var allowance=await network.Usage.Reserve(Math.Min(65536,count-result.Read),limit.Token).ConfigureAwait(false)){
+                  n=await stream.ReadAsync(data,result.Read,allowance.Length,limit.Token).ConfigureAwait(false);allowance.Commit(n);
+                }
+                if(n==0)throw new EndOfStreamException("Short hedged range");
+                result.Read+=n;await route.Receive(n,limit.Token).ConfigureAwait(false);
+                await task.Limiter.Consume(n,limit.Token).ConfigureAwait(false);await throttle.Consume(n,limit.Token).ConfigureAwait(false);
+              }
+            }
+            result.Digest=digest;result.Bytes=data;
+          }
+        }
+      }catch(Exception error){result.Error=error;result.Bytes=null;}
+      return result;
+    }
+    // At most one bounded prefix race for this task, before regular workers.
+    // Competing requests own private buffers. Only a validated winner writes.
+    async Task HedgePrefix(DownloadRecord task,Dictionary<string,object> meta,string part,string[] routes,Action<bool> save,CancellationToken token){
+      var segment=J.List(J.Get(meta,"segments")).Select(J.Map).FirstOrDefault(s=>J.Num(s,"end")-J.Num(s,"position")>=128*1024);
+      if(segment==null)return;
+      long start=J.Num(segment,"position");const int count=128*1024;
+      meta["hedgeUsed"]=true;save(true);
+      SliceResult first=null,second=null,winner=null;bool raced=false;
+      using(var a=CancellationTokenSource.CreateLinkedTokenSource(token))
+      using(var b=CancellationTokenSource.CreateLinkedTokenSource(token)){
+        var left=ReadSlice(task,meta,start,count,routes,a.Token);
+        if(await Task.WhenAny(left,Task.Delay(750,token)).ConfigureAwait(false)==left){
+          first=await left.ConfigureAwait(false);winner=first.Bytes!=null?first:null;
+        }else{
+          raced=true;
+          var right=ReadSlice(task,meta,start,count,routes,b.Token);
+          if(await Task.WhenAny(left,right).ConfigureAwait(false)==left){
+            first=await left.ConfigureAwait(false);
+            if(first.Bytes!=null){winner=first;b.Cancel();}
+            second=await right.ConfigureAwait(false);
+            if(winner==null&&second.Bytes!=null)winner=second;
+          }else{
+            second=await right.ConfigureAwait(false);
+            if(second.Bytes!=null){winner=second;a.Cancel();}
+            first=await left.ConfigureAwait(false);
+            if(winner==null&&first.Bytes!=null)winner=first;
+          }
+        }
+      }
+      token.ThrowIfCancellationRequested();
+      var outcomes=new[]{first,second}.Where(x=>x!=null).ToArray();
+      var invalid=outcomes.Select(x=>x.Error).FirstOrDefault(x=>x is InvalidDataException);
+      if(invalid!=null)throw invalid;
+      if(winner==null&&outcomes.Any(x=>x.Error is DataBudgetReached))throw new DataBudgetReached();
+      if(winner!=null){
+        using(var output=new FileStream(part,FileMode.Open,FileAccess.Write,FileShare.ReadWrite,1,true)){
+          output.Position=start;await output.WriteAsync(winner.Bytes,0,winner.Bytes.Length,token).ConfigureAwait(false);output.Flush(true);
+        }
+        segment["position"]=start+winner.Bytes.Length;
+        if(winner.Digest.Length>0)meta["serverSha256"]=winner.Digest;
+      }
+      meta["hedgeRaces"]=raced?1:0;meta["hedgeExtraBytes"]=outcomes.Sum(x=>(long)x.Read)-(winner==null?0:winner.Bytes.Length);
+      save(true);
+    }
     static long Saved(object meta) { return J.List(J.Get(meta, "segments")).Sum(s => Math.Max(0, J.Num(s, "position") - J.Num(s, "start"))); }
     public async Task Start(DownloadRecord task, CancellationToken token) {
       string final = J.Str(task.Data, "filePath");
@@ -218,7 +304,7 @@ namespace Baran {
         lastSnapshot=now;meta["downloaded"] = Saved(meta); meta["savedAt"] = now;
         // UI snapshots must not retain dictionaries that workers mutate while
         // another window serializes them on a different thread.
-        patch(task, J.Obj("downloaded", J.Num(meta, "downloaded"), "segments", J.List(J.Get(meta, "segments")).Select(segment => new Dictionary<string, object>(J.Map(segment))).ToArray()));
+        patch(task, J.Obj("downloaded", J.Num(meta, "downloaded"), "segments", J.List(J.Get(meta, "segments")).Select(segment => new Dictionary<string, object>(J.Map(segment))).ToArray(),"blockCount",J.List(J.Get(meta,"segments")).Length,"tailSplits",J.Num(meta,"tailSplits"),"hedgeRaces",J.Num(meta,"hedgeRaces"),"hedgeExtraBytes",J.Num(meta,"hedgeExtraBytes")));
         if (force || J.Now() - lastSave > 2000) {
           // No writer has a managed buffer. Positions captured under gate only
           // describe completed writes. Flush the file before committing offsets.
@@ -230,17 +316,28 @@ namespace Baran {
         var segments = J.List(J.Get(meta, "segments"));
         int unfinished=segments.Count(s=>J.Num(s,"position")<J.Num(s,"end"));
         int workersMax=J.Bool(meta,"resumable")?Math.Min(32,Math.Max(1,(int)J.Num(task.Data,"maxConnections",J.Num(store.Settings,"connections",8)))):1;
-        int workerCount=finishedTransfer?0:Math.Min(workersMax,Math.Max(1,unfinished));
-        patch(task,J.Obj("connections",workerCount,"blockCount",segments.Length,"networkMode",verifiedRoutes==null?"default":"fusion","networkRoutes",verifiedRoutes??new string[0]));
+        bool stable=J.Bool(meta,"resumable")&&StrongETag(J.Str(meta,"etag"))&&mirrors.Accepted==0&&J.Num(meta,"size")>=8L*1024*1024;
+        bool splitEnabled=stable&&workersMax>1&&J.Bool(store.Settings,"adaptiveTailSplit");
+        if(!finishedTransfer&&stable&&workersMax>1&&J.Bool(store.Settings,"hedgedPrefix")&&!J.Bool(meta,"hedgeUsed")&&(ValidSha(J.Str(task.Data,"expectedSha256"))||ValidSha(J.Str(meta,"serverSha256"))))
+          await HedgePrefix(task,meta,part,verifiedRoutes,save,transfer.Token).ConfigureAwait(false);
+        int desired=unfinished;
+        if(splitEnabled){
+          long remaining=J.Num(meta,"size")-Saved(meta);
+          desired=Math.Max(unfinished,(int)Math.Min(workersMax,Math.Max(1,remaining/(2L*1024*1024))));
+        }
+        int workerCount=finishedTransfer?0:Math.Min(workersMax,Math.Max(1,desired));
+        var queue=new AdaptiveBlockQueue(gate,meta,splitEnabled);
+        patch(task,J.Obj("connections",workerCount,"blockCount",J.List(J.Get(meta,"segments")).Length,"networkMode",verifiedRoutes==null?"default":"fusion","networkRoutes",verifiedRoutes??new string[0]));
         Func<object, Task> download = async item => {
           var segment = J.Map(item); int attempt = 0;
           while (J.Num(meta, "size") == 0 || J.Num(segment, "position") < J.Num(segment, "end")) {
             transfer.Token.ThrowIfCancellationRequested();
+            queue.Split(segment,()=>save(true));
             long start = J.Num(segment, "position"), end = J.Num(segment, "end");
             bool ranged = J.Num(meta, "size") > 0 && J.Bool(meta, "resumable");
             // Never append the beginning of a whole-file retry at an existing offset.
             if (!ranged && start > 0) throw new InvalidDataException("A whole-file transfer was interrupted. The partial file was kept; safe resume is unavailable.");
-            bool retry = false;string routeId=null;MirrorSources.Source source=null;
+            bool retry = false,splitBoundary=false;string routeId=null;MirrorSources.Source source=null;
             try {
               using(var chosen=mirrors.Acquire()){
               source=chosen.Value;
@@ -296,6 +393,7 @@ namespace Baran {
                     await output.WriteAsync(buffer, 0, count, transfer.Token).ConfigureAwait(false);
                     lock (gate) segment["position"] = J.Num(segment, "position") + count;
                     save(false);
+                    if(ranged&&queue.CanSplit(segment)){splitBoundary=true;break;}
                     // A declared exact-length response needs no extra read for EOF.
                     if(J.Num(meta,"size")>0&&response.ContentLength==end-start&&J.Num(segment,"position")==end)break;
                   }
@@ -312,10 +410,11 @@ namespace Baran {
                   lock (gate) { meta["size"] = got; segment["end"] = got; meta["sizeVerified"] = known; }
                   break;
                 }
-                if (J.Num(segment, "position") < end) throw new IOException("Incomplete range response");
+                if (!splitBoundary&&J.Num(segment, "position") < end) throw new IOException("Incomplete range response");
               }
               }
               }
+              if(splitBoundary)queue.Split(segment,()=>save(true));
               attempt = 0;
             } catch (Exception error) {
               transfer.Token.ThrowIfCancellationRequested();
@@ -338,15 +437,12 @@ namespace Baran {
           }
         };
         Exception failure = null;
-        int next=-1;
         var workers=Enumerable.Range(0,workerCount).Select(_=>Task.Run(async()=>{
           try {
             while(true){
               transfer.Token.ThrowIfCancellationRequested();
-              int index=Interlocked.Increment(ref next);if(index>=segments.Length)return;
-              var segment=segments[index];
-              if(J.Num(meta,"size")>0&&J.Num(segment,"position")==J.Num(segment,"end"))continue;
-              await download(segment).ConfigureAwait(false);
+              var segment=await queue.Take(transfer.Token).ConfigureAwait(false);if(segment==null)return;
+              try{await download(segment).ConfigureAwait(false);}finally{queue.Done(segment);}
             }
           } catch(Exception error){Interlocked.CompareExchange(ref failure,error,null);transfer.Cancel();throw;}
         })).ToArray();

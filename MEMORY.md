@@ -1,5 +1,9 @@
 # Baran project memory
 
+## Roadmap execution — adaptive tail and bounded hedge (2026-12-09)
+
+cb27d54b compiled native app/installer, but test:native stopped at duplicate `multi` declaration (48294492538). Corrected fixture in this batch. E02 now has optional cooperative tail split and one bounded SHA-256/ETag prefix race, with private buffers, loser cancellation, quotas, nonoverlapping durable plan; both off by default. No accepted mirror combined; no claim of general in-flight hedging or real dual uplinks. Headless checks actual available control. New CI pending. See docs/ROADMAP-ADAPTIVE-TAIL.md.
+
 ## Roadmap execution — local RPC and Windows headless (2026-12-09)
 
 b3337f39 native CI 48292498629, validation 48292498587 and Gitleaks 48292498589 succeeded, including selective ZIP repair. R04/R05 candidate adds optional local aria2-compatible RPC subset and Windows --headless/--headless-stop, stable GIDs, separate DPAPI secret, exact Host/no Origin and bounded operations, shared Core and singleton. Not full aria2 or a service/NAS/Docker port. New native fixtures pending CI. See docs/ROADMAP-RPC-HEADLESS.md. Main and released v2.1.4 unchanged.

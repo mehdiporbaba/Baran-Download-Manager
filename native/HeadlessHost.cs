@@ -22,7 +22,7 @@ namespace Baran {
         using(var core=new Core(profile,root,_=>{})){
           // Require a previously enabled local control surface. An invisible,
           // uncontrollable transfer engine must never start by accident.
-          if(!J.Bool(core.Store.Settings,"automationEnabled")&&!J.Bool(core.Store.Settings,"rpcEnabled"))return 2;
+          if(!core.HasHeadlessControl)return 2;
           signal.WaitOne();core.Stop().GetAwaiter().GetResult();return 0;
         }
       }

@@ -64,7 +64,7 @@ namespace Baran {
     }
     public static Dictionary<string, object> Defaults() {
       string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0, "fusionRoutes", new object[0], "adaptiveBlocks", true, "bodyIdleSeconds", 30, "quotaDailyBytes",0L,"quotaWeeklyBytes",0L,"quotaMonthlyBytes",0L,"siteRules",new object[0], "queueRules",new object[0],"feedRules",new object[0],"torrentWatch",J.Obj("folder","","queueId","main","enabled",false),"slowMode",false,"slowModeLimit",262144,
+      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0, "fusionRoutes", new object[0], "adaptiveBlocks", true,"adaptiveTailSplit",false,"hedgedPrefix",false, "bodyIdleSeconds", 30, "quotaDailyBytes",0L,"quotaWeeklyBytes",0L,"quotaMonthlyBytes",0L,"siteRules",new object[0], "queueRules",new object[0],"feedRules",new object[0],"torrentWatch",J.Obj("folder","","queueId","main","enabled",false),"slowMode",false,"slowModeLimit",262144,
         "torrentDownloadLimit", 0, "torrentUploadLimit", 0, "proxyMode", "direct", "minimizeToTray", true,
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
         "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,

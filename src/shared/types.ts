@@ -51,6 +51,8 @@ export interface Settings {
   connections: number
   hostMaxConnections?: number
   adaptiveBlocks?: boolean
+  adaptiveTailSplit?: boolean
+  hedgedPrefix?: boolean
   bodyIdleSeconds?: number
   quotaDailyBytes?: number
   quotaWeeklyBytes?: number
@@ -196,6 +198,9 @@ export interface DownloadTask {
   resumable?: boolean
   segments?: SegmentState[]
   blockCount?: number
+  tailSplits?: number
+  hedgeRaces?: number
+  hedgeExtraBytes?: number
   networkMode?: string
   networkRoutes?: string[]
   mirrors?: string[]
