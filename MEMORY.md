@@ -144,3 +144,8 @@ User reports browser cold start briefly opens Baran then completely terminates i
 ## 2026-12-09 — selective ZIP repair candidate
 
 - c7a84555 native CI 48291714516 succeeded, explicitly including RSS/Atom and watch folder fixture. I14 bounded ZIP repair uses matched central/EOCD, strong ETag, proven nonoverlap and offsets, CRC scan, failed member-only ranges, full trusted SHA-256 and separate non-overwriting publication. Original file and task retained. Native repair fixture pending. See docs/ROADMAP-ZIP-REPAIR.md; no main merge/release.
+
+
+## 2026-12-09 — fifteen partial targets source batch
+
+- Exact 15 baseline partial entries: I10, B01, B02, B03, B05, L02, M01, M04, M05, M06, T01, R01, D02, D03, D04. Prepared dependent source commits 9295e9d1, a98b1299, deb11433, ecfd5622 and 795608b3, then ledger/docs. See docs/ROADMAP-15-PARTIAL-CLOSURE.md and catalogue. Every targeted ID has new concrete source evidence, but remains candidate-source with explicit missing scope and acceptance; do not call all 15 completed. Q03/Q05 CI verified on baseline 3d6b3b05 (Native 48301431067, validation 48301430996, Gitleaks 48301431102). Nine planned entries unchanged. Batch pushed together for one native gate. No new release or main merge. Signed Firefox 1.0.3 untouched, 1.0.4 source unsigned. No account actions, no actual phone acceptance or real helper/FFmpeg acceptance, no trusted installer publisher assertion. True multi-interface torrent remains blocked, not implemented.
