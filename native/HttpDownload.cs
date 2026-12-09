@@ -111,26 +111,32 @@ namespace Baran {
       if (!String.IsNullOrEmpty(J.Str(task.Data, "filePath")) && File.Exists(part) && File.Exists(sidecar)) meta = J.Map(J.Decode(File.ReadAllText(sidecar)));
       if (meta == null && J.Num(task.Data, "downloaded") > 0) throw new Exception("Partial metadata is missing. Your saved files were kept.");
       if (meta == null) {
-        var probe = await network.Probe(J.Str(task.Data, "url"), J.Get(task.Data, "headers")).ConfigureAwait(false);
+        var probe = await network.Probe(J.Str(task.Data, "url"), J.Get(task.Data, "headers"), token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (IsWrongHtml(J.Str(probe, "contentType"), J.Str(task.Data, "fileName")))
           throw new InvalidDataException("The link returned an HTML page instead of the requested file. Open its source page and obtain an authorized direct download link; a login or challenge page was not saved as your file.");
         string guessed = J.SafeName(Uri.UnescapeDataString(Path.GetFileName(new Uri(J.Str(task.Data, "url")).AbsolutePath)));
         if (J.Str(task.Data, "fileName") == guessed && J.Str(probe, "fileName").Length > 0) final = Path.Combine(J.Str(task.Data, "dir"), J.SafeName(J.Str(probe, "fileName")));
         lock (paths) {
-        if (File.Exists(final) || File.Exists(final + ".pulse-part")) {
+        if (File.Exists(final) || File.Exists(final + ".pulse-part") || File.Exists(final + ".pulse-meta")) {
           string stem = Path.GetFileNameWithoutExtension(final), extension = Path.GetExtension(final); int n = 1;
-          while (File.Exists(final) || File.Exists(final + ".pulse-part")) final = Path.Combine(J.Str(task.Data, "dir"), stem + " (" + n++ + ")" + extension);
+          while (File.Exists(final) || File.Exists(final + ".pulse-part") || File.Exists(final + ".pulse-meta")) final = Path.Combine(J.Str(task.Data, "dir"), stem + " (" + n++ + ")" + extension);
           part = final + ".pulse-part"; sidecar = final + ".pulse-meta";
         }
-        long size = J.Num(probe, "size"); int connections = (int)J.Num(task.Data, "maxConnections", J.Num(store.Settings, "connections", 8));
+        long size = J.Num(probe, "size");
+        string volume = Path.GetPathRoot(final);
+        if (size>0 && !String.IsNullOrEmpty(volume) && !volume.StartsWith(@"\\")) {
+          try { var drive=new DriveInfo(volume); if(drive.IsReady && drive.AvailableFreeSpace<size) throw new InvalidDataException("Insufficient destination disk space"); }
+          catch(InvalidDataException) { throw; } catch(IOException) { } catch(UnauthorizedAccessException) { } catch(ArgumentException) { }
+        }
+        int connections = (int)J.Num(task.Data, "maxConnections", J.Num(store.Settings, "connections", 8));
         // A server without a strong version validator cannot safely supply disjoint
         // ranges across reconnects. Start it as a single whole-file stream instead.
         bool resumable = J.Bool(probe, "resumable") && size > 0 && StrongETag(J.Str(probe, "etag"));
         connections = resumable && size >= 2 * 1024 * 1024 ? Math.Min(32, Math.Max(1, connections)) : 1;
         var segments = new List<object>();
         for (int i = 0; i < connections; i++) { long start = size * i / connections; segments.Add(J.Obj("start", start, "position", start, "end", size * (i + 1) / connections)); }
-        meta = J.Obj("version", 1, "finalUrl", J.Str(probe, "finalUrl"), "size", size, "etag", J.Get(probe, "etag"), "lastModified", J.Get(probe, "lastModified"), "resumable", resumable, "sizeVerified", size > 0, "segments", segments.ToArray(), "downloaded", 0, "savedAt", J.Now());
+        meta = J.Obj("version", 1, "finalUrl", J.Str(probe, "finalUrl"), "size", size, "etag", J.Get(probe, "etag"), "lastModified", J.Get(probe, "lastModified"), "resumable", resumable, "sizeVerified", size > 0, "serverSha256", J.Str(probe,"serverSha256"), "segments", segments.ToArray(), "downloaded", 0, "savedAt", J.Now());
         part = final + ".pulse-part"; sidecar = final + ".pulse-meta";
         using (var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite)) { if (size > 0) output.SetLength(size); }
         J.Atomic(sidecar, meta);
@@ -159,7 +165,12 @@ namespace Baran {
         // UI snapshots must not retain dictionaries that workers mutate while
         // another window serializes them on a different thread.
         patch(task, J.Obj("downloaded", J.Num(meta, "downloaded"), "segments", J.List(J.Get(meta, "segments")).Select(segment => new Dictionary<string, object>(J.Map(segment))).ToArray()));
-        if (force || J.Now() - lastSave > 1500) { J.Atomic(sidecar, meta); lastSave = J.Now(); }
+        if (force || J.Now() - lastSave > 2000) {
+          // No writer has a managed buffer. Positions captured under gate only
+          // describe completed writes. Flush the file before committing offsets.
+          using(var synced=new FileStream(part,FileMode.Open,FileAccess.Write,FileShare.ReadWrite,1)) synced.Flush(true);
+          J.Atomic(sidecar, meta); lastSave = J.Now();
+        }
       } };
       using (var transfer = CancellationTokenSource.CreateLinkedTokenSource(token)) {
         var segments = J.List(J.Get(meta, "segments"));
@@ -172,14 +183,20 @@ namespace Baran {
             bool ranged = J.Num(meta, "size") > 0 && J.Bool(meta, "resumable");
             // Never append the beginning of a whole-file retry at an existing offset.
             if (!ranged && start > 0) throw new InvalidDataException("A whole-file transfer was interrupted. The partial file was kept; safe resume is unavailable.");
-            var headers = NativeNetwork.Headers(J.Get(task.Data, "headers"));
+            var headers = NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),J.Str(meta,"finalUrl"),NativeNetwork.Headers(J.Get(task.Data,"headers")));
             foreach (string key in headers.Keys.Where(key => key.Equals("If-Range", StringComparison.OrdinalIgnoreCase)).ToArray()) headers.Remove(key);
             string etag = J.Str(meta, "etag"); if (ranged) headers["If-Range"] = etag;
             bool retry = false;
             try {
-              using (var response = await network.Open(J.Str(meta, "finalUrl"), headers, transfer.Token, ranged ? (long?)start : null, ranged ? (long?)(end - 1) : null).ConfigureAwait(false))
+              using (await network.Budget.Enter(J.Str(meta,"finalUrl"),transfer.Token).ConfigureAwait(false))
+              using (var response = await network.Open(J.Str(meta, "finalUrl"), headers, transfer.Token, ranged ? (long?)start : null, ranged ? (long?)(end - 1) : null, !ranged).ConfigureAwait(false))
               using (transfer.Token.Register(response.Close)) {
                 int status = (int)response.StatusCode;
+                if(status==429||status==503) {
+                  network.Budget.Refused(J.Str(meta,"finalUrl"),response.Headers["Retry-After"]);
+                  throw new IOException("Server temporarily busy (HTTP "+status+")");
+                }
+                if(status>=400&&status<500&&status!=401&&status!=403&&status!=408) throw new InvalidDataException("Server rejected download (HTTP "+status+"); partial file kept.");
                 if (status == 401 || status == 403) throw new InvalidDataException("The link expired or access was refused (HTTP 401/403). The partial file was kept. Use Replace expired link.");
                 if (status < 200 || status >= 300) throw new IOException("HTTP " + status);
                 BrowserSessionPolicy.ValidateResponse(response.ResponseUri, response.ContentType);
@@ -188,6 +205,12 @@ namespace Baran {
                 if (encoding.Length > 0 && !encoding.Equals("identity", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The server returned an encoded representation; byte ranges cannot be verified. The partial file was kept.");
                 if ((ranged && (status != 206 || response.Headers["Content-Range"] != "bytes " + start + "-" + (end-1) + "/" + J.Num(meta, "size") || response.Headers["ETag"] != etag)) || (!ranged && status != 200) || (!String.IsNullOrEmpty(etag) && !String.IsNullOrEmpty(response.Headers["ETag"]) && etag != response.Headers["ETag"])) throw new InvalidDataException("The server changed the file, omitted its validator or rejected its range. The partial file was kept.");
                 if (J.Num(meta, "size") > 0 && response.ContentLength >= 0 && response.ContentLength != end - start) throw new InvalidDataException("Response length differs from the requested bytes. The partial file was kept.");
+                string announced = IntegrityDigest.WholeSha256(status,response.Headers);
+                if(announced.Length>0) lock(gate) {
+                  string previous=J.Str(meta,"serverSha256");
+                  if(previous.Length>0&&previous!=announced) throw new InvalidDataException("Server's whole-file SHA-256 changed; partial file kept.");
+                  meta["serverSha256"]=announced;
+                }
                 using (var output = new FileStream(part, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 1, true))
                 using (var input = response.GetResponseStream()) {
                   output.Position = start; var buffer = new byte[65536];
@@ -239,8 +262,8 @@ namespace Baran {
       }
       bool sizeVerified = J.Bool(meta, "sizeVerified", J.Bool(meta, "resumable"));
       patch(task, J.Obj("sizeVerified", sizeVerified));
-      string expected = J.Str(task.Data, "expectedSha256");
-      if (expected.Length > 0) {
+      string expected = J.Str(task.Data, "expectedSha256"), serverDigest = J.Str(meta,"serverSha256");
+      if (expected.Length > 0 || serverDigest.Length > 0) {
         patch(task, J.Obj("status", "verifying", "speed", 0, "eta", 0, "connections", 0));
         using (var sha = SHA256.Create()) using (var file = new FileStream(part, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true)) {
           var bytes = new byte[65536]; int count;
@@ -248,7 +271,9 @@ namespace Baran {
           sha.TransformFinalBlock(new byte[0], 0, 0);
           string actual = BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
           patch(task, J.Obj("checksum", actual));
-          if (!String.Equals(actual, expected, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("SHA-256 mismatch. The partial file was preserved and was not published as a completed download.");
+          if(serverDigest.Length>0) patch(task,J.Obj("sourceSha256",serverDigest,"sourceChecksumVerified",String.Equals(actual,serverDigest,StringComparison.OrdinalIgnoreCase)));
+          if (expected.Length>0&&!String.Equals(actual, expected, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("SHA-256 mismatch. The partial file was preserved and was not published as a completed download.");
+          if(serverDigest.Length>0&&!String.Equals(actual,serverDigest,StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Server SHA-256 mismatch. The partial file was preserved and was not published as a completed download.");
         }
       }
       if (ArchiveIntegrity.IsArchive(final)) {
@@ -259,7 +284,9 @@ namespace Baran {
       }
       token.ThrowIfCancellationRequested();
       if (File.Exists(final)) throw new IOException("A file with this destination already exists; the partial download was preserved");
+      string mark=InternetMark.Apply(part);
       File.Move(part, final); File.Delete(sidecar);
+      patch(task,J.Obj("webMarkStatus",mark));
       patch(task, J.Obj("status", "completed", "downloaded", J.Num(meta, "size"), "size", J.Num(meta, "size"), "speed", 0, "eta", 0, "connections", 0, "completedAt", J.Now()));
     }
     public async Task<Dictionary<string, object>> Replace(DownloadRecord task, string input) {
@@ -267,11 +294,11 @@ namespace Baran {
       string sidecar = path + ".pulse-meta", part = path + ".pulse-part";
       var meta = J.Map(J.Decode(File.ReadAllText(sidecar))); string etag = J.Str(meta, "etag");
       if (!J.Bool(meta, "resumable") || Saved(meta) <= 0 || !System.Text.RegularExpressions.Regex.IsMatch(etag, "^\"[^\"\\r\\n]*\"$")) throw new Exception("Safe replacement requires a saved partial file and the original server's strong ETag");
-      bool crossOrigin = new Uri(J.Str(task.Data, "url")).GetLeftPart(UriPartial.Authority) != new Uri(url).GetLeftPart(UriPartial.Authority);
-      var headers = NativeNetwork.Headers(J.Get(task.Data, "headers"));
-      foreach (string key in headers.Keys.ToArray()) if (System.Text.RegularExpressions.Regex.IsMatch(key, "^(range|if-range|host)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) || (crossOrigin && System.Text.RegularExpressions.Regex.IsMatch(key, "^(authorization|cookie|proxy-authorization|referer)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))) headers.Remove(key);
+      var headers = NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),url,NativeNetwork.Headers(J.Get(task.Data,"headers")));
+      foreach(string key in headers.Keys.ToArray()) if(System.Text.RegularExpressions.Regex.IsMatch(key,"^(range|if-range|host)$",System.Text.RegularExpressions.RegexOptions.IgnoreCase)) headers.Remove(key);
       var probe = await network.Probe(url, headers.ToDictionary(p => p.Key, p => (object)p.Value)).ConfigureAwait(false);
       if (J.Num(probe, "size") != J.Num(meta, "size") || J.Str(probe, "etag") != etag || !J.Bool(probe, "resumable")) throw new Exception("The new URL is not the same resumable file. The old partial file was kept.");
+      if(J.Str(meta,"serverSha256").Length>0&&J.Str(probe,"serverSha256").Length>0&&J.Str(meta,"serverSha256")!=J.Str(probe,"serverSha256")) throw new InvalidDataException("Replacement source digest differs; old partial kept.");
       using (var file = File.OpenRead(part))
       using (var cancel = new CancellationTokenSource(45000)) {
         foreach (object segment in J.List(J.Get(meta, "segments"))) {
@@ -279,7 +306,8 @@ namespace Baran {
           if (start < 0 || position < start || position > end || end > J.Num(meta, "size")) throw new Exception("Invalid saved segment");
           int count = (int)Math.Min(8192, position - start); if (count == 0) continue;
           foreach (long offset in new [] { start, position - count }.Distinct()) {
-            using (var response = await network.Open(J.Str(probe, "finalUrl"), headers, cancel.Token, offset, offset + count - 1).ConfigureAwait(false))
+            using (await network.Budget.Enter(J.Str(probe,"finalUrl"),cancel.Token).ConfigureAwait(false))
+            using (var response = await network.Open(J.Str(probe, "finalUrl"), NativeNetwork.ScopedHeaders(url,J.Str(probe,"finalUrl"),headers), cancel.Token, offset, offset + count - 1, false).ConfigureAwait(false))
             using (cancel.Token.Register(response.Close)) {
               if ((int)response.StatusCode != 206 || response.Headers["ETag"] != etag || response.Headers["Content-Range"] != "bytes " + offset + "-" + (offset + count - 1) + "/" + J.Num(meta, "size")) throw new Exception("The server did not confirm the requested range");
               byte[] remote = await NativeNetwork.Read(response.GetResponseStream(), count, cancel.Token).ConfigureAwait(false);

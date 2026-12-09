@@ -116,7 +116,7 @@
   },
   "status_legend": {
     "candidate-ci-passed": "prior candidate commit aa470833 passed CI, installed acceptance open",
-    "candidate-source": "new candidate implementation, no CI result yet",
+    "candidate-source": "New implementation or partial implementation evidence; completion criteria remain open until CI and applicable installed tests.",
     "partial": "existing capability with gaps",
     "planned": "backlog, not implemented"
   },
@@ -187,8 +187,9 @@
         "crates/engine/src/download.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "candidate-source",
-      "acceptance_fa": "EOF کوتاه رد، EOF قابل تأیید پذیرفته، غیرقابل تأیید علامت‌گذاری، لینک یکبارمصرف بدون ادعای صحت"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "EOF کوتاه رد، EOF قابل تأیید پذیرفته، غیرقابل تأیید علامت‌گذاری، لینک یکبارمصرف بدون ادعای صحت",
+      "evidence": "e6837af7: native Windows 48239006588, validation 48239006594, Gitleaks 48239006712; real archive codec/multipart acceptance remains."
     },
     {
       "id": "I03",
@@ -201,8 +202,9 @@
         "crates/app/src/archtest.rs"
       ],
       "baran_target": "native/ArchiveIntegrity.cs",
-      "status": "candidate-source",
-      "acceptance_fa": "تست واقعی RAR/ZIP/7z سالم و خراب، توقف امن، نبود ابزار و رمزدار و سقف حجم صریح؛ fixture فرایند کافی نیست"
+      "status": "candidate-ci-passed",
+      "acceptance_fa": "تست واقعی RAR/ZIP/7z سالم و خراب، توقف امن، نبود ابزار و رمزدار و سقف حجم صریح؛ fixture فرایند کافی نیست",
+      "evidence": "e6837af7: native Windows 48239006588, validation 48239006594, Gitleaks 48239006712; real archive codec/multipart acceptance remains."
     },
     {
       "id": "I04",
@@ -229,8 +231,9 @@
         "crates/engine/src/hub.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "partial",
-      "acceptance_fa": "هش معتبر ناشر الزام‌آور؛ هش سرور با منشأ مشخص؛ MD5 فقط بررسی تصادفی؛ هش پاسخ Range به کل فایل تعمیم داده نشود"
+      "status": "candidate-source",
+      "acceptance_fa": "هش معتبر ناشر الزام‌آور؛ هش سرور با منشأ مشخص؛ MD5 فقط بررسی تصادفی؛ هش پاسخ Range به کل فایل تعمیم داده نشود",
+      "evidence": "Whole SHA-256 Repr-Digest, full 200 Content-Digest/legacy Digest; range payload digest is not treated as full-file; other algorithms and published checksum discovery pending."
     },
     {
       "id": "I06",
@@ -244,8 +247,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Json.cs",
-      "status": "partial",
-      "acceptance_fa": "flush پایدار پیش از ثبت offset، قطع هنگام write/save/rename، خراب شدن metadata، از دست رفتن staging، سازگاری .pulse-part"
+      "status": "candidate-source",
+      "acceptance_fa": "flush پایدار پیش از ثبت offset، قطع هنگام write/save/rename، خراب شدن metadata، از دست رفتن staging، سازگاری .pulse-part",
+      "evidence": "File data flush precedes durable offset checkpoint; atomic JSON temp flush. Sudden power-cut and legacy checkpoint migration acceptance pending."
     },
     {
       "id": "I07",
@@ -258,8 +262,9 @@
         "changes/665-a-save-cut-short-by-a-crash-or.md"
       ],
       "baran_target": "native/Settings.cs;native/Json.cs",
-      "status": "planned",
-      "acceptance_fa": "بازیابی نسل پشتیبان، هیچ فایل ناشناس حذف نشود، migration و rollback"
+      "status": "candidate-source",
+      "acceptance_fa": "بازیابی نسل پشتیبان، هیچ فایل ناشناس حذف نشود، migration و rollback",
+      "evidence": "One rolling valid prior generation, preserved corrupted primary and pause on recovery; additional generations and recovery UX pending."
     },
     {
       "id": "I08",
@@ -272,8 +277,9 @@
         "M:crates/engine/src/hosts.rs"
       ],
       "baran_target": "native/Network.cs;native/Core.cs",
-      "status": "planned",
-      "acceptance_fa": "429/503 و 403 فقط وقتی برخی درخواست‌ها سالم‌اند؛ سهمیهٔ سراسری همه وظایف، host cap decay، حد retry"
+      "status": "candidate-source",
+      "acceptance_fa": "429/503 و 403 فقط وقتی برخی درخواست‌ها سالم‌اند؛ سهمیهٔ سراسری همه وظایف، host cap decay، حد retry",
+      "evidence": "FIFO per-origin admission across direct downloads/probes, adaptive cap on explicit 429/503, Retry-After; cross-route/mirror and transport-wide limits pending."
     },
     {
       "id": "I09",
@@ -286,8 +292,9 @@
         "M:crates/engine/src/disk.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "partial",
-      "acceptance_fa": "دیسک پر، دو دانلود هم‌نام، دسترسی denied، دیسک جداشده، عدم overwrite"
+      "status": "candidate-source",
+      "acceptance_fa": "دیسک پر، دو دانلود هم‌نام، دسترسی denied، دیسک جداشده، عدم overwrite",
+      "evidence": "Destination space precheck and stale-sidecar collision preservation; simultaneous reservations and disk-full fixture pending."
     },
     {
       "id": "I10",
@@ -315,8 +322,9 @@
         "M:crates/engine/tests/fault.rs"
       ],
       "baran_target": "tests/native.integration.mjs",
-      "status": "partial",
-      "acceptance_fa": "قطع، مکث، crash، overlap، چند worker، محتوای خراب با طول درست؛ oracle هش نهایی"
+      "status": "candidate-source",
+      "acceptance_fa": "قطع، مکث، crash، overlap، چند worker، محتوای خراب با طول درست؛ oracle هش نهایی",
+      "evidence": "Nonrepeating deterministic payload and focused queue/digest/redirect tests; comprehensive chaos harness pending."
     },
     {
       "id": "I12",
@@ -330,8 +338,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/Network.cs;native/Settings.cs",
-      "status": "planned",
-      "acceptance_fa": "Cookie/Authorization هرگز به origin دیگر، DPAPI برای دادهٔ حساس، URL امضاشده در لاگ redact، مرور state قدیمی"
+      "status": "candidate-source",
+      "acceptance_fa": "Cookie/Authorization هرگز به origin دیگر، DPAPI برای دادهٔ حساس، URL امضاشده در لاگ redact، مرور state قدیمی",
+      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending."
     },
     {
       "id": "I13",
@@ -343,8 +352,9 @@
         "crates/app/src/webmark.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Media.cs;native/Torrents.cs",
-      "status": "planned",
-      "acceptance_fa": "Zone.Identifier در NTFS، بدون credential/URL token، عدم ادعای آنتی‌ویروس، احترام Group Policy"
+      "status": "candidate-source",
+      "acceptance_fa": "Zone.Identifier در NTFS، بدون credential/URL token، عدم ادعای آنتی‌ویروس، احترام Group Policy",
+      "evidence": "Direct HTTP Mark of the Web; no signed URLs in ADS, honors attachment policy; media/torrent/extraction coverage pending."
     },
     {
       "id": "I14",

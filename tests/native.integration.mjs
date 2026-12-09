@@ -21,12 +21,39 @@ const compiled = spawnSync(`${process.env.WINDIR}\\Microsoft.NET\\Framework64\\v
 assert.equal(compiled.status, 0, compiled.stdout + compiled.stderr)
 await writeFile(join(fixtureDirectory, 'gallery-dl.exe'), await readFile(mediaFixture))
 const payload = Buffer.alloc(256 * 1024)
-const multiPayload = Buffer.alloc(2 * 1024 * 1024, 91)
+const multiPayload = Buffer.alloc(2 * 1024 * 1024)
+let seeded = 0x125ad73b; for(let i=0;i<multiPayload.length;i++){seeded ^= seeded<<13;seeded ^= seeded>>>17;seeded ^= seeded<<5;multiPayload[i]=seeded&255}
 for (let i = 0; i < payload.length; i++) payload[i] = (i * 31 + i % 251) % 256
 const requests = []
-let remoteTorrentMetadata
+let remoteTorrentMetadata, origin, redirectReceived = [], budgetActive=0, budgetPeak=0, refusedAt=0, retriedAt=0;
+const redirectTarget=createServer((req,res)=>{redirectReceived.push(req.headers);res.writeHead(200,{'Content-Length':payload.length,'Content-Type':'application/octet-stream'});res.end(payload)})
+await new Promise(done=>redirectTarget.listen(0,'127.0.0.1',done))
+const otherOrigin=`http://127.0.0.1:${redirectTarget.address().port}`;
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'] })
+  if(url.pathname==='/redirect-private'){res.writeHead(302,{Location:otherOrigin+'/file'});res.end();return}
+  if(url.pathname.startsWith('/budget-')){
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:multiPayload.length-1;
+    if(url.pathname==='/budget-rate'&&end!==0&&!refusedAt){refusedAt=Date.now();res.writeHead(429,{'Retry-After':'1'});res.end();return}
+    if(url.pathname==='/budget-rate'&&end!==0&&!retriedAt)retriedAt=Date.now();
+    const headers={ETag:'"budget-fixture"','Content-Length':end-start+1};
+    if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+multiPayload.length;
+    budgetActive++;budgetPeak=Math.max(budgetPeak,budgetActive);
+    let counted=true;const release=()=>{if(counted){counted=false;budgetActive--}};
+    res.on('finish',release);res.on('close',release);
+    res.writeHead(match?206:200,headers);setTimeout(()=>res.end(multiPayload.subarray(start,end+1)),120);return
+  }
+  if(url.pathname.startsWith('/server-digest-')){
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:payload.length-1;
+    const hash=createHash('sha256').update(url.pathname.endsWith('bad')?Buffer.from('different'):payload).digest('base64');
+    const headers={ETag:'"digest-fixture"','Content-Length':end-start+1};
+    if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+payload.length;
+    if(url.pathname.endsWith('range-only'))headers['Content-Digest']='sha-256=:'+createHash('sha256').update(payload.subarray(start,end+1)).digest('base64')+':';
+    else headers['Repr-Digest']='sha-256=:'+hash+':';
+    res.writeHead(match?206:200,headers);res.end(payload.subarray(start,end+1));return
+  }
   if (url.pathname === '/opaque-verification-download') {
     const text = 'google-site-verification: google-fixture.html';
     res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Disposition': 'attachment; filename="google-fixture.html"', 'Content-Length': Buffer.byteLength(text) }); res.end(text); return;
@@ -90,7 +117,7 @@ const server = createServer((req, res) => {
   res.end(body.subarray(start, end + 1))
 })
 await new Promise(done => server.listen(0, '127.0.0.1', done))
-const origin = `http://127.0.0.1:${server.address().port}`
+origin = `http://127.0.0.1:${server.address().port}`
 let proxied = 0
 const proxy = createServer((req, res) => {
   proxied++
@@ -283,6 +310,30 @@ try {
   assert.equal((await waitTask(noTool.id)).archiveVerification,'unverified_missing_tool')
   await invoke('updateSettings',{archiveToolPath:''})
   console.log('PASS native: archive-verdict process fixture, damaged staging preserved, missing tool/password/multipart explicit')
+  const redirected=await invoke('addDownload',{url:origin+'/redirect-private',kind:'http',fileName:'redirect-safe.bin',headers:{'X-Fixture-Secret':'local-test-only','Cookie':'fixture=private','Authorization':'Bearer fixture-only','Referer':origin+'/private'}});
+  assert.deepEqual(await readFile((await waitTask(redirected.id)).filePath),payload);
+  assert.ok(redirectReceived.length>=2);
+  assert.ok(redirectReceived.every(h=>!h['x-fixture-secret']&&!h.cookie&&!h.authorization&&!h.referer),'cross-origin probe and body must not leak headers');
+  console.log('PASS native: redirect origin scoping strips sensitive/custom headers for probe and transfer')
+  await invoke('updateSettings',{hostMaxConnections:2,maxConcurrent:5});
+  const bounded=[]; for(let i=0;i<5;i++)bounded.push(await invoke('addDownload',{url:origin+'/budget-'+i,kind:'http',fileName:'budget-'+i+'.bin',connections:4}));
+  for(const item of bounded)assert.deepEqual(await readFile((await waitTask(item.id,'completed',25000)).filePath),multiPayload)
+  assert.ok(budgetPeak<=2,'shared host connection budget, including probes, must not be exceeded: '+budgetPeak)
+  const rate=await invoke('addDownload',{url:origin+'/budget-rate',kind:'http',fileName:'budget-rate.bin',connections:4})
+  assert.deepEqual(await readFile((await waitTask(rate.id,'completed',25000)).filePath),multiPayload)
+  assert.ok(refusedAt>0&&retriedAt-refusedAt>=950,'Retry-After must be respected')
+  await invoke('updateSettings',{hostMaxConnections:16,maxConcurrent:2})
+  console.log('PASS native: five jobs share the host budget; 429 backoff preserves exact bytes')
+  // Each hash is computed independently from the expected fixture bytes.
+  const announced=await invoke('addDownload',{url:origin+'/server-digest-good',kind:'http',fileName:'server-digest-good.bin'})
+  const announcedDone=await waitTask(announced.id);assert.equal(announcedDone.sourceChecksumVerified,true);assert.equal(announcedDone.sourceSha256,createHash('sha256').update(payload).digest('hex'))
+  assert.ok(['marked','policy_disabled','unavailable'].includes(announcedDone.webMarkStatus))
+  if(announcedDone.webMarkStatus==='marked')assert.match(await readFile(announcedDone.filePath+':Zone.Identifier','utf8'),/ZoneId=3/)
+  const badDigest=await invoke('addDownload',{url:origin+'/server-digest-bad',kind:'http',fileName:'server-digest-bad.bin'})
+  const badDigestDone=await waitTask(badDigest.id,'error');assert.match(badDigestDone.error,/Server SHA-256 mismatch/);assert.equal(badDigestDone.sourceChecksumVerified,false);await assert.rejects(stat(badDigestDone.filePath),{code:'ENOENT'});
+  const onlyRange=await invoke('addDownload',{url:origin+'/server-digest-range-only',kind:'http',fileName:'range-digest.bin'})
+  const onlyRangeDone=await waitTask(onlyRange.id);assert.equal(onlyRangeDone.sourceChecksumVerified,undefined);assert.deepEqual(await readFile(onlyRangeDone.filePath),payload)
+  console.log('PASS native: whole representation digest, mismatch retained, range-only digest not promoted, Windows provenance outcome')
   await invoke('updateSettings', { proxyMode: 'manual', proxy: `http://127.0.0.1:${proxy.address().port}` })
   const proxyProbe = await invoke('probe', `http://baran-proxy-test.invalid:${server.address().port}/proxy`)
   assert.equal(proxyProbe.size, payload.length); assert.ok(proxied > 0, 'manual proxy must receive the request')
@@ -400,6 +451,7 @@ try {
   console.log('PASS native: scheduled HTTP torrent metadata respects time and web proxy before the local torrent engine starts')
 } finally {
   child.stdin.end(); const code = await Promise.race([exited, new Promise(done => setTimeout(() => { child.kill(); done(-1) }, 10000).unref())])
+  redirectTarget.closeAllConnections(); await new Promise(done=>redirectTarget.close(done));
   server.closeAllConnections(); await new Promise(done => server.close(done))
   proxy.closeAllConnections(); await new Promise(done => proxy.close(done))
   for (const socket of socksSockets) socket.destroy(); await new Promise(done => socks.close(done))

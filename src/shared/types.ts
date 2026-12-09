@@ -31,6 +31,7 @@ export interface Settings {
   downloadDir: string
   maxConcurrent: number
   connections: number
+  hostMaxConnections?: number
   globalSpeedLimit: number
   torrentDownloadLimit: number
   torrentUploadLimit: number
@@ -177,6 +178,9 @@ export interface DownloadTask {
   /** Size evidence, distinct from a cryptographic checksum. */
   sizeVerified?: boolean
   archiveVerification?: string
+  sourceSha256?: string
+  sourceChecksumVerified?: boolean
+  webMarkStatus?: string
   speedLimit?: number
   closeProgressOnComplete?: boolean
   order: number

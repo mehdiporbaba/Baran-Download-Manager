@@ -19,10 +19,11 @@ namespace Baran {
     readonly StateStore store;
     readonly Dictionary<string, ProxyTunnel> tunnels = new Dictionary<string, ProxyTunnel>();
     public readonly VpnBinding Vpn;
+    public readonly HostBudget Budget;
     readonly object routing = new object();
     readonly List<WeakReference> requests = new List<WeakReference>();
     public NativeNetwork(StateStore state) {
-      store = state; Vpn = new VpnBinding(state);
+      store = state; Vpn = new VpnBinding(state); Budget = new HostBudget(() => (int)J.Num(store.Settings,"hostMaxConnections",16));
       ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
       ServicePointManager.DefaultConnectionLimit = 64;
     }
@@ -60,10 +61,39 @@ namespace Baran {
         requests.RemoveAll(entry => !entry.IsAlive); requests.Add(new WeakReference(request)); return request;
       }
     }
+    public static IDictionary<string,string> ScopedHeaders(string from,string to,IDictionary<string,string> headers) {
+      var safe = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+      if(headers==null) return safe;
+      bool same = HostBudget.Origin(from).Equals(HostBudget.Origin(to),StringComparison.OrdinalIgnoreCase);
+      foreach(var entry in headers)
+        if(same || new [] {"user-agent","accept","accept-language"}.Contains(entry.Key.ToLowerInvariant())) safe[entry.Key]=entry.Value;
+      return safe;
+    }
     public async Task<HttpWebResponse> Open(string input, IDictionary<string, string> headers, CancellationToken token, long? start = null, long? end = null, bool redirects = true) {
-      var uri = J.Url(input);
+      string current=J.Url(input).AbsoluteUri;
+      var scoped=ScopedHeaders(current,current,headers);
+      for(int hops=0;;hops++) {
+        token.ThrowIfCancellationRequested();
+        var response=await OpenOnce(current,scoped,token,start,end).ConfigureAwait(false);
+        int status=(int)response.StatusCode;
+        if(!redirects || !new [] {301,302,303,307,308}.Contains(status)) return response;
+        using(response) {
+          if(hops>=8) throw new InvalidDataException("Too many HTTP redirects");
+          string location=response.Headers["Location"];
+          Uri next;
+          if(String.IsNullOrEmpty(location)||!Uri.TryCreate(J.Url(current),location,out next)) throw new InvalidDataException("Invalid redirect address");
+          next=J.Url(next.AbsoluteUri);
+          if(J.Url(current).Scheme=="https"&&next.Scheme!="https") throw new InvalidDataException("HTTPS redirect downgrade refused");
+          // Never forward cookies, authorization, custom API keys, referers or
+          // origin-specific validators to a different origin, including a port change.
+          scoped=ScopedHeaders(current,next.AbsoluteUri,scoped); current=next.AbsoluteUri;
+        }
+      }
+    }
+    async Task<HttpWebResponse> OpenOnce(string input, IDictionary<string,string> headers, CancellationToken token,long? start,long? end) {
+      var uri=J.Url(input);
       var request = Request(uri.AbsoluteUri);
-      request.Method = "GET"; request.AllowAutoRedirect = redirects; request.MaximumAutomaticRedirections = 8;
+      request.Method = "GET"; request.AllowAutoRedirect = false;
       request.AutomaticDecompression = DecompressionMethods.None;
       request.UserAgent = J.Str(store.Settings, "userAgent");
       request.Accept = "*/*"; request.Headers["Accept-Encoding"] = "identity";
@@ -98,10 +128,16 @@ namespace Baran {
         return output.ToArray();
       }
     }
-    public async Task<Dictionary<string, object>> Probe(string url, object headers = null) {
-      using (var cancel = new CancellationTokenSource(30000))
-      using (var response = await Open(url, Headers(headers), cancel.Token, 0, 0).ConfigureAwait(false)) {
+    public async Task<Dictionary<string, object>> Probe(string url, object headers = null, CancellationToken token = default(CancellationToken)) {
+      for(int attempt=0;;attempt++) {
+      using (await Budget.Enter(url,token).ConfigureAwait(false))
+      using (var response = await Open(url, Headers(headers), token, 0, 0).ConfigureAwait(false)) {
         int status = (int)response.StatusCode;
+        if(status==429||status==503) {
+          Budget.Refused(url,response.Headers["Retry-After"]);
+          if(attempt<2) continue;
+          throw new InvalidDataException("Server busy during probe (HTTP "+status+"); retry later");
+        }
         if (status != 200 && status != 206) throw new Exception("HTTP " + status + " " + response.StatusDescription);
         BrowserSessionPolicy.ValidateResponse(response.ResponseUri, response.ContentType);
         long size = response.ContentLength;
@@ -121,8 +157,9 @@ namespace Baran {
         else if (plain.Success) name = plain.Groups[1].Value;
         return J.Obj("url", url, "finalUrl", response.ResponseUri.AbsoluteUri, "fileName", J.SafeName(Uri.UnescapeDataString(name)),
           "size", Math.Max(0, size), "resumable", status == 206, "contentType", response.ContentType,
-          "etag", response.Headers["ETag"], "lastModified", response.Headers["Last-Modified"],
+          "etag", response.Headers["ETag"], "lastModified", response.Headers["Last-Modified"], "serverSha256", IntegrityDigest.WholeSha256(status,response.Headers),
           "headers", J.Obj("content-type", response.ContentType));
+      }
       }
     }
     public async Task<string> GithubText(string url, object headers) {

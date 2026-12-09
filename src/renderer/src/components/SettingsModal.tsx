@@ -212,6 +212,9 @@ export function SettingsModal(): React.JSX.Element {
                 </Group>
               </div>
 
+              {window.pulse.connected && system?.platform === 'win32' && <Group title={fa ? 'سقف مشترک اتصال‌های هر سرور' : 'Shared HTTP connections per server'} hint={fa ? 'بین همه دانلودهای مستقیم مشترک؛ هنگام خطای 429/503 خودکار کاهش می‌یابد.' : 'Shared across direct HTTP downloads; automatically reduced on 429/503.'}>
+                <Stepper value={merged.hostMaxConnections ?? 16} min={1} max={64} onChange={v=>set('hostMaxConnections',v)} />
+              </Group>}
               <div className="divide-y divide-line/60 overflow-hidden rounded-xl border border-line">
                 {window.pulse.openProgressWindow && <ToggleRow title={fa ? 'پنجرهٔ مستقل هنگام شروع دانلود' : 'Open a window when a download starts'} hint={fa ? 'بستن پنجره دانلود را متوقف نمی‌کند؛ با دوبارکلیک روی ردیف دانلود دوباره باز می‌شود.' : 'Closing it keeps the download running. Double-click a download row to reopen it.'} checked={merged.showProgressWindow !== false} onChange={value => set('showProgressWindow', value)} />}
                 <ToggleRow title={fa ? 'منو همیشه باز بماند' : 'Keep navigation menu open'} hint={fa ? 'در حالت خاموش، منو با آیکون سه‌خط باز می‌شود و پس از ۱۵ ثانیه حضور نداشتن نشانگر یا فوکوس در آن بسته می‌شود.' : 'Otherwise, open it with the menu icon; it closes after 15 seconds without the pointer or keyboard focus inside.'} checked={merged.sidebarAlwaysOpen} onChange={value => set('sidebarAlwaysOpen', value)} />

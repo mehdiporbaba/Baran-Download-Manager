@@ -4,6 +4,9 @@ export function integrityNotices(task: DownloadTask, lang: string): string[] {
   const fa = lang === 'fa'
   const result: string[] = []
   if (task.status === 'completed' && task.sizeVerified === false) result.push(fa ? 'حجم منبع تأیید نشد' : 'Source size unconfirmed')
+  if (task.sourceChecksumVerified === true) result.push(fa ? 'SHA-256 اعلام‌شده سرور مطابق است' : 'Server SHA-256 matched')
+  if (task.sourceChecksumVerified === false) result.push(fa ? 'SHA-256 سرور مطابقت ندارد' : 'Server SHA-256 mismatch')
+  if (task.webMarkStatus === 'unavailable') result.push(fa ? 'ثبت نشان منشأ اینترنت ممکن نبود' : 'Internet provenance mark unavailable')
   const labels: Record<string, [string,string]> = {
     verified: ['سلامت ساختار آرشیو بررسی شد', 'Archive tested'],
     damaged: ['آرشیو معیوب؛ فایل موقت حفظ شد', 'Damaged archive; partial kept'],

@@ -47,13 +47,14 @@ namespace Baran {
       }
       return result.Append('\\', slashes * 2).Append('"').ToString();
     }
-    public static void Atomic(string path, object value) {
+    public static void Atomic(string path, object value, string backup = null) {
       Directory.CreateDirectory(Path.GetDirectoryName(path));
       string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-      File.WriteAllText(temp, Encode(value), new UTF8Encoding(false));
       try {
+        byte[] bytes = new UTF8Encoding(false).GetBytes(Encode(value));
+        using(var output = new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) { output.Write(bytes,0,bytes.Length); output.Flush(true); }
         for (int n = 0; ; n++) {
-          try { if (File.Exists(path)) File.Replace(temp, path, null); else File.Move(temp, path); break; }
+          try { if (File.Exists(path)) File.Replace(temp, path, backup); else File.Move(temp, path); break; }
           catch (IOException) { if (n >= 5) throw; System.Threading.Thread.Sleep(20 * (1 << n)); }
         }
       } finally { if (File.Exists(temp)) File.Delete(temp); }
