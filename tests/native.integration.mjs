@@ -26,6 +26,8 @@ let seeded = 0x125ad73b; for(let i=0;i<multiPayload.length;i++){seeded ^= seeded
 for (let i = 0; i < payload.length; i++) payload[i] = (i * 31 + i % 251) % 256
 const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
 const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
+const planPayload=Buffer.alloc(20*1024*1024);for(let i=0;i<planPayload.length;i++){seeded^=seeded<<13;seeded^=seeded>>>17;seeded^=seeded<<5;planPayload[i]=seeded&255}
+let stalledOnce=false;
 const requests = []
 let remoteTorrentMetadata, origin, redirectReceived = [], budgetActive=0, budgetPeak=0, refusedAt=0, retriedAt=0;
 const redirectTarget=createServer((req,res)=>{redirectReceived.push(req.headers);res.writeHead(200,{'Content-Length':payload.length,'Content-Type':'application/octet-stream'});res.end(payload)})
@@ -76,6 +78,21 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Disposition': 'attachment; filename="google-fixture.html"', 'Content-Length': Buffer.byteLength(text) }); res.end(text); return;
   }
   if (url.pathname==='/html-disguised.zip' || url.pathname==='/allowed.html') { const html='<html><body>Authorized page fixture</body></html>';res.writeHead(200,{'Content-Type':'text/html','Content-Length':Buffer.byteLength(html)});res.end(html);return }
+  if(url.pathname==='/work-queue'||url.pathname==='/split-tail'||url.pathname==='/recover-stall'){
+    const body=url.pathname==='/recover-stall'?multiPayload:planPayload;
+    const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:body.length-1;
+    const headers={ETag:'"work-queue-fixture"','Content-Length':end-start+1};
+    if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+body.length;
+    res.writeHead(match?206:200,headers);
+    if(url.pathname==='/recover-stall'&&end!==0&&!stalledOnce){stalledOnce=true;res.flushHeaders();res.write(body.subarray(start,start+8192));return;}
+    if(url.pathname==='/split-tail'&&start===0&&end>0){
+      let cursor=start;
+      const send=()=>{if(res.destroyed)return;if(cursor>end){res.end();return}const next=Math.min(end+1,cursor+65536);const slice=body.subarray(cursor,next);cursor=next;if(res.write(slice))setTimeout(send,40);else res.once('drain',()=>setTimeout(send,40))};
+      send();return;
+    }
+    res.end(body.subarray(start,end+1));return;
+  }
   if (url.pathname === '/stall-body') {
     const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '')
     const start = range ? +range[1] : 0, end = range ? +range[2] : payload.length-1
@@ -254,6 +271,7 @@ try {
   await invoke('replaceUrl', 'legacy', `${origin}/fresh?token=new`)
   const updated = JSON.parse(await readFile(`${partialPath}.pulse-meta`, 'utf8'))
   assert.equal(updated.segments[0].position, 65536); assert.equal(updated.segments[1].position, 163840)
+  assert.ok(updated._baranPrivate&&!JSON.stringify(updated).includes('token=new'),'signed final URL encrypted in partial state')
   requests.length = 0; await invoke('resumeTask', 'legacy'); await waitTask('legacy')
   assert.deepEqual(await readFile(partialPath), payload)
   assert.ok(requests.some(req => req.range === 'bytes=65536-131071'))
@@ -266,8 +284,9 @@ try {
   const persisted = JSON.parse(await readFile(join(profile, 'pulse-state.json'), 'utf8')); assert.equal(persisted.settings.sidebarAlwaysOpen, true)
   console.log('PASS native: scheduled jobs do not connect early, complete correctly and persist pinned navigation and independent torrent limits')
   assert.equal(await invoke('linksImport', 'https://example.com/file?sig=a%2Bb#x\nhttps://example.com/file?sig=a%2Bb#y\nfile:///C:/secret'), 1)
-  assert.ok(JSON.parse(await readFile(join(profile, 'baran-inbox.json'), 'utf8')).links.some(link => link.url === 'https://example.com/file?sig=a%2Bb'), 'acknowledged imports must already be durable')
-  const links = await invoke('linksList'); assert.ok(links.some(link => link.url === 'https://example.com/file?sig=a%2Bb'))
+  const links = await invoke('linksList'); const signedLink=links.find(link => link.url === 'https://example.com/file?sig=a%2Bb'); assert.ok(signedLink)
+  const diskInbox=await readFile(join(profile,'baran-inbox.json'),'utf8');const savedSigned=JSON.parse(diskInbox).links.find(link=>link.id===signedLink.id)
+  assert.ok(savedSigned&&typeof savedSigned._baranPrivate==='string'&&savedSigned._baranPrivate.length>0, 'acknowledged signed imports must already be durable as protected records');assert.ok(!diskInbox.includes('sig=a%2Bb'),'signed query must not be persisted in plaintext')
   const scan = await invoke('scanStart', { url: `${origin}/folder/`, depth: 2, maxPages: 10 })
   assert.equal(scan.found, 2); assert.ok(!requests.some(req => req.path.startsWith('/outside/')))
   await invoke('scanStart', { url: `${origin}/folder/redirect/`, depth: 0, maxPages: 3 })
@@ -347,6 +366,29 @@ try {
   assert.ok(redirectReceived.length>=2);
   assert.ok(redirectReceived.every(h=>!h['x-fixture-secret']&&!h.cookie&&!h.authorization&&!h.referer),'cross-origin probe and body must not leak headers');
   console.log('PASS native: redirect origin scoping strips sensitive/custom headers for probe and transfer')
+  await invoke('updateSettings',{githubToken:'local-private-fixture-value'});
+  const protectedState=await readFile(join(profile,'pulse-state.json'),'utf8');
+  assert.equal(JSON.parse(protectedState).version,2);
+  assert.ok(!protectedState.includes('fixture=private')&&!protectedState.includes('local-private-fixture-value')&&!protectedState.includes('token=new'),'protected state cannot contain these plaintext secrets');
+  assert.ok(JSON.parse(protectedState).settings._baranPrivate);
+  const localSnapshot=await invoke('snapshot');
+  assert.equal(localSnapshot.settings.githubToken,'local-private-fixture-value');
+  await invoke('updateSettings',{githubToken:''});
+  const allQueues=[{id:'main',name:'Main',enabled:true,maxActive:10,daysMask:127,startMinute:0,endMinute:0},{id:'test-hold',name:'Fixture',enabled:false,maxActive:1,daysMask:127,startMinute:0,endMinute:0}];
+  await invoke('connected','queueSettings',{queues:allQueues});
+  const held=await invoke('addDownload',{url:origin+'/queue-held',kind:'http',fileName:'queue-held.bin',queueId:'test-hold',priority:3});
+  await new Promise(done=>setTimeout(done,300));
+  assert.equal((await invoke('snapshot')).tasks.find(t=>t.id===held.id).status,'queued');
+  assert.ok(!requests.some(r=>r.path==='/queue-held'),'disabled queue must not contact source');
+  await assert.rejects(invoke('connected','queueSettings',{queues:[allQueues[0]]}),/Move downloads/);
+  const held2=await invoke('addDownload',{url:origin+'/queue-held-second',kind:'http',fileName:'queue-held-second.bin',queueId:'test-hold'});
+  await invoke('connected','queueSettings',{queues:[allQueues[0],{...allQueues[1],enabled:true}]});
+  await waitTask(held.id,'downloading',6000);
+  assert.equal((await invoke('snapshot')).tasks.find(t=>t.id===held2.id).status,'queued','named queue cap is independent of global cap');
+  for(const item of [held,held2])assert.deepEqual(await readFile((await waitTask(item.id,'completed',15000)).filePath),payload);
+  for(const item of [held,held2])await invoke('connected','moveQueue',{id:item.id,queueId:'main',priority:0});
+  await invoke('connected','queueSettings',{queues:[allQueues[0]]});
+  console.log('PASS native: DPAPI-protected request state and independent named queue scheduling')
   await invoke('updateSettings',{hostMaxConnections:2,maxConcurrent:5});
   const bounded=[]; for(let i=0;i<5;i++)bounded.push(await invoke('addDownload',{url:origin+'/budget-'+i,kind:'http',fileName:'budget-'+i+'.bin',connections:4}));
   for(const item of bounded)assert.deepEqual(await readFile((await waitTask(item.id,'completed',25000)).filePath),multiPayload)
@@ -428,6 +470,24 @@ try {
   await invoke('setTaskSpeedLimit',multi.id,0); const multiDone=await waitTask(multi.id)
   assert.deepEqual(await readFile(multiDone.filePath),multiPayload)
   console.log('PASS native: segmented resume discards canceled throttle debt and completes with exact bytes')
+  const work=await invoke('addDownload',{url:origin+'/work-queue',kind:'http',fileName:'work-queue.bin',connections:2});
+  const workDone=await waitTask(work.id,'completed',30000);
+  assert.deepEqual(await readFile(workDone.filePath),planPayload);
+  assert.ok(requests.filter(r=>r.path==='/work-queue'&&r.range!=='bytes=0-0').length>2,'worker count is distinct from block count');
+  await invoke('updateSettings',{bodyIdleSeconds:1});
+  const recovery=await invoke('addDownload',{url:origin+'/recover-stall',kind:'http',fileName:'recover-stall.bin',connections:1});
+  const recovered=await waitTask(recovery.id,'completed',15000);
+  assert.ok(stalledOnce);assert.deepEqual(await readFile(recovered.filePath),multiPayload);
+  assert.ok(requests.some(r=>r.path==='/recover-stall'&&r.range?.startsWith('bytes=8192-')),'resume exact offset after watchdog');
+  await invoke('updateSettings',{bodyIdleSeconds:30});
+  console.log('PASS native: bounded block work queue and stalled-body retry preserve exact file bytes')
+  const split=await invoke('addDownload',{url:origin+'/split-tail',kind:'http',fileName:'split-tail.bin',connections:2});
+  const splitDone=await waitTask(split.id,'completed',30000);
+  assert.deepEqual(await readFile(splitDone.filePath),planPayload);
+  assert.ok(splitDone.segments.length>3,'idle worker must split remaining active tail');
+  for(let i=1;i<splitDone.segments.length;i++)assert.equal(splitDone.segments[i-1].end,splitDone.segments[i].start);
+  assert.ok(splitDone.segments.every(s=>s.position===s.end),'all disjoint split ranges complete');
+  console.log('PASS native: safe active-tail splitting retains exact bytes and contiguous ranges')
   await invoke('updateSettings',{globalSpeedLimit:65536})
   const globalMulti=await invoke('addDownload',{url:`${origin}/multi-limit`,kind:'http',fileName:'global-multi.bin',connections:8})
   await waitTask(globalMulti.id,'downloading'); await new Promise(done=>setTimeout(done,200)); await invoke('pauseTask',globalMulti.id); await invoke('resumeTask',globalMulti.id)
@@ -499,5 +559,6 @@ const restart = spawnSync(resolve('dist/native/Baran Download Manager.exe'), ['-
 assert.equal(restart.status, 0, restart.stderr)
 const restoredInbox = restart.stdout.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)).find(message => message.id === 'restored').result
 assert.ok(restoredInbox.some(link => link.url === 'https://example.com/file?sig=a%2Bb'))
+assert.ok(!(await readFile(join(profile,'baran-inbox.json'),'utf8')).includes('sig=a%2Bb'),'signed inbox URL encrypted on disk')
 assert.ok(restoredInbox.some(link => link.fileName === 'instagram_fixture_2.mp4'))
 console.log('PASS native: acknowledged inbox links and extracted Instagram filenames survive a full process restart')

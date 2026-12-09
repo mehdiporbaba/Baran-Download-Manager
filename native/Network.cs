@@ -20,10 +20,12 @@ namespace Baran {
     readonly Dictionary<string, ProxyTunnel> tunnels = new Dictionary<string, ProxyTunnel>();
     public readonly VpnBinding Vpn;
     public readonly HostBudget Budget;
+    public readonly BondedRoutePool Routes;
+    readonly Dictionary<string,VpnBinding> boundRoutes=new Dictionary<string,VpnBinding>(StringComparer.OrdinalIgnoreCase);
     readonly object routing = new object();
     readonly List<WeakReference> requests = new List<WeakReference>();
     public NativeNetwork(StateStore state) {
-      store = state; Vpn = new VpnBinding(state); Budget = new HostBudget(() => (int)J.Num(store.Settings,"hostMaxConnections",16));
+      store = state; Vpn = new VpnBinding(state); Budget = new HostBudget(() => (int)J.Num(store.Settings,"hostMaxConnections",16)); Routes=new BondedRoutePool(state);
       ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
       ServicePointManager.DefaultConnectionLimit = 64;
     }
@@ -42,6 +44,25 @@ namespace Baran {
         return tunnel.Proxy;
       }
     }
+    IWebProxy RouteProxy(string url,string route) {
+      if(String.IsNullOrEmpty(route))return Proxy(url);
+      if(Vpn.Enabled||J.Str(store.Settings,"proxyMode")!="direct"||!Routes.Selected.Contains(route,StringComparer.OrdinalIgnoreCase))
+        throw new InvalidDataException("The selected download route is no longer authorized");
+      lock(tunnels) {
+        VpnBinding binding;
+        if(!boundRoutes.TryGetValue(route,out binding)){binding=new VpnBinding(store,route);boundRoutes.Add(route,binding);}
+        binding.Ensure();
+        string key="bonded:"+route; ProxyTunnel tunnel;
+        if(!tunnels.TryGetValue(key,out tunnel)){tunnel=new ProxyTunnel(null,binding);tunnels[key]=tunnel;}
+        return tunnel.Proxy;
+      }
+    }
+    void ClearBoundRoutes() {
+      lock(tunnels) {
+        foreach(string key in tunnels.Keys.Where(k=>k.StartsWith("bonded:",StringComparison.Ordinal)).ToArray()) {tunnels[key].Dispose();tunnels.Remove(key);}
+        foreach(var binding in boundRoutes.Values)binding.Dispose();boundRoutes.Clear();
+      }
+    }
     public string MediaProxy(string url) {
       if (!Vpn.Enabled) return store.Proxy(url);
       var proxy = Proxy(url); var address = proxy.GetProxy(J.Url(url));
@@ -51,13 +72,14 @@ namespace Baran {
     public void Configure(Action change) {
       lock (routing) {
         foreach (var entry in requests) { var request = entry.Target as HttpWebRequest; if (request != null) request.Abort(); }
-        requests.Clear(); change();
+        requests.Clear(); change(); ClearBoundRoutes();
       }
     }
-    HttpWebRequest Request(string url) {
+    HttpWebRequest Request(string url,string route = null) {
       lock (routing) {
-        var request = (HttpWebRequest)WebRequest.Create(J.Url(url)); request.Proxy = Proxy(url);
-        request.ConnectionGroupName = "Baran-" + J.Str(store.Settings, "vpnInterfaceId");
+        var request = (HttpWebRequest)WebRequest.Create(J.Url(url)); request.Proxy = RouteProxy(url,route);
+        request.ConnectionGroupName = "Baran-" + J.Str(store.Settings, "vpnInterfaceId") + "-" + (route??"");
+        if(!String.IsNullOrEmpty(route))request.KeepAlive=false;
         requests.RemoveAll(entry => !entry.IsAlive); requests.Add(new WeakReference(request)); return request;
       }
     }
@@ -69,12 +91,12 @@ namespace Baran {
         if(same || new [] {"user-agent","accept","accept-language"}.Contains(entry.Key.ToLowerInvariant())) safe[entry.Key]=entry.Value;
       return safe;
     }
-    public async Task<HttpWebResponse> Open(string input, IDictionary<string, string> headers, CancellationToken token, long? start = null, long? end = null, bool redirects = true) {
+    public async Task<HttpWebResponse> Open(string input, IDictionary<string, string> headers, CancellationToken token, long? start = null, long? end = null, bool redirects = true, string route = null) {
       string current=J.Url(input).AbsoluteUri;
       var scoped=ScopedHeaders(current,current,headers);
       for(int hops=0;;hops++) {
         token.ThrowIfCancellationRequested();
-        var response=await OpenOnce(current,scoped,token,start,end).ConfigureAwait(false);
+        var response=await OpenOnce(current,scoped,token,start,end,route).ConfigureAwait(false);
         int status=(int)response.StatusCode;
         if(!redirects || !new [] {301,302,303,307,308}.Contains(status)) return response;
         using(response) {
@@ -90,9 +112,9 @@ namespace Baran {
         }
       }
     }
-    async Task<HttpWebResponse> OpenOnce(string input, IDictionary<string,string> headers, CancellationToken token,long? start,long? end) {
+    async Task<HttpWebResponse> OpenOnce(string input, IDictionary<string,string> headers, CancellationToken token,long? start,long? end,string route) {
       var uri=J.Url(input);
-      var request = Request(uri.AbsoluteUri);
+      var request = Request(uri.AbsoluteUri,route);
       request.Method = "GET"; request.AllowAutoRedirect = false;
       request.AutomaticDecompression = DecompressionMethods.None;
       request.UserAgent = J.Str(store.Settings, "userAgent");
@@ -128,10 +150,25 @@ namespace Baran {
         return output.ToArray();
       }
     }
-    public async Task<Dictionary<string, object>> Probe(string url, object headers = null, CancellationToken token = default(CancellationToken)) {
+    public async Task<Dictionary<string,object>> ProbeTransfer(string url,object headers,CancellationToken token) {
+      Exception last=null;
+      for(int attempt=0;attempt<Math.Max(1,Routes.Selected.Length*2);attempt++){
+        using(var route=await Routes.Enter(token).ConfigureAwait(false)) {
+          try {var result=await Probe(url,headers,token,route.Id).ConfigureAwait(false);route.Succeeded();return result;}
+          catch(InvalidDataException){throw;}
+          catch(Exception error){
+            token.ThrowIfCancellationRequested();
+            if(!(error is IOException)&&!(error is WebException))throw;
+            last=error;route.Failed();
+          }
+        }
+      }
+      throw last??new IOException("No selected download route is reachable");
+    }
+    public async Task<Dictionary<string, object>> Probe(string url, object headers = null, CancellationToken token = default(CancellationToken),string route = null) {
       for(int attempt=0;;attempt++) {
       using (await Budget.Enter(url,token).ConfigureAwait(false))
-      using (var response = await Open(url, Headers(headers), token, 0, 0).ConfigureAwait(false)) {
+      using (var response = await Open(url, Headers(headers), token, 0, 0,true,route).ConfigureAwait(false)) {
         int status = (int)response.StatusCode;
         if(status==429||status==503) {
           Budget.Refused(url,response.Headers["Retry-After"]);
@@ -211,6 +248,6 @@ namespace Baran {
         }
       }
     }
-    public void Dispose() { Vpn.Dispose(); lock (tunnels) { foreach (var value in tunnels.Values) value.Dispose(); tunnels.Clear(); } }
+    public void Dispose() { Vpn.Dispose(); ClearBoundRoutes(); lock (tunnels) { foreach (var value in tunnels.Values) value.Dispose(); tunnels.Clear(); } }
   }
 }

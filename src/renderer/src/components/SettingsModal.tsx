@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
+  CalendarClock,
   Check,
   ChevronRight,
   Cpu,
@@ -29,8 +30,9 @@ import { Logo, Toggle } from './primitives'
 import { cn } from '../lib/format'
 import { proxyConfiguration } from '@shared/network-policy'
 import { ConnectedServices } from './ConnectedServices'
+import { QueueSettings } from './QueueSettings'
 
-type Tab = 'general' | 'speed' | 'network' | 'browsers' | 'connected' | 'appearance' | 'tools' | 'about'
+type Tab = 'general' | 'speed' | 'network' | 'browsers' | 'connected' | 'queues' | 'appearance' | 'tools' | 'about'
 
 export function SettingsModal(): React.JSX.Element {
   const { settingsOpen, setSettingsOpen, t, settings, stats, system, patchSettings, pushToast, refreshTools } =
@@ -96,6 +98,7 @@ export function SettingsModal(): React.JSX.Element {
     { id: 'network', label: settings.language === 'fa' ? 'شبکه و پراکسی' : 'Network & proxy', icon: <Network size={15} /> },
     { id: 'browsers', label: fa ? 'اتصال مرورگرها' : 'Browser integration', icon: <Globe2 size={15} /> },
     { id: 'connected', label: fa ? 'سرویس‌ها و کنترل' : 'Connected services', icon: <Network size={15} /> },
+    { id: 'queues', label: fa ? 'صف‌ها' : 'Queues', icon: <CalendarClock size={15} /> },
     { id: 'appearance', label: t.settings.tabs.appearance, icon: <Monitor size={15} /> },
     { id: 'tools', label: t.settings.tabs.tools, icon: <Wrench size={15} /> },
     { id: 'about', label: t.settings.tabs.about, icon: <Info size={15} /> }
@@ -140,6 +143,7 @@ export function SettingsModal(): React.JSX.Element {
 
         <div className="scroll-y min-w-0 flex-1 p-5">
           {tab === 'connected' && <ConnectedServices />}
+          {tab === 'queues' && <QueueSettings />}
           {tab === 'browsers' && (
             <div className="space-y-5">
               <Group title={fa ? 'نصب و اتصال افزونه' : 'Install and connect the extension'} hint={fa ? 'فایرفاکس: فایل امضاشده همراه باران است؛ دکمهٔ نصب اتصال را هم ثبت می‌کند. تأیید نهایی نصب در خود مرورگر انجام می‌شود.' : 'Firefox: the signed extension is bundled with Baran. Install also registers the connection; confirm the final Add prompt in Firefox.'}>
@@ -263,6 +267,12 @@ export function SettingsModal(): React.JSX.Element {
 
           {tab === 'speed' ? (
             <div className="space-y-5">
+              {window.pulse.connected&&system?.platform==='win32'&&<section className="space-y-3 rounded-xl border border-line p-3 text-xs">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={merged.adaptiveHttpWorkers!==false} onChange={e=>set('adaptiveHttpWorkers',e.target.checked)}/>{fa?'تنظیم تطبیقی اتصال‌های فایل بزرگ':'Adaptive workers for large files'}</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={merged.httpSlowMode===true} onChange={e=>set('httpSlowMode',e.target.checked)}/>{fa?'حالت کم‌مصرف سرعت برای HTTP مستقیم':'Slow mode for direct HTTP'}</label>
+                <label className="flex items-center gap-2">{fa?'سقف حالت آهسته':'Slow mode limit'} (KiB/s)<input className="field w-32 px-2 py-1" type="number" min={1} max={1073741824} dir="ltr" value={(merged.httpSlowLimit??524288)/1024} onChange={e=>set('httpSlowLimit',Math.max(1,Math.floor(Number(e.target.value)||1))*1024)}/></label>
+                <p className="text-muted">{fa?'کمترین سقف فعال از سقف کلی، حالت آهسته و سقف فایل/شبکه رعایت می‌شود.':'The global, slow-mode, file and selected-network caps all apply.'}</p>
+              </section>}
               <p className="text-[11px] text-muted">{settings.language === 'fa' ? 'سقف HTTP و ویدیو از سقف‌های تورنت مستقل است. مقدار صفر یعنی نامحدود.' : 'HTTP/video limits are separate from torrent limits. Zero means unlimited.'}</p>
               <div className="grid grid-cols-2 gap-3 rounded-xl border border-line p-4">
                 {(['torrentDownloadLimit', 'torrentUploadLimit'] as const).map(key => <label key={key} className="space-y-2 text-[11px]">

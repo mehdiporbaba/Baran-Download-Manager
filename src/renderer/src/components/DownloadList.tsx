@@ -298,7 +298,7 @@ function TaskRow({
   onReplace: () => void
   onToast: (level: 'info' | 'success' | 'error', message: string) => void
 }): React.JSX.Element {
-  const { t, lang } = useApp()
+  const { t, lang, settings } = useApp()
   const [moreOpen, setMoreOpen] = useState(false)
   const percent = percentOf(task)
   const active = task.status === 'downloading'
@@ -324,6 +324,8 @@ function TaskRow({
   const groupDamaged = task.archiveVerification === 'group_damaged'
   const statusLabel = groupDamaged ? (lang === 'fa' ? 'آرشیو چندپارته معیوب' : 'Damaged archive set') : task.status === 'completed' && (task.sizeVerified === false || task.archiveVerification?.startsWith('unverified')) ? (lang === 'fa' ? 'دریافت‌شده؛ بررسی ناقص' : 'Downloaded; unchecked') : t.status[task.status]
   metaParts.push(...integrity)
+  const queue=settings.downloadQueues?.find(q=>q.id===(task.queueId??'main'))
+  if(queue)metaParts.push((lang==='fa'?'صف: ':'Queue: ')+(queue.id==='main'&&lang==='fa'?'اصلی':queue.name))
   if (task.startAt && task.status === 'queued') metaParts.push(`${lang === 'fa' ? 'شروع' : 'Starts'}: ${new Date(task.startAt).toLocaleString(lang)}`)
 
   const primaryAction = (): void => {
@@ -357,7 +359,12 @@ function TaskRow({
         <div role="cell" className="compact-transfer min-w-0 text-xs tabular"><div className={active ? 'font-semibold text-brand2' : 'text-muted'}>{speed}</div><div className="truncate text-muted" title={`${t.row.eta} ${eta}`}>{t.row.eta} {eta}</div></div>
         <div role="cell" className="flex items-center justify-end gap-1" onDoubleClick={event => event.stopPropagation()}><button type="button" className="icon-btn h-8 w-8" aria-label={completed ? t.row.open : pausable ? t.row.pause : t.row.resume} title={completed ? t.row.open : pausable ? t.row.pause : t.row.resume} onClick={event => { event.stopPropagation(); primaryAction() }}>{completed ? <ExternalLink size={15}/> : pausable ? <Pause size={15}/> : <Play size={15}/>}</button><button type="button" className="icon-btn h-8 w-8" aria-label={lang === 'fa' ? 'عملیات بیشتر' : 'More actions'} title={lang === 'fa' ? 'عملیات بیشتر' : 'More actions'} onClick={event => { event.stopPropagation(); onSelect(); setMoreOpen(true) }}><MoreHorizontal size={17}/></button></div>
       </div>
-      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} width={420}><div className="space-y-4 p-5"><h2 className="break-words pe-6 text-sm font-semibold" dir="auto">{task.name}</h2><div className="flex flex-wrap gap-2">
+      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} width={420}><div className="space-y-4 p-5"><h2 className="break-words pe-6 text-sm font-semibold" dir="auto">{task.name}</h2>
+      {window.pulse.connected&&!['connecting','downloading','verifying'].includes(task.status)&&<div className="flex flex-wrap gap-3 text-xs">
+        <label>{lang==='fa'?'صف':'Queue'} <select className="field px-2 py-1" value={task.queueId??'main'} onChange={e=>void window.pulse.connected!('moveQueue',{id:task.id,queueId:e.target.value,priority:task.priority??0}).catch(error=>onToast('error',error.message))}>{(settings.downloadQueues??[{id:'main',name:'Main'}]).map(q=><option key={q.id} value={q.id}>{q.name}</option>)}</select></label>
+        <label>{lang==='fa'?'اولویت':'Priority'} <select className="field px-2 py-1" value={task.priority??0} onChange={e=>void window.pulse.connected!('moveQueue',{id:task.id,queueId:task.queueId??'main',priority:Number(e.target.value)}).catch(error=>onToast('error',error.message))}>{[0,1,2,3,4,5].map(p=><option key={p}>{p}</option>)}</select></label>
+      </div>}
+      <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" onClick={() => { setMoreOpen(false); openProgress() }}>{lang === 'fa' ? 'پنجرهٔ دانلود' : 'Download window'}</button>
         <button className="btn btn-ghost" onClick={() => { setMoreOpen(false); void window.pulse.revealTask(task.id) }}><FolderOpen size={14}/>{t.row.folder}</button>
         <button className="btn btn-ghost" onClick={() => { setMoreOpen(false); void copyLink() }}><Copy size={14}/>{t.row.copy}</button>

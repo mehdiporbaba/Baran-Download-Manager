@@ -251,6 +251,9 @@ export class HttpEngine {
       const parsed = safeJsonParse<HttpMeta | null>(raw, null)
       if (parsed && parsed.version === 1 && parsed.size > 0 && parsed.segments?.length) {
         meta = parsed
+      } else {
+        handle.patch({status:'error',error:'Partial metadata requires the compatible native Baran engine; saved files were kept.',connections:0,speed:0,eta:0})
+        return
       }
     }
 

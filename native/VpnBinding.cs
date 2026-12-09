@@ -13,16 +13,18 @@ namespace Baran {
   // External media tools and aria2 are refused in this mode until they can use it too.
   public sealed class VpnBinding : IDisposable {
     readonly StateStore store;
+    readonly string fixedInterface;
     readonly HashSet<TcpClient> sockets = new HashSet<TcpClient>();
     readonly Timer timer;
     string active = "";
-    public VpnBinding(StateStore state) { store = state; timer = new Timer(_ => Check(), null, 250, 250); }
-    public bool Enabled { get { return J.Str(store.Settings, "vpnInterfaceId").Length > 0; } }
+    public VpnBinding(StateStore state, string fixedInterface = null) { store = state; this.fixedInterface=fixedInterface; timer = new Timer(_ => Check(), null, 250, 250); }
+    string InterfaceId { get { return fixedInterface ?? J.Str(store.Settings,"vpnInterfaceId"); } }
+    public bool Enabled { get { return InterfaceId.Length > 0; } }
     public static object[] Interfaces() {
       return NetworkInterface.GetAllNetworkInterfaces().Where(n => n.NetworkInterfaceType != NetworkInterfaceType.Loopback).Select(n => J.Obj("id", n.Id, "name", n.Name, "description", n.Description, "up", n.OperationalStatus == OperationalStatus.Up, "addresses", n.GetIPProperties().UnicastAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork).Select(a => a.Address.ToString()).ToArray())).Cast<object>().ToArray();
     }
     NetworkInterface Selected() {
-      var nic = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.Id == J.Str(store.Settings, "vpnInterfaceId") && n.OperationalStatus == OperationalStatus.Up);
+      var nic = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => String.Equals(n.Id,InterfaceId,StringComparison.OrdinalIgnoreCase) && n.OperationalStatus == OperationalStatus.Up);
       if (nic == null) throw new IOException("Selected VPN/interface is disconnected. HTTP traffic is blocked."); return nic;
     }
     string Identity() {

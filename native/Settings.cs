@@ -29,7 +29,7 @@ namespace Baran {
         // Keep it paused rather than replaying stale queued work.
         foreach(var task in J.List(J.Get(data,"tasks")).Select(J.Map))
           if(new [] {"queued","connecting","downloading","verifying"}.Contains(J.Str(task,"status"))) task["status"]="paused";
-        J.Atomic(file,data); Recovered=true;
+        J.Atomic(file,PrivateState.State(J.Get(data,"settings"),J.List(J.Get(data,"tasks")).Select(J.Map))); Recovered=true;
         File.AppendAllText(Path.Combine(root,"state-recovery.log"),DateTime.UtcNow.ToString("o")+" Restored previous valid state; pending jobs paused.\r\n");
       }
       // Preserve a one-time copy before a different runtime writes this profile.
@@ -43,11 +43,13 @@ namespace Baran {
       try {
         if(new FileInfo(file).Length>64L*1024*1024) return null;
         var data=J.Map(J.Decode(File.ReadAllText(file)));
-        if(J.Num(data,"version")!=1 || !(J.Get(data,"settings") is Dictionary<string,object>)) return null;
+        long version=J.Num(data,"version");
+        if((version!=1&&version!=2)||!(J.Get(data,"settings") is Dictionary<string,object>))return null;
         object raw=J.Get(data,"tasks");
         if(!(raw is object[])&&!(raw is System.Collections.ArrayList)) return null;
         var tasks=J.List(raw).Select(J.Map).ToArray();
         if(tasks.Any(t=>String.IsNullOrWhiteSpace(J.Str(t,"id")))||tasks.Select(t=>J.Str(t,"id")).Distinct().Count()!=tasks.Length) return null;
+        if(version==2){data["settings"]=PrivateState.Open(J.Get(data,"settings"),"settings");data["tasks"]=tasks.Select(t=>PrivateState.Open(t,"task:"+J.Str(t,"id"))).ToArray();}
         return data;
       } catch(IOException) { return null; } catch(UnauthorizedAccessException) { return null; }
         catch(ArgumentException) { return null; } catch(InvalidOperationException) { return null; }
@@ -62,7 +64,7 @@ namespace Baran {
     }
     public static Dictionary<string, object> Defaults() {
       string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "globalSpeedLimit", 0,
+      return J.Obj("downloadDir", downloads, "maxConcurrent", 3, "connections", 8, "hostMaxConnections", 16, "bodyIdleSeconds", 30, "adaptiveHttpWorkers",true,"httpSlowMode",false,"httpSlowLimit",524288,"routeSpeedLimits",J.Obj(),"multiNetworkInterfaces", new object[0], "downloadQueues",QueuePolicy.Defaults(), "globalSpeedLimit", 0,
         "torrentDownloadLimit", 0, "torrentUploadLimit", 0, "proxyMode", "direct", "minimizeToTray", true,
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
         "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
@@ -72,7 +74,7 @@ namespace Baran {
     public void Save() { lock (Gate) {
       string file=Path.Combine(Root,"pulse-state.json");
       bool rotate=File.Exists(file)&&J.Now()-lastBackup>=600000&&ReadValid(file)!=null;
-      J.Atomic(file,J.Obj("version",1,"settings",Settings,"tasks",Tasks),rotate?file+".bak":null);
+      J.Atomic(file,PrivateState.State(Settings,Tasks),rotate?file+".bak":null);
       if(rotate) lastBackup=J.Now();
     } }
     public void Patch(Dictionary<string, object> patch) {
@@ -82,6 +84,12 @@ namespace Baran {
         foreach (var entry in patch) proposed[entry.Key] = entry.Value;
         if (J.Num(proposed, "connections") < 1 || J.Num(proposed, "connections") > 32 || J.Num(proposed, "maxConcurrent") < 1 || J.Num(proposed, "maxConcurrent") > 10) throw new Exception("Invalid connection or queue limit");
         if(J.Num(proposed,"hostMaxConnections")<1||J.Num(proposed,"hostMaxConnections")>64) throw new Exception("Invalid shared HTTP host connection limit");
+        if(J.Num(proposed,"bodyIdleSeconds")<1||J.Num(proposed,"bodyIdleSeconds")>120)throw new Exception("Invalid response idle timeout");
+        proposed["downloadQueues"]=QueuePolicy.Read(proposed);
+        var bonded=BondedRoutePool.ReadIds(proposed);
+        proposed["routeSpeedLimits"]=BondedRoutePool.ValidateLimits(J.Get(proposed,"routeSpeedLimits"),bonded);
+        if(J.Num(proposed,"httpSlowLimit")<1024||J.Num(proposed,"httpSlowLimit")>1099511627776L)throw new Exception("Invalid HTTP slow mode limit");
+        if(bonded.Length>0&&(J.Str(proposed,"vpnInterfaceId").Length>0||J.Str(proposed,"proxyMode")!="direct"))throw new Exception("Multi-network mode requires Direct and no exclusive VPN binding");
         if (J.Num(proposed, "archiveTestMaxMiB") < 1 || J.Num(proposed, "archiveTestMaxMiB") > 65536 || !ArchiveIntegrity.ValidToolPath(J.Str(proposed,"archiveToolPath"))) throw new Exception("Invalid archive test limit or absolute 7-Zip executable path");
         foreach (var key in new [] { "globalSpeedLimit", "torrentDownloadLimit", "torrentUploadLimit" }) if (J.Num(proposed, key) < 0) throw new Exception("Speed limits cannot be negative");
         if (!new [] { "direct", "system", "manual" }.Contains(J.Str(proposed, "proxyMode"))) throw new Exception("Invalid proxy mode");

@@ -79,6 +79,8 @@ export function AddDownloadModal(): React.JSX.Element {
   const [sequential, setSequential] = useState(true)
   const [dragOver, setDragOver] = useState(false)
   const [scheduleAt, setScheduleAt] = useState('')
+  const [queueId,setQueueId]=useState('main')
+  const [priority,setPriority]=useState(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const skipAuto = useRef(false)
 
@@ -107,6 +109,7 @@ export function AddDownloadModal(): React.JSX.Element {
     setTorrentName('')
     setSequential(true)
     setScheduleAt('')
+    setQueueId('main');setPriority(0)
     setDir(settings.downloadDir)
     setConnections(settings.connections)
     const initialUrl = addInitial?.url || ''
@@ -255,6 +258,7 @@ export function AddDownloadModal(): React.JSX.Element {
         try {
           const task = await window.pulse.addDownload({
             startAt: scheduledTime(scheduleAt),
+          queueId,priority,
             url: entry.url,
             kind: 'youtube',
             dir,
@@ -308,6 +312,7 @@ export function AddDownloadModal(): React.JSX.Element {
         if (cookie.trim()) headers.Cookie = cookie.trim()
         const task = await window.pulse.addDownload({
           startAt: scheduledTime(scheduleAt),
+          queueId,priority,
           url: target,
           kind: 'http',
           fileName: fileName.trim() || undefined,
@@ -333,6 +338,7 @@ export function AddDownloadModal(): React.JSX.Element {
         const audioOnly = !!option.audioOnly
         const task = await window.pulse.addDownload({
           startAt: scheduledTime(scheduleAt),
+          queueId,priority,
           url: yt.url,
           kind: 'youtube',
           dir,
@@ -360,6 +366,7 @@ export function AddDownloadModal(): React.JSX.Element {
         }
         const task = await window.pulse.addTorrent({
           startAt: scheduledTime(scheduleAt),
+          queueId,priority,
           uri: torrentPath || magnet.trim() || undefined,
           data: !torrentPath && !magnet.trim() ? torrentData || undefined : undefined,
           name: torrentName || undefined,
@@ -887,7 +894,13 @@ export function AddDownloadModal(): React.JSX.Element {
         ) : null}
       </div>
 
-      <div className="shrink-0 border-t border-line/70 px-6 py-2"><ScheduleField value={scheduleAt} onChange={setScheduleAt} fa={lang === 'fa'} /></div>
+      <div className="shrink-0 border-t border-line/70 px-6 py-2 space-y-2">
+        {window.pulse.connected&&<div className="flex flex-wrap gap-3 text-xs">
+          <label className="flex items-center gap-2">{lang==='fa'?'صف دانلود':'Queue'}<select className="field px-2 py-1" value={queueId} onChange={e=>setQueueId(e.target.value)}>{(settings.downloadQueues??[{id:'main',name:'Main'}]).map(q=><option key={q.id} value={q.id}>{q.id==='main'&&lang==='fa'?'اصلی':q.name}</option>)}</select></label>
+          <label className="flex items-center gap-2">{lang==='fa'?'اولویت':'Priority'}<select className="field px-2 py-1" value={priority} onChange={e=>setPriority(Number(e.target.value))}>{[0,1,2,3,4,5].map(p=><option key={p}>{p}</option>)}</select></label>
+        </div>}
+        <ScheduleField value={scheduleAt} onChange={setScheduleAt} fa={lang === 'fa'} />
+      </div>
       <div className="flex shrink-0 items-center gap-2 border-t border-line/70 bg-panel/60 px-6 py-3">
         <div className="hidden items-center gap-1.5 text-[9.5px] text-faint sm:flex">
           {tab === 'torrent' ? <Magnet size={11} /> : tab === 'video' ? <Youtube size={11} /> : <Globe size={11} />}
