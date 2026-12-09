@@ -19,6 +19,7 @@ namespace Baran {
     readonly object automationGate=new object();
     AutomationPipe automation;
     readonly HttpDownload http;
+    readonly FtpTransport ftp;
     readonly ZipWorkbench zip;
     readonly RateLimiter throttle = new RateLimiter();
     readonly Dictionary<string, DownloadRecord> records = new Dictionary<string, DownloadRecord>();
@@ -43,6 +44,7 @@ namespace Baran {
       Inbox = new Links(Network, () => Emit(J.Obj("type", "links:changed")), profile);
       Media = new Media(Store, Network, root); Torrent = new Torrents(Store, root, testing);
       zip=new ZipWorkbench(Network,Store);
+      ftp=new FtpTransport(Network,Store,throttle,Patch);
       http = new HttpDownload(Network, Store, throttle, Patch); throttle.Set(EffectiveHttpLimit());
       foreach (var value in Store.Tasks) {
         var data = new Dictionary<string, object>(value);
@@ -124,7 +126,12 @@ namespace Baran {
       if ((Network.Vpn.Enabled || Network.Fusion.Enabled) && (torrent || new [] { "youtube" }.Contains(J.Str(input, "kind")) || MediaUrlSafe(J.Str(input, "url")))) throw new Exception("Only HTTP downloads are available while VPN interface binding is enabled");
       long? start = StartAt(input); string url = J.Str(input, torrent ? "uri" : "url").Trim();
       string kind = torrent ? "torrent" : J.Str(input, "kind", "auto");
-      if (!torrent) { url = J.Url(url).AbsoluteUri; if (kind == "auto") kind = MediaUrl(url) ? "youtube" : "http"; if (!new [] { "http", "youtube" }.Contains(kind)) throw new Exception("Unsupported download kind"); }
+      bool isFtp=!torrent&&FtpTransport.IsUrl(url);
+      if(isFtp){
+        if(!Network.FtpAllowed)throw new InvalidOperationException("FTP/FTPS requires direct mode without VPN or selected adapters");
+        if(kind!="auto"&&kind!="http")throw new ArgumentException("FTP requires a direct download");
+        url=FtpTransport.Normalize(url).AbsoluteUri;FtpTransport.Credentials(url,J.Get(input,"headers"));kind="http";
+      }else if (!torrent) { url = J.Url(url).AbsoluteUri; if (kind == "auto") kind = MediaUrl(url) ? "youtube" : "http"; if (!new [] { "http", "youtube" }.Contains(kind)) throw new Exception("Unsupported download kind"); }
       else if (!url.StartsWith("magnet:?", StringComparison.OrdinalIgnoreCase) && String.IsNullOrEmpty(J.Str(input, "data")) && !(Path.IsPathRooted(url) && File.Exists(url) && Path.GetExtension(url).Equals(".torrent", StringComparison.OrdinalIgnoreCase))) J.Url(url);
       string directory = J.Str(input, "dir", J.Str(Store.Settings, "downloadDir")); directory = Path.GetFullPath(directory); Directory.CreateDirectory(directory);
       string name = J.Str(input, "fileName", J.Str(input, "name", ""));
@@ -132,7 +139,7 @@ namespace Baran {
       name = J.SafeName(name); string id = Guid.NewGuid().ToString("N");
       string expectedHash = ExpectedHash(input); long speedLimit = J.Num(input, "speedLimit");
       string[] mirrors=MirrorSources.Parse(J.Get(input,"mirrors"));
-      if(mirrors.Length>0&&(kind!="http"||expectedHash.Length!=64))throw new ArgumentException("Mirrors require a trusted full-file SHA-256 for a direct download");
+      if(mirrors.Length>0&&(isFtp||kind!="http"||expectedHash.Length!=64))throw new ArgumentException("Mirrors require a trusted full-file SHA-256 for a direct download");
       string queueId=J.Str(input,"queueId","main");
       if(!QueueRule.Book(Store.Settings).ContainsKey(queueId))throw new ArgumentException("Select an existing download queue");
       long priority=J.Num(input,"priority");
@@ -175,7 +182,7 @@ namespace Baran {
           if (slots <= 0) break;
           if (J.Str(row.Data, "status") != "queued" || J.Num(row.Data, "startAt") > J.Now() || row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) continue;
           if((Network.Fusion.Enabled||Network.Vpn.Enabled)&&J.Str(row.Data,"kind")!="http")continue;
-          if(J.Str(row.Data,"kind")=="http"&&Network.Usage.Exhausted)continue;
+          if(FtpTransport.IsUrl(J.Str(row.Data,"url"))){if(!Network.FtpAllowed)continue;}else if(J.Str(row.Data,"kind")=="http"&&Network.Usage.Exhausted)continue;
           var q=QueueRule.For(book,row.Data);int count;used.TryGetValue(q.Id,out count);
           if(!q.Allows(DateTime.Now)||count>=q.MaxConcurrent)continue;
           used[q.Id]=count+1;
@@ -187,7 +194,7 @@ namespace Baran {
     async Task Execute(DownloadRecord row) {
       try {
         string kind = J.Str(row.Data, "kind");
-        if (kind == "http") { row.Limiter.Reset(J.Num(row.Data, "speedLimit")); await http.Start(row, row.Cancel.Token).ConfigureAwait(false); }
+        if (kind == "http") { row.Limiter.Reset(J.Num(row.Data, "speedLimit")); if(FtpTransport.IsUrl(J.Str(row.Data,"url")))await ftp.Start(row,row.Cancel.Token).ConfigureAwait(false);else await http.Start(row, row.Cancel.Token).ConfigureAwait(false); }
         else if (kind == "youtube") await Media.Download(row, row.Cancel.Token, Patch).ConfigureAwait(false);
         else await DownloadTorrent(row).ConfigureAwait(false);
       } catch (DataBudgetReached) {
@@ -265,6 +272,7 @@ namespace Baran {
     }
     public async Task Replace(string id, string url) {
       var row = Find(id);
+      if(FtpTransport.IsUrl(J.Str(row.Data,"url")))throw new InvalidOperationException("FTP source replacement is not supported; keep the original partial file");
       lock (gate) { if (J.Str(row.Data, "kind") != "http" || !new [] { "paused", "error" }.Contains(J.Str(row.Data, "status")) || row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Pause the direct download first"); row.Refreshing = true; }
       try { var result = await http.Replace(row, url).ConfigureAwait(false); result["status"] = "paused"; result["error"] = null; Patch(row, result); Save(); }
       finally { row.Refreshing = false; }
@@ -365,7 +373,7 @@ namespace Baran {
         case "snapshot": return Snapshot();
         case "addDownload": return Add(arg(0));
         case "addTorrent": return Add(arg(0), true);
-        case "probe": return await Network.Probe(str(0), arg(1)).ConfigureAwait(false);
+        case "probe": if(FtpTransport.IsUrl(str(0)))return await ftp.Probe(str(0),arg(1),CancellationToken.None).ConfigureAwait(false);return await Network.Probe(str(0), arg(1)).ConfigureAwait(false);
         case "probeYoutube": return await Media.Probe(str(0)).ConfigureAwait(false);
         case "pauseTask": case "cancelTask": await Pause(str(0)).ConfigureAwait(false); return null;
         case "resumeTask": case "retryTask": Resume(str(0)); return null;
@@ -379,7 +387,7 @@ namespace Baran {
         case "updateSettings": {
           var patch = J.Map(arg(0));
           if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes") || patch.ContainsKey("queueRules")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
-          Store.Patch(patch); SyncAutomation(); throttle.Set(EffectiveHttpLimit()); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
+          Network.ApplySettings(()=>Store.Patch(patch)); SyncAutomation(); throttle.Set(EffectiveHttpLimit()); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
         case "setTaskSpeedLimit": {

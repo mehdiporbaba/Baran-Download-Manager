@@ -553,6 +553,63 @@ try {
   const localOutput=await invoke('connected','zipExtract',{...localSource,fingerprint:localPreview.fingerprint,ids:[1],destination:downloads})
   assert.equal(await readFile(join(localOutput.directory,'docs','hello.txt'),'utf8'),'Baran ZIP fixture')
   console.log('PASS native: remote ZIP range-only preview and selection, ETag/CRC validation, traversal/device path rejection and local extraction')
+  // An isolated passive FTP server, with real TCP control and data sockets.
+  const ftpSockets=new Set(),ftpListeners=new Set(),ftpCommands=[];
+  const ftpServer=createTcpServer(control=>{
+    ftpSockets.add(control);control.on('error',()=>{});let pending='',chain=Promise.resolve(),passive=null,data=null,waitData=null,offset=0;
+    const reply=s=>{if(!control.destroyed)control.write(s+'\r\n')};
+    const closePassive=()=>{if(passive){passive.close();ftpListeners.delete(passive);passive=null}if(data){data.destroy();data=null}};
+    control.on('close',()=>{ftpSockets.delete(control);closePassive()});reply('220 Baran FTP fixture');
+    async function command(line){
+      const space=line.indexOf(' '),cmd=(space<0?line:line.slice(0,space)).toUpperCase(),arg=space<0?'':line.slice(space+1);
+      ftpCommands.push({cmd,arg:cmd==='PASS'?'[redacted]':arg});
+      switch(cmd){
+        case 'USER':reply('331 Password required');break;
+        case 'PASS':reply('230 Logged in');break;
+        case 'SYST':reply('215 UNIX Type: L8');break;
+        case 'FEAT':reply('211-Features\r\n SIZE\r\n MDTM\r\n REST STREAM\r\n211 End');break;
+        case 'OPTS':case 'TYPE':reply('200 OK');break;
+        case 'CWD':reply('250 Directory changed');break;
+        case 'PWD':reply('257 "/" is current directory');break;
+        case 'SIZE':reply('213 '+multiPayload.length);break;
+        case 'MDTM':reply('213 20261201000000');break;
+        case 'REST':offset=Number(arg);reply('350 Restarting at '+offset);break;
+        case 'PASV':case 'EPSV':{
+          closePassive();waitData=new Promise(ok=>{passive=createTcpServer(socket=>{data=socket;ftpSockets.add(socket);socket.on('error',()=>{});socket.on('close',()=>ftpSockets.delete(socket));ok(socket)});ftpListeners.add(passive)});
+          await new Promise(ok=>passive.listen(0,'127.0.0.1',ok));const port=passive.address().port;
+          reply(cmd==='EPSV'?'229 Entering Extended Passive Mode (|||'+port+'|)':'227 Entering Passive Mode (127,0,0,1,'+Math.floor(port/256)+','+port%256+')');break
+        }
+        case 'RETR':{
+          reply('150 Opening binary data connection');
+          const socket=await waitData;
+          await new Promise(ok=>socket.end(multiPayload.subarray(offset),ok));reply('226 Transfer complete');offset=0;break
+        }
+        case 'AUTH':reply('502 TLS fixture intentionally unavailable');break;
+        case 'QUIT':reply('221 Goodbye');control.end();break;
+        case 'ABOR':reply('226 Aborted');closePassive();break;
+        default:reply('502 Not implemented');break
+      }
+    }
+    control.on('data',chunk=>{pending+=chunk.toString();let i;while((i=pending.indexOf('\r\n'))>=0){const line=pending.slice(0,i);pending=pending.slice(i+2);chain=chain.then(()=>command(line)).catch(()=>control.destroy())}});
+  });
+  await new Promise(ok=>ftpServer.listen(0,'127.0.0.1',ok));
+  try{
+    const ftpUrl='ftp://127.0.0.1:'+ftpServer.address().port+'/fixture.bin'
+    const ftpInfo=await invoke('probe',ftpUrl);assert.equal(ftpInfo.size,multiPayload.length)
+    await assert.rejects(invoke('addDownload',{url:ftpUrl,kind:'http',headers:{ftpUser:'private-user',ftpPassword:'private-password'}}),/anonymous/)
+    const ftpTask=await invoke('addDownload',{url:ftpUrl,kind:'http',fileName:'ftp-fixture.bin',speedLimit:65536,expectedSha256:createHash('sha256').update(multiPayload).digest('hex')})
+    const ftpDeadline=Date.now()+15000;let ftpProgress
+    while(Date.now()<ftpDeadline){ftpProgress=(await invoke('snapshot')).tasks.find(t=>t.id===ftpTask.id);if(ftpProgress.status==='error')throw new Error(ftpProgress.error);if(ftpProgress.downloaded>0)break;await new Promise(ok=>setTimeout(ok,50))}
+    assert.ok(ftpProgress.downloaded>0&&ftpProgress.downloaded<multiPayload.length)
+    await invoke('pauseTask',ftpTask.id);await waitTask(ftpTask.id,'paused')
+    await invoke('setTaskSpeedLimit',ftpTask.id,0);await invoke('resumeTask',ftpTask.id)
+    const ftpDone=await waitTask(ftpTask.id,'completed',25000);assert.deepEqual(await readFile(ftpDone.filePath),multiPayload)
+    assert.ok(ftpCommands.some(c=>c.cmd==='REST'&&Number(c.arg)>0),'FTP resume must send a nonzero offset')
+    await assert.rejects(invoke('probe',ftpUrl.replace(/^ftp:/,'ftps:'),{ftpUser:'fixture-user',ftpPassword:'fixture-pass'}))
+    assert.ok(ftpCommands.some(c=>c.cmd==='AUTH'))
+    assert.ok(!ftpCommands.some(c=>c.cmd==='USER'&&c.arg==='fixture-user'),'FTPS credentials must not be sent before TLS')
+    console.log('PASS native: real passive FTP SIZE/MDTM and REST resume with SHA-256; anonymous-only plaintext and failed TLS without login')
+  }finally{for(const socket of ftpSockets)socket.destroy();for(const listener of ftpListeners)listener.close();await new Promise(ok=>ftpServer.close(ok))}
   // Each hash is computed independently from the expected fixture bytes.
   const announced=await invoke('addDownload',{url:origin+'/server-digest-good',kind:'http',fileName:'server-digest-good.bin'})
   const announcedDone=await waitTask(announced.id);assert.equal(announcedDone.sourceChecksumVerified,true);assert.equal(announcedDone.sourceSha256,createHash('sha256').update(payload).digest('hex'))

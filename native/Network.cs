@@ -54,8 +54,22 @@ namespace Baran {
     }
     public void Configure(Action change) {
       lock (routing) {
-        foreach (var entry in requests) { var request = entry.Target as HttpWebRequest; if (request != null) request.Abort(); }
+        foreach (var entry in requests) { var request = entry.Target as WebRequest; if (request != null) request.Abort(); }
         requests.Clear(); change(); Fusion.Reset();
+      }
+    }
+    public bool FtpAllowed {get{return !Vpn.Enabled&&!Fusion.Enabled&&J.Str(store.Settings,"proxyMode")=="direct";}}
+    public FtpWebRequest CreateFtpRequest(Uri uri){
+      lock(routing){
+        if(!FtpAllowed)throw new InvalidOperationException("FTP/FTPS requires direct mode without VPN or selected adapters; no route fallback");
+        var request=(FtpWebRequest)WebRequest.Create(uri);request.Proxy=null;
+        requests.RemoveAll(entry=>!entry.IsAlive);requests.Add(new WeakReference(request));return request;
+      }
+    }
+    public void ApplySettings(Action change){
+      lock(routing){
+        change();
+        if(!FtpAllowed)foreach(var entry in requests){var request=entry.Target as FtpWebRequest;if(request!=null)request.Abort();}
       }
     }
     HttpWebRequest Request(string url,string routeId=null) {
@@ -113,7 +127,7 @@ namespace Baran {
       var site=SiteRule.For(store.Settings,uri.AbsoluteUri);if(site!=null)headers=site.Headers(headers);
       if (headers != null) foreach (var entry in headers) {
         string key = entry.Key.ToLowerInvariant();
-        if (key == "range" || key == "host" || key == "content-length" || key == "connection" || key == "accept-encoding" || key == "proxy-authorization" || key == "proxy-connection") continue;
+        if (key == "range" || key == "host" || key == "content-length" || key == "connection" || key == "accept-encoding" || key == "proxy-authorization" || key == "proxy-connection" || key == "ftpuser" || key == "ftppassword") continue;
         if (key == "user-agent") request.UserAgent = entry.Value;
         else if (key == "accept") request.Accept = entry.Value;
         else if (key == "referer") request.Referer = entry.Value;

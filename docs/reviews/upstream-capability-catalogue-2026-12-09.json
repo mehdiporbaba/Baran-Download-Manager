@@ -534,9 +534,9 @@
         "M:crates/app/src/quota.rs"
       ],
       "baran_target": "new DataBudget",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "حسابداری wire bytes نه فقط مفید؛ reset timezone، pause at cap، hotspot هزینه‌دار",
-      "evidence": "Persisted daily/weekly/monthly direct HTTP body-byte budget, atomic counters, shared read reservation, hold/resume of safe resumable jobs. Excludes TCP/TLS overhead, probes, external engines; crash may lose up to last buffered accounting interval, per-interface metered policies pending."
+      "evidence": "Persisted daily/weekly/monthly direct HTTP body-byte budget, atomic counters, shared read reservation, hold/resume of safe resumable jobs. Excludes TCP/TLS overhead, probes, external engines; crash may lose up to last buffered accounting interval, per-interface metered policies pending. dd2042ca Windows native CI 48287144059 passed quota hold/resume and exact-origin headers; limits retained."
     },
     {
       "id": "E12",
@@ -549,9 +549,9 @@
         "crates/ipc/src/siterules.rs"
       ],
       "baran_target": "native/Network.cs;native/Settings.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "host boundary، header injection رد، TLS trust، تنظیم scope، عدم downgrade VPN",
-      "evidence": "Exact HTTP(S) origin settings for user agent, accept, language, referer, optional proxy and host cap. No VPN/fusion override, no arbitrary authentication headers; rules persisted using DPAPI. CI pending."
+      "evidence": "Exact HTTP(S) origin settings for user agent, accept, language, referer, optional proxy and host cap. No VPN/fusion override, no arbitrary authentication headers; rules persisted using DPAPI. CI pending. dd2042ca Windows native CI 48287144059 passed quota hold/resume and exact-origin headers; limits retained."
     },
     {
       "id": "E13",
@@ -779,9 +779,9 @@
         "crates/engine/tests/remotezip.rs"
       ],
       "baran_target": "new RemoteArchive",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "Zip64، range، CRC، محدودیت entry/metadata، traversal و overlaps",
-      "evidence": "Bounded classic-ZIP central directory preview from strong-ETag HTTP ranges, selected members only, version fingerprint, per-range length/validator and CRC checks. ZIP64, split and encrypted ZIP unsupported; UI and integration fixture added."
+      "evidence": "Bounded classic-ZIP central directory preview from strong-ETag HTTP ranges, selected members only, version fingerprint, per-range length/validator and CRC checks. ZIP64, split and encrypted ZIP unsupported; UI and integration fixture added. 36abbf97 Windows native CI 48288012887 passed real HTTP ZIP range selection, local extraction, ETag/CRC and path rejection."
     },
     {
       "id": "L05",
@@ -794,9 +794,9 @@
         "crates/extract/src/volumes.rs"
       ],
       "baran_target": "new ArchiveExtraction",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "staging sandbox، no symlink/ADS/traversal، bomb limits، prompt password، no delete unless explicit",
-      "evidence": "Local completed ZIP preview and selected regular-file extraction in unique staging folder, CRC32/size/path validation, rejects device names, duplicates, links and reparse destinations, Mark of Web. No passwords, RAR/7z extraction, bomb limit beyond bounded classic-ZIP selection; CI pending."
+      "evidence": "Local completed ZIP preview and selected regular-file extraction in unique staging folder, CRC32/size/path validation, rejects device names, duplicates, links and reparse destinations, Mark of Web. No passwords, RAR/7z extraction, bomb limit beyond bounded classic-ZIP selection; CI pending. 36abbf97 Windows native CI 48288012887 passed real HTTP ZIP range selection, local extraction, ETag/CRC and path rejection."
     },
     {
       "id": "L06",
@@ -809,8 +809,9 @@
         "crates/engine/tests/ftp.rs"
       ],
       "baran_target": "new FtpTransport",
-      "status": "planned",
-      "acceptance_fa": "anonymous یا credential vault، TLS trust، REST، directory، proxy/binding"
+      "status": "candidate-source",
+      "acceptance_fa": "anonymous یا credential vault، TLS trust، REST، directory، proxy/binding",
+      "evidence": "Passive binary direct FTP (anonymous-only plaintext) and explicit FTPS using platform TLS validation, SIZE/MDTM evidence, SHA-256-gated REST resume, DPAPI credential fields, existing queues/rate/integrity. Real passive TCP fixture pending CI; actual trusted FTPS success, implicit FTPS, directory navigation and bound/proxied FTP remain open."
     },
     {
       "id": "M01",

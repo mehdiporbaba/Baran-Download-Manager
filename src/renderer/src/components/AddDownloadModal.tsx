@@ -70,6 +70,8 @@ export function AddDownloadModal(): React.JSX.Element {
   const [referer, setReferer] = useState('')
   const [ua, setUa] = useState('')
   const [cookie, setCookie] = useState('')
+  const [ftpUser,setFtpUser]=useState('')
+  const [ftpPassword,setFtpPassword]=useState('')
   const [expectedSha256, setExpectedSha256] = useState('')
   const [mirrorText,setMirrorText] = useState('')
   const [queueId,setQueueId] = useState('main')
@@ -102,6 +104,7 @@ export function AddDownloadModal(): React.JSX.Element {
     setReferer('')
     setUa('')
     setCookie('')
+    setFtpUser('');setFtpPassword('')
     setExpectedSha256('')
     setMirrorText('')
     setQueueId('main')
@@ -129,14 +132,14 @@ export function AddDownloadModal(): React.JSX.Element {
 
   const analyzeLink = async (raw?: string): Promise<void> => {
     const target = (raw ?? url).trim()
-    if (!/^https?:\/\//i.test(target)) {
+    if (!/^(?:https?|ftps?):\/\//i.test(target)) {
       setError(t.add.errorUrl)
       return
     }
     setAnalyzing(true)
     setError(null)
     try {
-      const result = await window.pulse.probe(target)
+      const result = await window.pulse.probe(target,/^ftps?:\/\//i.test(target)?{ftpUser,ftpPassword}:undefined)
       setProbe(result)
       setFileName(result.fileName)
       // Keep the original URL; native redirect scoping depends on its origin.
@@ -304,15 +307,15 @@ export function AddDownloadModal(): React.JSX.Element {
     try {
       if (tab === 'link') {
         const target = url.trim()
-        if (!/^https?:\/\//i.test(target) && !/^ftp:\/\//i.test(target)) {
+        if (!/^(?:https?|ftps?):\/\//i.test(target)) {
           setError(t.add.errorUrl)
           setBusy(false)
           return
         }
         const headers: Record<string, string> = {}
-        if (referer.trim()) headers.Referer = referer.trim()
-        if (ua.trim()) headers['User-Agent'] = ua.trim()
-        if (cookie.trim()) headers.Cookie = cookie.trim()
+        const isFtp=/^ftps?:\/\//i.test(target)
+        if(isFtp){headers.ftpUser=ftpUser;headers.ftpPassword=ftpPassword}
+        else {if (referer.trim()) headers.Referer = referer.trim();if (ua.trim()) headers['User-Agent'] = ua.trim();if (cookie.trim()) headers.Cookie = cookie.trim()}
         const task = await window.pulse.addDownload({
           startAt: scheduledTime(scheduleAt),
             queueId, priority,
@@ -323,7 +326,7 @@ export function AddDownloadModal(): React.JSX.Element {
           connections,
           headers: Object.keys(headers).length ? headers : undefined,
           expectedSha256: expectedSha256.trim() || undefined,
-          mirrors: mirrorText.trim() ? mirrorText.split(/\r?\n/).map(s=>s.trim()).filter(Boolean) : undefined
+          mirrors: !isFtp&&mirrorText.trim() ? mirrorText.split(/\r?\n/).map(s=>s.trim()).filter(Boolean) : undefined
         })
         finish(task.id)
       } else if (tab === 'video') {
@@ -578,6 +581,7 @@ export function AddDownloadModal(): React.JSX.Element {
             </button>
             {advanced ? (
               <div className="anim-rise grid grid-cols-1 gap-2.5 rounded-xl border border-line bg-elev/25 p-3 sm:grid-cols-3">
+                {/^ftps?:\/\//i.test(url)&&window.pulse.connected&&<div className="sm:col-span-3 space-y-2"><p className="text-xs text-muted">{lang==='fa'?'FTP عادی فقط ناشناس است. برای حساب خصوصی از FTPS صریح (پورت معمول ۲۱) استفاده کنید؛ اعتبارنامه در وضعیت محلی رمزگذاری می‌شود. برای ادامهٔ امن، SHA-256 معتبر لازم است.':'Plain FTP is anonymous-only. Use explicit FTPS (normally port 21) for private credentials. Request state is encrypted locally. Safe resume needs a trusted SHA-256.'}</p>{/^ftps:\/\//i.test(url)&&<div className="grid grid-cols-2 gap-2"><Labeled label={lang==='fa'?'نام کاربری FTP':'FTP username'} small><input className="field h-8 w-full px-2 text-xs" dir="ltr" autoComplete="off" value={ftpUser} onChange={e=>setFtpUser(e.target.value)}/></Labeled><Labeled label={lang==='fa'?'رمز FTP':'FTP password'} small><input type="password" className="field h-8 w-full px-2 text-xs" dir="ltr" autoComplete="new-password" value={ftpPassword} onChange={e=>setFtpPassword(e.target.value)}/></Labeled></div>}</div>}
                 <Labeled label={t.add.referer} small>
                   <input value={referer} onChange={(e) => setReferer(e.target.value)} className="field h-8 w-full px-2 text-[10.5px]" dir="ltr" />
                 </Labeled>

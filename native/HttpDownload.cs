@@ -41,7 +41,7 @@ namespace Baran {
     }
   }
   public sealed class HttpDownload {
-    static readonly object paths = new object();
+    internal static readonly object paths = new object();
     readonly NativeNetwork network; readonly StateStore store; readonly RateLimiter throttle;
     readonly Action<DownloadRecord, Dictionary<string, object>> patch;
     public HttpDownload(NativeNetwork net, StateStore state, RateLimiter limiter, Action<DownloadRecord, Dictionary<string, object>> update) { network = net; store = state; throttle = limiter; patch = update; }

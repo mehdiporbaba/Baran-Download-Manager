@@ -1,5 +1,9 @@
 # Baran project memory
 
+## Roadmap execution — native FTP transport (2026-12-09)
+
+dd2042ca native CI 48287144059 passed data budgets/site rules; 36abbf97 native CI 48288012887 passed real remote/local ZIP fixture with ETag/CRC/path rejection. L06 candidate adds passive binary direct FTP and explicit FTPS, anonymous-only plaintext, DPAPI headers, SIZE/MDTM+trusted SHA-256 resume, shared queue/rate and archive checks. TLS is platform validated, no bypass; implicit FTPS, directory enumeration, proxy/bound FTP and live FTPS acceptance remain open. Real passive FTP control/data fixture pending CI. See docs/ROADMAP-FTP-TRANSPORT.md. No main/release changes.
+
 ## Roadmap execution — bounded ZIP workbench (2026-12-09)
 
 L04/L05 candidate adds remote classic-ZIP directory range reader and local completed ZIP preview, selected extraction with CRC32, version/size/path validation and isolated staging/publish. Explicit limits and unsupported encryption/ZIP64/multipart/RAR/7z. New UI and synthetic ZIP fixtures; CI pending. See docs/ROADMAP-ZIP-WORKBENCH.md. No old release, main or signed XPI modified.
