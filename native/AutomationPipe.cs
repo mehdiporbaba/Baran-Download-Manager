@@ -27,6 +27,7 @@ namespace Baran {
     }
     async Task Run(){
       while(!stop.IsCancellationRequested){
+        bool failed=false;
         try {
           using(var pipe=new NamedPipeServerStream(name,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous,65536,65536,Access()))
           using(stop.Token.Register(()=>{try{pipe.Dispose();}catch{}})){
@@ -44,7 +45,8 @@ namespace Baran {
               }
             }
           }
-        }catch(Exception){if(!stop.IsCancellationRequested)await Task.Delay(250).ConfigureAwait(false);}
+        }catch(Exception){failed=true;}
+        if(failed&&!stop.IsCancellationRequested)await Task.Delay(250).ConfigureAwait(false);
       }
     }
     public void Dispose(){stop.Cancel();}

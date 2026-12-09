@@ -98,3 +98,5 @@ User reports browser cold start briefly opens Baran then completely terminates i
 ## 2026-12-09 — local automation candidate
 
 - Opt-in separate same-user named pipe, restricted actions and sanitized results; `baran-cli.exe` and stdio MCP shipped by native build. No delete, remote port, settings dispatcher, external AI or telemetry. Real CLI/MCP protocol fixture added; pending CI and installed client acceptance. See docs/ROADMAP-LOCAL-AUTOMATION.md.
+
+- Native CI 48267755899 caught C#5 unsupported await in catch in AutomationPipe. Changed retry backoff to outside catch; validation and Gitleaks passed on 3cfd7724. Re-run native CI on fix.
