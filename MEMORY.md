@@ -94,3 +94,7 @@ User reports browser cold start briefly opens Baran then completely terminates i
 ## 2026-12-09 — protected request state candidate
 
 - 3394a2d2 native CI 48265805309 passed mirrors, named/recurring queues and Slow Mode. This candidate protects task request fields, settings token/proxy, inbox and HTTP sidecar final URL with current-user DPAPI. Legacy backups remain untouched; incompatible with old readers after migration. Additional fixture checks and installed acceptance remain pending. See docs/ROADMAP-PROTECTED-STATE.md.
+
+## 2026-12-09 — local automation candidate
+
+- Opt-in separate same-user named pipe, restricted actions and sanitized results; `baran-cli.exe` and stdio MCP shipped by native build. No delete, remote port, settings dispatcher, external AI or telemetry. Real CLI/MCP protocol fixture added; pending CI and installed client acceptance. See docs/ROADMAP-LOCAL-AUTOMATION.md.

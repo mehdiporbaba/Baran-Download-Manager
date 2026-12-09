@@ -1016,8 +1016,9 @@
         "crates/mcp/src/main.rs"
       ],
       "baran_target": "native/Core.cs;native/BrowserPipe.cs",
-      "status": "planned",
-      "acceptance_fa": "process same core، token ACL، allowlist، delete requires explicit permission، no AI model/telemetry needed"
+      "status": "candidate-source",
+      "acceptance_fa": "process same core، token ACL، allowlist، delete requires explicit permission، no AI model/telemetry needed",
+      "evidence": "Opt-in SID-scoped local named pipe (NETWORK deny), five allowlisted actions, native CLI and stdio MCP tools. No file deletion, remote listener, model or telemetry. Shared live Core; integration fixture pending. Requires running Baran, explicit setting; not a headless server."
     },
     {
       "id": "R04",

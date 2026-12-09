@@ -53,7 +53,9 @@ $sources = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | ForEa
 if ($LASTEXITCODE -ne 0) { throw 'Native application compilation failed' }
 & $compiler /nologo /target:exe "/out:$destination/native-host/BaranNativeHost.exe" (Join-Path $repository 'browser-extension/native-host/NativeHost.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Native messaging host compilation failed' }
-if ($CertificateThumbprint) { & (Join-Path $PSScriptRoot 'sign.ps1') -Files @((Join-Path $destination 'Baran Download Manager.exe'), (Join-Path $destination 'native-host/BaranNativeHost.exe')) -CertificateThumbprint $CertificateThumbprint }
+& $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$destination/baran-cli.exe" /r:System.Web.Extensions.dll /r:System.Core.dll (Join-Path $PSScriptRoot 'cli/BaranCli.cs') (Join-Path $PSScriptRoot 'Json.cs') (Join-Path $PSScriptRoot 'AutomationContract.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Native CLI compilation failed' }
+if ($CertificateThumbprint) { & (Join-Path $PSScriptRoot 'sign.ps1') -Files @((Join-Path $destination 'Baran Download Manager.exe'), (Join-Path $destination 'native-host/BaranNativeHost.exe'), (Join-Path $destination 'baran-cli.exe')) -CertificateThumbprint $CertificateThumbprint }
 $archive = Join-Path $repository "dist/Baran-Download-Manager-Native-Portable-$version-x64.zip"
 Compress-Archive -Path (Join-Path $destination '*') -DestinationPath $archive -Force
 Write-Output $archive

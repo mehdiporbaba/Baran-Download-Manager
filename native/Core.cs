@@ -16,6 +16,8 @@ namespace Baran {
     readonly DebridProviders debrid;
     readonly WakeScheduler wake;
     readonly bool testing;
+    readonly object automationGate=new object();
+    AutomationPipe automation;
     readonly HttpDownload http;
     readonly RateLimiter throttle = new RateLimiter();
     readonly Dictionary<string, DownloadRecord> records = new Dictionary<string, DownloadRecord>();
@@ -49,7 +51,28 @@ namespace Baran {
         records[J.Str(data, "id")] = new DownloadRecord(data);
       }
       timer = new Timer(state => { if (Interlocked.Exchange(ref ticking, 1) == 0) Task.Run(async () => { try { await Tick().ConfigureAwait(false); } catch (Exception error) { Toast("error", error.Message); } finally { Interlocked.Exchange(ref ticking, 0); } }); }, null, 1000, 1000);
-      SyncWake();
+      SyncWake(); SyncAutomation();
+    }
+    void SyncAutomation(){lock(automationGate){
+      if(!closed&&J.Bool(Store.Settings,"automationEnabled")){if(automation==null)automation=new AutomationPipe(this,testing?Environment.GetEnvironmentVariable("BARAN_AUTOMATION_TEST_PIPE"):null);}
+      else if(automation!=null){automation.Dispose();automation=null;}
+    }}
+    public async Task<object> Automation(object input){
+      if(closed||!J.Bool(Store.Settings,"automationEnabled"))throw new InvalidOperationException("Local automation is disabled");
+      string action=J.Str(input,"action");
+      string[] allowed=action=="add"?new[]{"action","url","fileName","queueId","expectedSha256"}:action=="list"?new[]{"action"}:new[]{"action","id"};
+      if(!(input is Dictionary<string,object>)||J.Map(input).Keys.Any(k=>!allowed.Contains(k)))throw new ArgumentException("Unexpected automation argument");
+      if(action=="list")return MobileSnapshot();
+      if(action=="add"){
+        var url=J.Url(J.Str(input,"url"));
+        var request=J.Obj("kind","http","url",url.AbsoluteUri,"fileName",J.Str(input,"fileName"),"queueId",J.Str(input,"queueId","main"),"expectedSha256",J.Str(input,"expectedSha256"));
+        return J.Obj("id",J.Str(Add(request),"id"));
+      }
+      if(action!="status"&&action!="pause"&&action!="resume")throw new ArgumentException("Unsupported automation action");
+      string id=J.Str(input,"id");var row=Find(id);
+      if(action=="pause"&&J.Str(row.Data,"status")!="completed")await Pause(id).ConfigureAwait(false);
+      else if(action=="resume")Resume(id);
+      var data=row.Data;return J.Obj("id",id,"name",J.Str(data,"name"),"status",J.Str(data,"status"),"size",J.Num(data,"size"),"downloaded",J.Num(data,"downloaded"));
     }
     void Emit(object value) { if (!closed) emit(value); }
     public void Toast(string level, string message) { Emit(J.Obj("type", "toast", "level", level, "message", message)); }
@@ -347,7 +370,7 @@ namespace Baran {
         case "updateSettings": {
           var patch = J.Map(arg(0));
           if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes") || patch.ContainsKey("queueRules")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
-          Store.Patch(patch); throttle.Set(EffectiveHttpLimit()); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
+          Store.Patch(patch); SyncAutomation(); throttle.Set(EffectiveHttpLimit()); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
         case "setTaskSpeedLimit": {
@@ -493,7 +516,7 @@ namespace Baran {
       return J.Obj("id", J.Get(repo, "id"), "fullName", name, "name", J.Str(repo, "name"), "owner", J.Str(J.Get(repo, "owner"), "login"), "ownerAvatar", J.Get(J.Get(repo, "owner"), "avatar_url"), "description", J.Get(repo, "description"), "htmlUrl", J.Get(repo, "html_url"), "stars", J.Num(repo, "stargazers_count"), "forks", J.Num(repo, "forks_count"), "openIssues", J.Num(repo, "open_issues_count"), "language", J.Get(repo, "language"), "license", J.Get(J.Get(repo, "license"), "spdx_id"), "updatedAt", J.Get(repo, "updated_at"), "defaultBranch", branch, "topics", J.List(J.Get(repo, "topics")).Take(8).ToArray(), "archived", J.Bool(repo, "archived"), "private", J.Bool(repo, "private"), "zipUrl", "https://github.com/" + name + "/archive/refs/heads/" + Uri.EscapeDataString(branch) + ".zip");
     }
     public async Task Stop() {
-      if (closed) return; closed = true; timer.Dispose(); Mobile.Dispose(); Inbox.CancelScan();
+      if (closed) return; closed = true; SyncAutomation(); timer.Dispose(); Mobile.Dispose(); Inbox.CancelScan();
       Task checking; lock(archiveGate){archiveStop.Cancel();checking=archiveWork;}
       if(checking!=null)await checking.ConfigureAwait(false);
       DownloadRecord[] values; lock (gate) values = records.Values.ToArray();

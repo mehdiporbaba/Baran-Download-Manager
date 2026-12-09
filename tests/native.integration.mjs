@@ -10,6 +10,7 @@ import { Server as TrackerServer } from 'bittorrent-tracker'
 import { createServer as createTcpServer, createConnection } from 'node:net'
 const profile = resolve('.tools/native-integration', `${Date.now()}-${process.pid}`)
 const nativePipeName = `baran-native-integration-${Date.now()}-${process.pid}`
+const automationPipeName = `${nativePipeName}-automation`
 const downloads = join(profile, 'downloads')
 await mkdir(downloads, { recursive: true })
 const fixtureDirectory = join(profile, 'bin'); await mkdir(fixtureDirectory, { recursive: true })
@@ -186,7 +187,7 @@ await writeFile(`${partialPath}.pulse-meta`, JSON.stringify(meta))
 const state = { version: 1, settings: { downloadDir: downloads, launchAtStartup: false, notifyOnComplete: false, maxConcurrent: 2 }, tasks: [{ id: 'legacy', kind: 'http', url: `${origin}/expired`, headers: { 'X-Baran-Test': 'keep' }, name: 'legacy.bin', fileName: 'legacy.bin', filePath: partialPath, dir: downloads, size: payload.length, downloaded: 98304, resumable: true, status: 'paused', createdAt: Date.now(), updatedAt: Date.now(), order: 1 }] }
 await writeFile(join(profile, 'pulse-state.json'), JSON.stringify(state))
 const fixtureEnvironment = Object.fromEntries(Object.entries(process.env).filter(([key])=>key.toLowerCase()!=='path'))
-const child = spawn(resolve('dist/native/Baran Download Manager.exe'), ['--test-driver', '--profile', profile], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...fixtureEnvironment, PATH: `${fixtureDirectory};${process.env.WINDIR}\\System32`, BARAN_NATIVE_TEST_PIPE: nativePipeName } })
+const child = spawn(resolve('dist/native/Baran Download Manager.exe'), ['--test-driver', '--profile', profile], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...fixtureEnvironment, PATH: `${fixtureDirectory};${process.env.WINDIR}\\System32`, BARAN_NATIVE_TEST_PIPE: nativePipeName, BARAN_AUTOMATION_TEST_PIPE: automationPipeName } })
 let tracker, seeder, occupiedPeerPort
 let serial = 0; const pending = new Map(); const tasks = new Map(); const phases = new Map(); const errors = []; const browserPrompts = []
 child.stderr.on('data', value => errors.push(value.toString()))
@@ -282,6 +283,32 @@ try {
   assert.ok(persisted.tasks.every(t=>!('url' in t)&&!('headers' in t)&&t._baranProtectedV1))
   assert.ok(!JSON.stringify(persisted).includes('token=new')); assert.ok(!JSON.stringify(persisted).includes('X-Baran-Test'))
   console.log('PASS native: DPAPI request fields protected in new state, inbox and sidecars')
+  const cli=(args,input)=>spawnSync(resolve('dist/native/baran-cli.exe'),args,{input,encoding:'utf8',timeout:22000,windowsHide:true,env:{...process.env,BARAN_AUTOMATION_TEST_PIPE:automationPipeName}})
+  assert.notEqual(cli(['list']).status,0,'automation must be opt-in')
+  await invoke('updateSettings',{automationEnabled:true})
+  const listed=cli(['list']);assert.equal(listed.status,0,listed.stderr)
+  const safeList=JSON.parse(listed.stdout)
+  assert.ok(safeList.tasks.every(t=>!('url' in t)&&!('headers' in t)&&!('filePath' in t)))
+  const cliAdd=cli(['add',origin+'/cli-fixture','--name','cli-fixture.bin'])
+  assert.equal(cliAdd.status,0,cliAdd.stderr)
+  const cliId=JSON.parse(cliAdd.stdout).id
+  assert.deepEqual(await readFile((await waitTask(cliId)).filePath),payload)
+  const cliStatus=cli(['status',cliId]);assert.equal(cliStatus.status,0,cliStatus.stderr)
+  assert.equal(JSON.parse(cliStatus.stdout).status,'completed')
+  assert.notEqual(cli(['delete',cliId]).status,0)
+  const mcp=cli(['mcp'],[
+    {jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'fixture',version:'1'}}},
+    {jsonrpc:'2.0',method:'notifications/initialized'},
+    {jsonrpc:'2.0',id:2,method:'tools/list'},
+    {jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'download_status',arguments:{id:cliId}}}
+  ].map(x=>JSON.stringify(x)).join('\n')+'\n')
+  assert.equal(mcp.status,0,mcp.stderr)
+  const replies=mcp.stdout.trim().split(/\r?\n/).map(x=>JSON.parse(x))
+  assert.equal(replies.length,3);assert.equal(replies[1].result.tools.length,5)
+  assert.equal(JSON.parse(replies[2].result.content[0].text).id,cliId)
+  await invoke('updateSettings',{automationEnabled:false})
+  assert.notEqual(cli(['list']).status,0,'disabling must close local automation')
+  console.log('PASS native: opt-in same-account CLI and MCP share core, redact request fields and reject delete')
   console.log('PASS native: scheduled jobs do not connect early, complete correctly and persist pinned navigation and independent torrent limits')
   assert.equal(await invoke('linksImport', 'https://example.com/file?sig=a%2Bb#x\nhttps://example.com/file?sig=a%2Bb#y\nfile:///C:/secret'), 1)
   const signedRow=(await invoke('linksList')).find(link=>link.url==='https://example.com/file?sig=a%2Bb')

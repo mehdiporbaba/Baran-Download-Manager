@@ -69,7 +69,7 @@ namespace Baran {
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
         "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
         "seedAfterComplete", false, "proxy", "", "userAgent", "Baran Download Manager/2.0",
-        "autoResume", true, "launchAtStartup", true, "archiveTestEnabled", true, "archiveTestMaxMiB", 4096, "archiveToolPath", "", "cookiesBrowser", "", "cookiesFile", "", "githubToken", "", "vpnInterfaceId", "", "wakeToRun", false);
+        "autoResume", true, "launchAtStartup", true, "automationEnabled", false, "archiveTestEnabled", true, "archiveTestMaxMiB", 4096, "archiveToolPath", "", "cookiesBrowser", "", "cookiesFile", "", "githubToken", "", "vpnInterfaceId", "", "wakeToRun", false);
     }
     public void Save() { lock (Gate) {
       string file=Path.Combine(Root,"pulse-state.json");

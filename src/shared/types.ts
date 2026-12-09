@@ -70,6 +70,7 @@ export interface Settings {
   autoResume: boolean
   /** Register Pulse to start automatically after the user signs in. */
   launchAtStartup: boolean
+  automationEnabled?: boolean
   /** Read YouTube (and other sites') cookies directly from a browser profile. */
   cookiesBrowser: CookiesBrowser
   /** Path to an exported cookies.txt file (takes precedence over the browser). */

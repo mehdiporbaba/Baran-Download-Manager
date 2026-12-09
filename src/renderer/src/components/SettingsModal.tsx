@@ -212,6 +212,7 @@ export function SettingsModal(): React.JSX.Element {
                 </Group>
               </div>
 
+              {window.pulse.connected && system?.platform === 'win32' && <ToggleRow title={fa?'CLI و MCP محلی (اختیاری)':'Local CLI / MCP (opt-in)'} hint={fa?'فقط برنامه‌های همان حساب ویندوز می‌توانند دانلود اضافه، مشاهده، توقف و ادامه دهند. حذف فایل و پورت شبکه مجاز نیست.':'Programs running as this Windows user can list, add, pause and resume downloads. No file deletion or network listener.'} checked={merged.automationEnabled??false} onChange={value=>set('automationEnabled',value)}/>}
               {window.pulse.connected && system?.platform === 'win32' && <Group title={fa ? 'سقف مشترک اتصال‌های هر سرور' : 'Shared HTTP connections per server'} hint={fa ? 'بین همه دانلودهای مستقیم مشترک؛ هنگام خطای 429/503 خودکار کاهش می‌یابد.' : 'Shared across direct HTTP downloads; automatically reduced on 429/503.'}>
                 <Stepper value={merged.hostMaxConnections ?? 16} min={1} max={64} onChange={v=>set('hostMaxConnections',v)} />
               </Group>}
