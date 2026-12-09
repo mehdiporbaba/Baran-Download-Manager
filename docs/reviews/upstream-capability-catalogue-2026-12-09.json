@@ -369,9 +369,9 @@
         "crates/extract/src/check.rs"
       ],
       "baran_target": "new ZipRepair",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "فقط ZIP تک‌فایل با offset قابل اثبات؛ هویت نسخه و overlap؛ آزمون مجدد؛ RAR/7z solid دانلود مجدد",
-      "evidence": "Bounded classic single ZIP repair for completed or full failed local data; exact central+EOCD hash and strong-ETag source, disjoint offsets/local headers, CRC scan, damaged compressed ranges only, independent trusted whole SHA-256 before separate publication; never overwrites original. Native fixture pending; ZIP64/split/descriptor/encrypted/unsupported layouts excluded."
+      "evidence": "Bounded classic single ZIP repair for completed or full failed local data; exact central+EOCD hash and strong-ETag source, disjoint offsets/local headers, CRC scan, damaged compressed ranges only, independent trusted whole SHA-256 before separate publication; never overwrites original. Native fixture pending; ZIP64/split/descriptor/encrypted/unsupported layouts excluded. b3337f39 native CI 48292498629 passed selective repair fixture; existing scope limits remain."
     },
     {
       "id": "E01",
@@ -1042,8 +1042,9 @@
         "docs/aria2-rpc.md"
       ],
       "baran_target": "native/Torrents.cs;new RpcAdapter",
-      "status": "planned",
-      "acceptance_fa": "loopback default، secret، no CORS by default، stable GID، supported method matrix"
+      "status": "candidate-source",
+      "acceptance_fa": "loopback default، secret، no CORS by default، stable GID، supported method matrix",
+      "evidence": "Opt-in localhost-only JSON-RPC POST, DPAPI separate random secret, exact Host and no Origin/CORS, bounded requests/concurrency, stable deterministic GID, status/list/global stats, single HTTP add and bounded torrent metainfo add, pause/resume and bounded authenticated multicall. No arbitrary options, delete, WebSocket, arbitrary engine RPC, full compatibility or external-client acceptance. CI pending."
     },
     {
       "id": "R05",
@@ -1056,8 +1057,9 @@
         "docs/server.md"
       ],
       "baran_target": "native/Core.cs",
-      "status": "planned",
-      "acceptance_fa": "هسته بدون UI، packaging جدا، graceful shutdown، auth/recovery؛ Linux نیازمند port"
+      "status": "candidate-source",
+      "acceptance_fa": "هسته بدون UI، packaging جدا، graceful shutdown، auth/recovery؛ Linux نیازمند port",
+      "evidence": "Windows production --headless entry reuses same Core, application singleton and persisted opt-in CLI/RPC; no WebView initialization or browser capture; same-user ACL stop event and graceful Core.Stop. Windows service/NAS/Docker/Linux packaging and long-run acceptance remain open. CI pending."
     },
     {
       "id": "D01",

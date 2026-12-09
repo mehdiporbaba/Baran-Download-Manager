@@ -18,6 +18,9 @@ namespace Baran {
     readonly bool testing;
     readonly object automationGate=new object();
     AutomationPipe automation;
+    readonly LocalRpc rpc;
+    readonly UserSecrets rpcVault;
+    readonly SemaphoreSlim rpcSettings=new SemaphoreSlim(1,1);
     readonly HttpDownload http;
     readonly FtpTransport ftp;
     readonly ZipWorkbench zip;
@@ -56,6 +59,8 @@ namespace Baran {
         records[J.Str(data, "id")] = new DownloadRecord(data);
       }
       subscriptions=new SubscriptionMonitor(Store,Network,EnqueueSubscription,SubscriptionsAllowed);
+      rpc=new LocalRpc(this);rpcVault=new UserSecrets(profile,"local-rpc-secret");
+      if(J.Bool(Store.Settings,"rpcEnabled")){try{rpc.Start((int)J.Num(Store.Settings,"rpcPort",6800),rpcVault.Read());}catch(Exception){Toast("error","Local RPC could not start; review its settings.");}}
       timer = new Timer(state => { if (Interlocked.Exchange(ref ticking, 1) == 0) Task.Run(async () => { try { await Tick().ConfigureAwait(false); } catch (Exception error) { Toast("error", error.Message); } finally { Interlocked.Exchange(ref ticking, 0); } }); }, null, 1000, 1000);
       SyncWake(); SyncAutomation();
     }
@@ -79,6 +84,34 @@ namespace Baran {
       if(action=="pause"&&J.Str(row.Data,"status")!="completed")await Pause(id).ConfigureAwait(false);
       else if(action=="resume")Resume(id);
       var data=row.Data;return J.Obj("id",id,"name",J.Str(data,"name"),"status",J.Str(data,"status"),"size",J.Num(data,"size"),"downloaded",J.Num(data,"downloaded"));
+    }
+    public Dictionary<string,object>[] RpcRows(){lock(gate)return records.Values.OrderBy(r=>J.Num(r.Data,"order")).Select(r=>LocalRpc.Row(r.Data)).ToArray();}
+    string RpcId(string gid){lock(gate){
+      var matching=records.Values.Where(r=>LocalRpc.Gid(J.Str(r.Data,"id"))==gid).ToArray();
+      if(matching.Length!=1)throw new ArgumentException("Unknown or ambiguous GID");return J.Str(matching[0].Data,"id");
+    }}
+    public Dictionary<string,object> RpcFind(string gid){return LocalRpc.Row(Find(RpcId(gid)).Data);}
+    public object RpcGlobal(){var rows=RpcRows();var stats=Stats();return J.Obj("downloadSpeed",J.Num(stats,"downSpeed").ToString(),"uploadSpeed",J.Num(stats,"upSpeed").ToString(),"numActive",rows.Count(r=>J.Str(r,"status")=="active").ToString(),"numWaiting",rows.Count(r=>new[]{"waiting","paused"}.Contains(J.Str(r,"status"))).ToString(),"numStopped",rows.Count(r=>new[]{"complete","error","removed"}.Contains(J.Str(r,"status"))).ToString(),"numStoppedTotal",rows.Count(r=>new[]{"complete","error","removed"}.Contains(J.Str(r,"status"))).ToString());}
+    public string RpcAdd(object input,bool torrent){lock(gate){if(closed||!J.Bool(Store.Settings,"rpcEnabled"))throw new InvalidOperationException("Local RPC is disabled");return LocalRpc.Gid(J.Str(Add(input,torrent),"id"));}}
+    public async Task RpcControl(string gid,bool pause,CancellationToken token){
+      token.ThrowIfCancellationRequested();if(closed||!J.Bool(Store.Settings,"rpcEnabled"))throw new InvalidOperationException("Local RPC disabled");
+      string id=RpcId(gid);if(pause){if(J.Str(Find(id).Data,"status")!="completed")await Pause(id).ConfigureAwait(false);}else Resume(id);
+    }
+    async Task<object> ConfigureRpc(object input){
+      await rpcSettings.WaitAsync().ConfigureAwait(false);
+      try{
+        if(closed)throw new InvalidOperationException("Baran is shutting down");
+        bool enabled=J.Bool(input,"enabled");int port=(int)J.Num(input,"port",6800);
+        if(port<1024||port>65535)throw new ArgumentException("Invalid local RPC port");
+        // Revoke the old endpoint before accepting a new configuration.
+        Store.Patch(J.Obj("rpcEnabled",false));await rpc.Stop().ConfigureAwait(false);
+        if(enabled){
+          string key=rpcVault.Read();if(!LocalRpc.ValidSecret(key)||J.Bool(input,"rotate")){key=LocalRpc.NewSecret();rpcVault.Write(key);}
+          try{rpc.Start(port,key);Store.Patch(J.Obj("rpcEnabled",true,"rpcPort",port));}
+          catch{throw;}
+        }
+        Emit(J.Obj("type","settings","settings",Store.Settings));return rpc.Status(true);
+      }finally{rpcSettings.Release();}
     }
     void Emit(object value) { if (!closed) emit(value); }
     public void Toast(string level, string message) { Emit(J.Obj("type", "toast", "level", level, "message", message)); }
@@ -396,7 +429,7 @@ namespace Baran {
         case "clearCompleted": { string[] ids; lock (gate) ids = records.Values.Where(row => J.Str(row.Data, "status") == "completed").Select(row => J.Str(row.Data, "id")).ToArray(); foreach (string id in ids) await Remove(id, false).ConfigureAwait(false); return null; }
         case "updateSettings": {
           var patch = J.Map(arg(0));
-          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes") || patch.ContainsKey("queueRules") || patch.ContainsKey("feedRules") || patch.ContainsKey("torrentWatch")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
+          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes") || patch.ContainsKey("queueRules") || patch.ContainsKey("feedRules") || patch.ContainsKey("torrentWatch") || patch.ContainsKey("rpcEnabled") || patch.ContainsKey("rpcPort")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
           Network.ApplySettings(()=>Store.Patch(patch)); SyncAutomation(); throttle.Set(EffectiveHttpLimit()); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
@@ -510,6 +543,8 @@ namespace Baran {
           }
           Schedule();return J.Obj("updated",ids.Length);
         }
+        case "rpcStatus": return rpc.Status(true);
+        case "rpcConfigure": return await ConfigureRpc(input).ConfigureAwait(false);
         case "subscriptionStatus": return subscriptions.Status();
         case "subscriptionScan": return await subscriptions.ScanNow().ConfigureAwait(false);
         case "feedPreview": return await subscriptions.Preview(J.Str(input,"url"),CancellationToken.None).ConfigureAwait(false);
@@ -573,6 +608,7 @@ namespace Baran {
     }
     public async Task Stop() {
       if (closed) return; closed = true; SyncAutomation(); timer.Dispose(); Mobile.Dispose(); Inbox.CancelScan();
+      await rpcSettings.WaitAsync().ConfigureAwait(false);try{await rpc.Stop().ConfigureAwait(false);}finally{rpcSettings.Release();}
       await subscriptions.Stop().ConfigureAwait(false);
       await zip.Stop().ConfigureAwait(false);
       Task checking; lock(archiveGate){archiveStop.Cancel();checking=archiveWork;}

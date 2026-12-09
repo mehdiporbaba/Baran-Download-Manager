@@ -69,7 +69,7 @@ namespace Baran {
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
         "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
         "seedAfterComplete", false, "proxy", "", "userAgent", "Baran Download Manager/2.0",
-        "autoResume", true, "launchAtStartup", true, "automationEnabled", false, "archiveTestEnabled", true, "archiveTestMaxMiB", 4096, "archiveToolPath", "", "cookiesBrowser", "", "cookiesFile", "", "githubToken", "", "vpnInterfaceId", "", "wakeToRun", false);
+        "autoResume", true, "launchAtStartup", true, "automationEnabled", false, "rpcEnabled",false,"rpcPort",6800,"archiveTestEnabled", true, "archiveTestMaxMiB", 4096, "archiveToolPath", "", "cookiesBrowser", "", "cookiesFile", "", "githubToken", "", "vpnInterfaceId", "", "wakeToRun", false);
     }
     public void Save() { lock (Gate) {
       string file=Path.Combine(Root,"pulse-state.json");
@@ -91,6 +91,7 @@ namespace Baran {
         if(fusion.Length>0&&(J.Str(proposed,"vpnInterfaceId").Length>0||J.Str(proposed,"proxyMode")!="direct"))throw new Exception("Multiple interfaces require Direct mode and no exclusive VPN binding");
         QueueRule.ParseAll(J.Get(proposed,"queueRules",new object[0]));
         SiteRule.ParseAll(J.Get(proposed,"siteRules",new object[0]));
+        if(J.Num(proposed,"rpcPort")<1024||J.Num(proposed,"rpcPort")>65535)throw new ArgumentException("Invalid local RPC port");
         FeedRule.ParseAll(J.Get(proposed,"feedRules",new object[0]));
         TorrentWatch.Parse(J.Get(proposed,"torrentWatch",J.Obj()));
         foreach(string key in new[]{"quotaDailyBytes","quotaWeeklyBytes","quotaMonthlyBytes"})if(J.Num(proposed,key)<0||J.Num(proposed,key)>1125899906842624L)throw new ArgumentException("Invalid HTTP data budget");

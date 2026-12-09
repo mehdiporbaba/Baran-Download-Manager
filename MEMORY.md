@@ -1,5 +1,9 @@
 # Baran project memory
 
+## Roadmap execution — local RPC and Windows headless (2026-12-09)
+
+b3337f39 native CI 48292498629, validation 48292498587 and Gitleaks 48292498589 succeeded, including selective ZIP repair. R04/R05 candidate adds optional local aria2-compatible RPC subset and Windows --headless/--headless-stop, stable GIDs, separate DPAPI secret, exact Host/no Origin and bounded operations, shared Core and singleton. Not full aria2 or a service/NAS/Docker port. New native fixtures pending CI. See docs/ROADMAP-RPC-HEADLESS.md. Main and released v2.1.4 unchanged.
+
 ## Roadmap execution — digest-bound HTTP date validator (2026-12-09)
 
 7e72b834 native CI 48289396063 passed actual passive FTP SIZE/MDTM/REST, exact SHA-256 and explicit TLS refusal without private login. L06 remains partial scope (implicit and successful live FTPS/bound FTP not accepted). E13 adds Last-Modified range mode only with pre-pinned whole-file SHA-256, date/size validation and mandatory final hash; E14 probe elapsed time (not geolocation or RTT) displayed. I10 existing UI Core.Invoke Task.Run boundaries reviewed, slow disk/real UI acceptance still open. New CI pending. No main, release or signed XPI changes. See docs/ROADMAP-DATE-VALIDATOR.md.

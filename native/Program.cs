@@ -26,17 +26,20 @@ namespace Baran {
       string profile = profileAt >= 0 && args.Length > profileAt + 1 ? Path.GetFullPath(args[profileAt + 1]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Baran");
       if (args.Contains("--repair-browser-hosts")) { try { BrowserRegistration.RepairInstalled(root, profile, Application.ExecutablePath); return 0; } catch { return 1; } }
       if (args.Contains("--test-driver")) return Driver(profile, root).GetAwaiter().GetResult();
+      if(args.Contains("--headless-stop"))return HeadlessHost.Stop();
+      bool headless=args.Contains("--headless");
       bool backgroundStart = ViewStartup.IsBackgroundLaunch(args);
       try {
         bool owner; using (var mutex = new Mutex(true, "Local\\BaranNative-" + Environment.UserName, out owner)) {
-          if (!owner) { if (backgroundStart) return 0; var window = FindWindow(null, "Baran Download Manager"); if (window != IntPtr.Zero) { ShowWindow(window, 9); SetForegroundWindow(window); } return 0; }
+          if (!owner) { if(headless)return 1; if (backgroundStart) return 0; var window = FindWindow(null, "Baran Download Manager"); if (window != IntPtr.Zero) { ShowWindow(window, 9); SetForegroundWindow(window); } return 0; }
           if (profileAt < 0) foreach (var other in Process.GetProcessesByName("Baran Download Manager")) {
             try { if (other.Id != Process.GetCurrentProcess().Id && File.Exists(Path.Combine(Path.GetDirectoryName(other.MainModule.FileName), "resources", "app.asar"))) { MessageBox.Show("Close the previous Electron version of Baran before starting the native version. Your settings and partial files will be preserved.", "Baran Download Manager"); return 1; } } catch { }
           }
+          if(headless)return HeadlessHost.Run(profile,root);
           SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
           Application.Run(new Shell(root, profile, profileAt >= 0, backgroundStart)); return 0;
         }
-      } catch (Exception error) { MessageBox.Show(error.Message, "Baran Download Manager", MessageBoxButtons.OK, MessageBoxIcon.Error); return 1; }
+      } catch (Exception error) { if(!headless)MessageBox.Show(error.Message, "Baran Download Manager", MessageBoxButtons.OK, MessageBoxIcon.Error); return 1; }
     }
     static async Task<int> Driver(string profile, string root) {
       object output = new object();

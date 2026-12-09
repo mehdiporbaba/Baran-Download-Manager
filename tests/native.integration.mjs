@@ -346,6 +346,33 @@ try {
   await invoke('updateSettings',{automationEnabled:false})
   assert.notEqual(cli(['list']).status,0,'disabling must close local automation')
   console.log('PASS native: opt-in same-account CLI and MCP share core, redact request fields and reject delete')
+  assert.equal((await invoke('connected','rpcStatus')).running,false)
+  const freePort=createTcpServer();await new Promise(ok=>freePort.listen(0,'127.0.0.1',ok));const rpcPort=freePort.address().port;await new Promise(ok=>freePort.close(ok))
+  const rpc=await invoke('connected','rpcConfigure',{enabled:true,port:rpcPort});assert.equal(rpc.running,true);assert.match(rpc.secret,/^[a-f0-9]{64}$/)
+  const rpcCall=async(method,params=[],extra={})=>{
+    const response=await fetch(rpc.url,{method:'POST',headers:{'Content-Type':'application/json',...extra},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})})
+    return {status:response.status,body:await response.json()}
+  }
+  assert.equal((await rpcCall('aria2.getVersion',['token:wrong'])).body.error.code,1)
+  const key='token:'+rpc.secret
+  assert.equal((await rpcCall('aria2.getVersion',[key],{Origin:'https://example.invalid'})).status,403)
+  const rpcVersion=await rpcCall('aria2.getVersion',[key]);assert.ok(rpcVersion.body.result.version)
+  const addedRpc=await rpcCall('aria2.addUri',[key,[origin+'/rpc-fixture?token=redact'],{out:'rpc-fixture.bin',checksum:'sha-256='+createHash('sha256').update(payload).digest('hex')}])
+  const gid=addedRpc.body.result;assert.match(gid,/^[a-f0-9]{16}$/)
+  const rpcTask=(await invoke('snapshot')).tasks.find(t=>t.fileName==='rpc-fixture.bin');assert.ok(rpcTask)
+  assert.deepEqual(await readFile((await waitTask(rpcTask.id)).filePath),payload)
+  const rpcStatus=await rpcCall('aria2.tellStatus',[key,gid]);assert.equal(rpcStatus.body.result.status,'complete');assert.ok(!JSON.stringify(rpcStatus).includes('token=redact'))
+  assert.deepEqual((await rpcCall('aria2.tellStatus',[key,gid,['gid','status']])).body.result,{gid,status:'complete'})
+  assert.equal((await rpcCall('aria2.remove',[key,gid])).body.error.code,-32601)
+  assert.equal((await rpcCall('aria2.addUri',[key,[origin+'/bad-rpc'],{dir:'C:\\Windows'}])).body.error.code,-32602)
+  const multi=await rpcCall('system.multicall',[[{methodName:'aria2.getVersion',params:[key]},{methodName:'aria2.tellStatus',params:[key,gid,['gid']]}]])
+  assert.equal(multi.body.result[1][0].gid,gid)
+  const rotated=await invoke('connected','rpcConfigure',{enabled:true,port:rpcPort,rotate:true});assert.notEqual(rotated.secret,rpc.secret);assert.equal((await rpcCall('aria2.getVersion',[key])).body.error.code,1)
+  assert.equal((await rpcCall('aria2.tellStatus',['token:'+rotated.secret,gid,['gid']])).body.result.gid,gid)
+  const rpcStored=await readFile(join(profile,'local-rpc-secret.bin'));assert.ok(!rpcStored.includes(Buffer.from(rotated.secret)))
+  await invoke('connected','rpcConfigure',{enabled:false,port:rpcPort})
+  await assert.rejects(rpcCall('aria2.getVersion',['token:'+rotated.secret]))
+  console.log('PASS native: opt-in loopback aria2 RPC, auth/origin rejection, stable GID, field selection, multicall, exact download, token rotation and revoke')
   console.log('PASS native: scheduled jobs do not connect early, complete correctly and persist pinned navigation and independent torrent limits')
   assert.equal(await invoke('linksImport', 'https://example.com/file?sig=a%2Bb#x\nhttps://example.com/file?sig=a%2Bb#y\nfile:///C:/secret'), 1)
   const signedRow=(await invoke('linksList')).find(link=>link.url==='https://example.com/file?sig=a%2Bb')
@@ -839,3 +866,27 @@ const restoredInbox = restart.stdout.split(/\r?\n/).filter(Boolean).map(line => 
 assert.ok(restoredInbox.some(link => link.url === 'https://example.com/file?sig=a%2Bb'))
 assert.ok(restoredInbox.some(link => link.fileName === 'instagram_fixture_2.mp4'))
 console.log('PASS native: acknowledged inbox links and extracted Instagram filenames survive a full process restart')
+// A distinct isolated profile runs the production headless entry point. The
+// named event is only available to this Windows user and shares the GUI mutex.
+const headlessProfile=join(profile,'headless')
+await mkdir(headlessProfile,{recursive:true})
+await writeFile(join(headlessProfile,'pulse-state.json'),JSON.stringify({version:1,settings:{downloadDir:downloads,automationEnabled:true,launchAtStartup:false,wakeToRun:false},tasks:[]}))
+const headless=spawn(resolve('dist/native/Baran Download Manager.exe'),['--headless','--profile',headlessProfile],{windowsHide:true,stdio:'ignore'})
+const headlessExit=new Promise(ok=>headless.once('exit',ok))
+try{
+  let listed
+  const deadline=Date.now()+12000
+  while(Date.now()<deadline){
+    listed=spawnSync(resolve('dist/native/baran-cli.exe'),['list'],{encoding:'utf8',timeout:3000,windowsHide:true,env:{...process.env,BARAN_AUTOMATION_TEST_PIPE:''}})
+    if(listed.status===0)break
+    await new Promise(ok=>setTimeout(ok,150))
+  }
+  assert.equal(listed.status,0,listed.stderr)
+  assert.deepEqual(JSON.parse(listed.stdout).tasks,[])
+  const second=spawnSync(resolve('dist/native/Baran Download Manager.exe'),['--headless','--profile',headlessProfile],{windowsHide:true,timeout:5000})
+  assert.equal(second.status,1,'headless and GUI share singleton ownership')
+  const stop=spawnSync(resolve('dist/native/Baran Download Manager.exe'),['--headless-stop'],{windowsHide:true,timeout:5000})
+  assert.equal(stop.status,0)
+  assert.equal(await Promise.race([headlessExit,new Promise(ok=>setTimeout(()=>ok(-1),10000))]),0)
+  console.log('PASS native: production headless core starts without WebView, same-user CLI works, singleton enforced, graceful local stop')
+}finally{if(headless.exitCode===null){headless.kill();await headlessExit}}
