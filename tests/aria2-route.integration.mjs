@@ -120,7 +120,7 @@ try {
     try { const query = bencode.decode(packet); if (!query.t || Buffer.from(query.y).toString() !== 'q') return; dhtRequests.push(ipv4(remote.address)); dht.send(bencode.encode({ t: query.t, y: 'r', r: { id: Buffer.alloc(20, 0x51), nodes: Buffer.alloc(0) } }), remote.port, remote.address) } catch {}
   })
   const dhtPort = await bind(dht)
-  const client = await engine(policyFile, ['--enable-dht=true', `--dht-entry-point=${ip}:${dhtPort}`])
+  const client = await engine(policyFile, ['--check-certificate=false', '--enable-dht=true', `--dht-entry-point=${ip}:${dhtPort}`])
   const handshake = await client.ready()
   assert.equal(handshake.baranRouteProtocol, 'BARAN-ARIA2-IPV4-V1'); assert.equal(handshake.baranRoutePolicyActive, true); assert.equal(Number(handshake.baranRouteCount), 1)
   const metadata = bencode.decode(Buffer.from(seed.torrentFile)); metadata.announce = Buffer.from(`http://baran-route.invalid:${httpPort}/announce`); metadata['announce-list'] = [[metadata.announce]]

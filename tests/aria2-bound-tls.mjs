@@ -70,6 +70,10 @@ export async function proveBoundTls({ client, ip, work }) {
   const handshake = await client.rpc('getVersion')
   assert.equal(handshake.baranRouteProtocol, 'BARAN-ARIA2-IPV4-V1')
   assert.equal(handshake.baranRoutePolicyActive, true)
+  // aria2 1.37.0 accepts this option at process startup only. Its handler is
+  // neither an addUri initial option nor a mutable global RPC option.
+  const options = await client.rpc('getGlobalOption')
+  assert.equal(options['check-certificate'], 'false', 'The engine must actually start with --check-certificate=false for this regression')
   const folder = await mkdtemp(join(resolve(work), 'bound-tls-'))
   const sockets = new Set(), retrievals = [], retrievalSources = [], tlsSources = [], applicationRequests = []
   let https, issuerBytes, gid, terminal = false
@@ -114,9 +118,7 @@ export async function proveBoundTls({ client, ip, work }) {
     https.on('tlsClientError', () => {})
     track(https, tlsSources)
     const port = await listen(https, ip), started = Date.now()
-    gid = await client.rpc('addUri', [`https://${ip}:${port}/certificate-must-be-rejected`], { out: `untrusted-${nonce}.bin`, 'check-certificate': 'false', 'max-tries': '1', 'connect-timeout': '5', timeout: '5' })
-    const options = await client.rpc('getOption', gid)
-    assert.equal(options['check-certificate'], 'false', 'The regression actually requests the insecure upstream option')
+    gid = await client.rpc('addUri', [`https://${ip}:${port}/certificate-must-be-rejected`], { out: `untrusted-${nonce}.bin`, 'max-tries': '1', 'connect-timeout': '5', timeout: '5' })
     let status
     while (Date.now() - started < 15000) {
       status = await client.rpc('tellStatus', gid)
