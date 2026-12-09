@@ -20,6 +20,7 @@ import type { DownloadTask } from '@shared/types'
 import { useApp, type SortId, type ViewId } from '../state'
 import { cn, formatBytes, formatEta, formatSpeed, hostOf, percentOf, isActive } from '../lib/format'
 import { EmptyArt, KindIcon, ProgressBar, StatusPill } from './primitives'
+import { integrityNotices } from '../lib/integrity'
 import { Modal } from './Modal'
 import { ScheduleField, scheduledTime, localDateTime } from './ScheduleField'
 
@@ -319,6 +320,9 @@ function TaskRow({
     if (task.resumable) metaParts.push(`${task.connections || 0} ${t.row.connections}`)
   }
   if (task.status === 'error' && task.error) metaParts.push(task.error)
+  const integrity = integrityNotices(task, lang)
+  const statusLabel = task.status === 'completed' && (task.sizeVerified === false || task.archiveVerification?.startsWith('unverified')) ? (lang === 'fa' ? 'دریافت‌شده؛ بررسی ناقص' : 'Downloaded; unchecked') : t.status[task.status]
+  metaParts.push(...integrity)
   if (task.startAt && task.status === 'queued') metaParts.push(`${lang === 'fa' ? 'شروع' : 'Starts'}: ${new Date(task.startAt).toLocaleString(lang)}`)
 
   const primaryAction = (): void => {
@@ -346,9 +350,9 @@ function TaskRow({
     const eta = active ? formatEta(task.eta, lang) : '—'
     return <>
       <div role="row" tabIndex={0} aria-selected={selected} className={cn('compact-download-grid compact-download-row row-hover', selected && 'row-selected')} onClick={onSelect} onDoubleClick={openProgress} onContextMenu={event => { event.preventDefault(); onSelect(); setMoreOpen(true) }} onKeyDown={event => { if (event.target === event.currentTarget && event.key === 'Enter') { event.preventDefault(); openProgress() } }}>
-        <div role="cell" className="flex min-w-0 items-center gap-2"><KindIcon task={task} size={30}/><div className="min-w-0"><div className="truncate text-[13px] font-semibold" dir="auto" title={task.name}>{task.name}</div><div className="truncate text-xs text-muted" dir="auto" title={metaParts.join(' · ')}><span className="compact-inline-status">{t.status[task.status]} · </span>{metaParts.join(' · ')}</div><div className="compact-inline-transfer text-xs tabular text-muted">{speed} · {t.row.eta} {eta}</div></div></div>
+        <div role="cell" className="flex min-w-0 items-center gap-2"><KindIcon task={task} size={30}/><div className="min-w-0"><div className="truncate text-[13px] font-semibold" dir="auto" title={task.name}>{task.name}</div><div className="truncate text-xs text-muted" dir="auto" title={metaParts.join(' · ')}><span className="compact-inline-status">{statusLabel} · </span>{metaParts.join(' · ')}</div><div className="compact-inline-transfer text-xs tabular text-muted">{speed} · {t.row.eta} {eta}</div></div></div>
         <div role="cell" className="min-w-0 space-y-1"><div className="flex items-center justify-between gap-2 text-xs tabular"><span className="truncate" dir="ltr">{formatBytes(task.downloaded)} / {task.size > 0 ? formatBytes(task.size) : '?'}</span><strong className="shrink-0 text-brand">{task.size > 0 ? `${percent.toFixed(0)}%` : '—'}</strong></div><ProgressBar task={task}/></div>
-        <div role="cell" className="compact-status"><StatusPill status={task.status} label={t.status[task.status]}/></div>
+        <div role="cell" className="compact-status"><StatusPill status={task.status} label={statusLabel}/></div>
         <div role="cell" className="compact-transfer min-w-0 text-xs tabular"><div className={active ? 'font-semibold text-brand2' : 'text-muted'}>{speed}</div><div className="truncate text-muted" title={`${t.row.eta} ${eta}`}>{t.row.eta} {eta}</div></div>
         <div role="cell" className="flex items-center justify-end gap-1" onDoubleClick={event => event.stopPropagation()}><button type="button" className="icon-btn h-8 w-8" aria-label={completed ? t.row.open : pausable ? t.row.pause : t.row.resume} title={completed ? t.row.open : pausable ? t.row.pause : t.row.resume} onClick={event => { event.stopPropagation(); primaryAction() }}>{completed ? <ExternalLink size={15}/> : pausable ? <Pause size={15}/> : <Play size={15}/>}</button><button type="button" className="icon-btn h-8 w-8" aria-label={lang === 'fa' ? 'عملیات بیشتر' : 'More actions'} title={lang === 'fa' ? 'عملیات بیشتر' : 'More actions'} onClick={event => { event.stopPropagation(); onSelect(); setMoreOpen(true) }}><MoreHorizontal size={17}/></button></div>
       </div>
@@ -393,7 +397,7 @@ function TaskRow({
             <span className="truncate text-[12.5px] font-semibold leading-tight" title={task.name}>
               {task.name}
             </span>
-            <StatusPill status={task.status} label={t.status[task.status]} />
+            <StatusPill status={task.status} label={statusLabel} />
             {task.kind === 'youtube' && task.youtube?.audioOnly ? (
               <span className="chip py-0! text-[9px]!">audio</span>
             ) : null}

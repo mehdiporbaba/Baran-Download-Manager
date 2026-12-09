@@ -1,0 +1,20 @@
+import type { DownloadTask } from '@shared/types'
+
+export function integrityNotices(task: DownloadTask, lang: string): string[] {
+  const fa = lang === 'fa'
+  const result: string[] = []
+  if (task.status === 'completed' && task.sizeVerified === false) result.push(fa ? 'حجم منبع تأیید نشد' : 'Source size unconfirmed')
+  const labels: Record<string, [string,string]> = {
+    verified: ['سلامت ساختار آرشیو بررسی شد', 'Archive tested'],
+    damaged: ['آرشیو معیوب؛ فایل موقت حفظ شد', 'Damaged archive; partial kept'],
+    unverified_missing_tool: ['آرشیو بررسی نشد؛ 7-Zip نصب نیست', 'Archive unchecked: 7-Zip missing'],
+    unverified_multipart: ['آرشیو چندپارته؛ بررسی مجموعه باقی است', 'Multipart archive: set unchecked'],
+    unverified_password: ['آرشیو رمزدار؛ بررسی نشده', 'Password required: unchecked'],
+    unverified_limit: ['آرشیو بزرگ‌تر از سقف بررسی', 'Archive above test size limit'],
+    unverified_disabled: ['بررسی آرشیو غیرفعال است', 'Archive testing disabled'],
+    unverified_tool_error: ['آزمون آرشیو نتیجه قطعی نداشت', 'Archive test inconclusive']
+  }
+  const label = task.archiveVerification && labels[task.archiveVerification]
+  if (label) result.push(label[fa ? 0 : 1])
+  return result
+}

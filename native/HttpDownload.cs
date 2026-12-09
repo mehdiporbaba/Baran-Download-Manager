@@ -50,6 +50,57 @@ namespace Baran {
       string mime = (type ?? "").Split(';')[0].Trim().ToLowerInvariant(), ext = Path.GetExtension(file).ToLowerInvariant();
       return (mime == "text/html" || mime == "application/xhtml+xml") && ext.Length > 0 && !new [] { ".html", ".htm", ".xhtml", ".txt" }.Contains(ext);
     }
+    // A second GET is bounded to the last received bytes plus one extra byte.
+    // It is a size check, not a proof of the whole file's authenticity.
+    async Task<bool> ConfirmUnknownEnd(string url, Uri served, string etag, string modified, IDictionary<string,string> headers, string part, long got, CancellationToken token) {
+      // Do not replay a redirected/session-dependent request to another origin.
+      if (served != J.Url(url) || BrowserSessionPolicy.RequiresBrowser(url)) return false;
+      long from = Math.Max(0, got - 4096);
+      using (var limit = CancellationTokenSource.CreateLinkedTokenSource(token)) {
+        limit.CancelAfter(15000);
+        try {
+          using (var response = await network.Open(url, headers, limit.Token, from, got, false).ConfigureAwait(false))
+          using (limit.Token.Register(response.Close)) {
+            var nextTag = response.Headers["ETag"] ?? "";
+            var nextModified = response.Headers["Last-Modified"] ?? "";
+            if ((!String.IsNullOrEmpty(etag) && nextTag.Length > 0 && etag != nextTag) ||
+                (!String.IsNullOrEmpty(modified) && nextModified.Length > 0 && modified != nextModified)) return false;
+            string encoding = response.Headers["Content-Encoding"] ?? "";
+            if (encoding.Length > 0 && !encoding.Equals("identity", StringComparison.OrdinalIgnoreCase)) return false;
+            bool sameTag = StrongETag(etag) && etag == nextTag;
+            int status = (int)response.StatusCode;
+            if (status == 200) {
+              if (!sameTag || response.ContentLength < 0) return false;
+              if (response.ContentLength > got) throw new InvalidDataException("The response ended before the file's confirmed size. The partial file was kept.");
+              return response.ContentLength == got;
+            }
+            if (status == 416 && got == 0 && response.Headers["Content-Range"] == "bytes */0") return true;
+            if (status != 206 || got == 0) return false;
+            var match = System.Text.RegularExpressions.Regex.Match(response.Headers["Content-Range"] ?? "", @"^bytes (\d+)-(\d+)/(\d+|\*)$");
+            long first, last, total = -1;
+            if (!match.Success || !Int64.TryParse(match.Groups[1].Value, out first) || !Int64.TryParse(match.Groups[2].Value, out last) || first != from || last < got - 1 || last > got) return false;
+            if (match.Groups[3].Value != "*" && (!Int64.TryParse(match.Groups[3].Value, out total) || total <= last)) return false;
+            if (response.ContentLength >= 0 && response.ContentLength != last - first + 1) return false;
+            int overlap = checked((int)(got - from)), wanted = checked((int)(last - first + 1));
+            var remote = new byte[wanted]; var local = new byte[overlap];
+            using (var stream = response.GetResponseStream()) {
+              int read = 0; while (read < wanted) { int n = await stream.ReadAsync(remote, read, wanted-read, limit.Token).ConfigureAwait(false); if (n == 0) return false; read += n; }
+            }
+            using (var file = new FileStream(part, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+              file.Position = from; int read = 0; while (read < overlap) { int n = await file.ReadAsync(local, read, overlap-read, limit.Token).ConfigureAwait(false); if (n == 0) return false; read += n; }
+            }
+            if (!local.SequenceEqual(remote.Take(overlap))) return false;
+            if (last >= got || total > got) throw new InvalidDataException("The response ended before the file's confirmed size. The partial file was kept.");
+            return total == got;
+          }
+        } catch (InvalidDataException) { throw; }
+        catch (Exception error) {
+          token.ThrowIfCancellationRequested();
+          if (error is IOException || error is WebException || error is OperationCanceledException || error is ObjectDisposedException || error is InvalidOperationException) return false;
+          throw;
+        }
+      }
+    }
     static long Saved(object meta) { return J.List(J.Get(meta, "segments")).Sum(s => Math.Max(0, J.Num(s, "position") - J.Num(s, "start"))); }
     public async Task Start(DownloadRecord task, CancellationToken token) {
       string final = J.Str(task.Data, "filePath");
@@ -79,7 +130,7 @@ namespace Baran {
         connections = resumable && size >= 2 * 1024 * 1024 ? Math.Min(32, Math.Max(1, connections)) : 1;
         var segments = new List<object>();
         for (int i = 0; i < connections; i++) { long start = size * i / connections; segments.Add(J.Obj("start", start, "position", start, "end", size * (i + 1) / connections)); }
-        meta = J.Obj("version", 1, "finalUrl", J.Str(probe, "finalUrl"), "size", size, "etag", J.Get(probe, "etag"), "lastModified", J.Get(probe, "lastModified"), "resumable", resumable, "segments", segments.ToArray(), "downloaded", 0, "savedAt", J.Now());
+        meta = J.Obj("version", 1, "finalUrl", J.Str(probe, "finalUrl"), "size", size, "etag", J.Get(probe, "etag"), "lastModified", J.Get(probe, "lastModified"), "resumable", resumable, "sizeVerified", size > 0, "segments", segments.ToArray(), "downloaded", 0, "savedAt", J.Now());
         part = final + ".pulse-part"; sidecar = final + ".pulse-meta";
         using (var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite)) { if (size > 0) output.SetLength(size); }
         J.Atomic(sidecar, meta);
@@ -96,7 +147,8 @@ namespace Baran {
       }
       if (previousEnd != savedSize || new FileInfo(part).Length != savedSize) throw new InvalidDataException("Partial file length or ranges do not match metadata; saved files were kept");
       bool canResume = savedSize > 0 && J.Bool(meta, "resumable") && StrongETag(J.Str(meta, "etag"));
-      if (!canResume && (Saved(meta) > 0 || savedSegments.Length > 1)) throw new InvalidDataException("Safe continuation requires known size and a strong ETag. The partial file was kept; start a new download.");
+      bool finishedTransfer = J.Bool(meta, "transferComplete") && Saved(meta) == savedSize;
+      if (!canResume && !finishedTransfer && (Saved(meta) > 0 || savedSegments.Length > 1)) throw new InvalidDataException("Safe continuation requires known size and a strong ETag. The partial file was kept; start a new download.");
       meta["resumable"] = canResume;
       var location = J.Obj("filePath", final, "fileName", Path.GetFileName(final), "category", Core.Category(Path.GetFileName(final)), "size", J.Num(meta, "size"), "downloaded", Saved(meta), "resumable", J.Bool(meta, "resumable"), "status", "downloading", "error", null);
       if (J.Str(task.Data, "name") == J.Str(task.Data, "fileName")) location["name"] = Path.GetFileName(final);
@@ -151,7 +203,17 @@ namespace Baran {
                   }
                   await output.FlushAsync(transfer.Token).ConfigureAwait(false);
                 }
-                if (J.Num(meta, "size") == 0) { lock (gate) { meta["size"] = J.Num(segment, "position"); segment["end"] = J.Num(segment, "position"); } break; }
+                if (J.Num(meta, "size") == 0) {
+                  long got = J.Num(segment, "position");
+                  bool known = response.ContentLength >= 0;
+                  if (known && response.ContentLength != got) throw new InvalidDataException("The response ended before the declared size. The partial file was kept.");
+                  if (!known) {
+                    patch(task, J.Obj("status", "verifying", "speed", 0, "eta", 0, "connections", 0));
+                    known = await ConfirmUnknownEnd(J.Str(meta, "finalUrl"), response.ResponseUri, response.Headers["ETag"] ?? "", response.Headers["Last-Modified"] ?? "", headers, part, got, transfer.Token).ConfigureAwait(false);
+                  }
+                  lock (gate) { meta["size"] = got; segment["end"] = got; meta["sizeVerified"] = known; }
+                  break;
+                }
                 if (J.Num(segment, "position") < end) throw new IOException("Incomplete range response");
               }
               attempt = 0;
@@ -161,13 +223,22 @@ namespace Baran {
           }
         };
         Exception failure = null;
-        var workers = segments.Select(segment => Task.Run(async () => { try { await download(segment).ConfigureAwait(false); } catch (Exception error) { Interlocked.CompareExchange(ref failure, error, null); transfer.Cancel(); throw; } })).ToArray();
+        var workers = finishedTransfer ? new Task[0] : segments.Select(segment => Task.Run(async () => { try { await download(segment).ConfigureAwait(false); } catch (Exception error) { Interlocked.CompareExchange(ref failure, error, null); transfer.Cancel(); throw; } })).ToArray();
         try { await Task.WhenAll(workers).ConfigureAwait(false); }
         catch { if (token.IsCancellationRequested) throw new OperationCanceledException(token); throw failure ?? new IOException("Download failed"); }
         finally { save(true); }
       }
       token.ThrowIfCancellationRequested();
       if (new FileInfo(part).Length != J.Num(meta, "size") || Saved(meta) != J.Num(meta, "size")) throw new IOException("Downloaded file length does not match its source");
+      // Only a drained, exact-length transfer may be retried at verification without
+      // issuing a new whole-file request. Force durable file bytes before marking it.
+      if (!finishedTransfer) {
+        using (var synced = new FileStream(part, FileMode.Open, FileAccess.Write, FileShare.Read)) synced.Flush(true);
+        meta["transferComplete"] = true;
+        J.Atomic(sidecar, meta);
+      }
+      bool sizeVerified = J.Bool(meta, "sizeVerified", J.Bool(meta, "resumable"));
+      patch(task, J.Obj("sizeVerified", sizeVerified));
       string expected = J.Str(task.Data, "expectedSha256");
       if (expected.Length > 0) {
         patch(task, J.Obj("status", "verifying", "speed", 0, "eta", 0, "connections", 0));
@@ -179,6 +250,12 @@ namespace Baran {
           patch(task, J.Obj("checksum", actual));
           if (!String.Equals(actual, expected, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("SHA-256 mismatch. The partial file was preserved and was not published as a completed download.");
         }
+      }
+      if (ArchiveIntegrity.IsArchive(final)) {
+        patch(task, J.Obj("status", "verifying", "speed", 0, "eta", 0, "connections", 0));
+        string verdict = await ArchiveIntegrity.Test(part, final, store.Settings, token).ConfigureAwait(false);
+        patch(task, J.Obj("archiveVerification", verdict));
+        if (verdict == "damaged") throw new InvalidDataException("Archive integrity test failed. The partial file was kept; download a fresh copy or replace its source after review.");
       }
       token.ThrowIfCancellationRequested();
       if (File.Exists(final)) throw new IOException("A file with this destination already exists; the partial download was preserved");

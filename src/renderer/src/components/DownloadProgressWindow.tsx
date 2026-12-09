@@ -3,6 +3,7 @@ import { FolderOpen, Pause, Play, EyeOff, ExternalLink } from 'lucide-react'
 import { useApp } from '../state'
 import { formatBytes, formatEta, formatSpeed, hostOf, percentOf } from '../lib/format'
 import { KindIcon, ProgressBar, StatusPill } from './primitives'
+import { integrityNotices } from '../lib/integrity'
 
 const words = {
   en: { title: 'Download', status: 'Status', limit: 'Speed limit', options: 'Completion & tools', downloaded: 'Downloaded', size: 'File size', speed: 'Transfer rate', eta: 'Time left', resume: 'Resume', pause: 'Pause', open: 'Open file', folder: 'Open folder', hide: 'Hide', stop: 'Stop and keep partial', stopping: 'Applying…', unknown: 'Unknown', yes: 'Yes', no: 'No', resumable: 'Resume supported', connections: 'Connections', details: 'Connection details', position: 'Range', done: 'Received', state: 'State', active: 'Receiving', complete: 'Finished', pending: 'Waiting', limitHint: 'This direct download only. KiB/s; 0 means unlimited. The global limit also applies.', save: 'Save', unsupported: 'Per-download limits and checksum options currently support direct downloads.', expected: 'Expected SHA-256', checksumHint: 'Pause first, then enter the checksum published by the file owner. A mismatch keeps the partial file and prevents completion.', actual: 'Calculated SHA-256', destination: 'Destination', source: 'Source', replace: 'Replace expired link', replaceHint: 'Pause first. Baran verifies that the new address belongs to the same resumable file before keeping the saved offsets.', closeHint: 'Closing or hiding this window keeps the download running.', empty: 'This download no longer exists.', loading: 'Loading download…', invalidLimit: 'Enter a non-negative whole number of KiB/s.', invalidHash: 'Enter 64 hexadecimal characters or leave the checksum empty.', checksumSaved: 'Checksum saved.', limitSaved: 'Speed limit saved.', replaced: 'New link verified. Resume when ready.' },
@@ -87,6 +88,7 @@ export function DownloadProgressWindow({ taskId }: { taskId: string }): React.JS
           <form className="space-y-2 rounded-xl border border-line bg-panel p-3" onSubmit={e => { e.preventDefault(); void action(() => window.pulse.replaceUrl(task.id,url),text.replaced) }}><label className="block text-xs font-semibold">{text.replace}<input className="field mt-2 w-full text-xs" type="url" dir="ltr" required value={url} onChange={e => setUrl(e.target.value)} disabled={!stopped || busy} /></label><p className="text-xs leading-relaxed text-muted">{text.replaceHint}</p><button className="btn btn-ghost" disabled={!stopped || busy} type="submit">{text.replace}</button></form>
         </> : <p className="text-xs text-muted">{text.unsupported}</p>}
       </>}
+      {integrityNotices(task, lang).map(notice => <p key={notice} role="status" className="rounded-lg border border-line p-3 text-xs text-muted">{notice}</p>)}
       {task.error && <p role="alert" className="break-words rounded-lg border border-bad/30 bg-bad/10 p-3 text-xs text-bad">{task.error}</p>}
     </section>
     <footer className="shrink-0 space-y-2 border-t border-line bg-panel/60 p-3">

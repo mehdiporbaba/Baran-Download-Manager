@@ -30,7 +30,7 @@ namespace Baran {
         "sidebarAlwaysOpen", false, "showProgressWindow", true, "language", "en", "theme", "dark", "clipboardWatch", true,
         "notifyOnComplete", true, "ytDlpPath", "", "ffmpegPath", "", "torrentPort", 51413,
         "seedAfterComplete", false, "proxy", "", "userAgent", "Baran Download Manager/2.0",
-        "autoResume", true, "launchAtStartup", true, "cookiesBrowser", "", "cookiesFile", "", "githubToken", "", "vpnInterfaceId", "", "wakeToRun", false);
+        "autoResume", true, "launchAtStartup", true, "archiveTestEnabled", true, "archiveTestMaxMiB", 4096, "archiveToolPath", "", "cookiesBrowser", "", "cookiesFile", "", "githubToken", "", "vpnInterfaceId", "", "wakeToRun", false);
     }
     public void Save() { lock (Gate) J.Atomic(Path.Combine(Root, "pulse-state.json"), J.Obj("version", 1, "settings", Settings, "tasks", Tasks)); }
     public void Patch(Dictionary<string, object> patch) {
@@ -39,6 +39,7 @@ namespace Baran {
         var proposed = new Dictionary<string, object>(Settings);
         foreach (var entry in patch) proposed[entry.Key] = entry.Value;
         if (J.Num(proposed, "connections") < 1 || J.Num(proposed, "connections") > 32 || J.Num(proposed, "maxConcurrent") < 1 || J.Num(proposed, "maxConcurrent") > 10) throw new Exception("Invalid connection or queue limit");
+        if (J.Num(proposed, "archiveTestMaxMiB") < 1 || J.Num(proposed, "archiveTestMaxMiB") > 65536 || !ArchiveIntegrity.ValidToolPath(J.Str(proposed,"archiveToolPath"))) throw new Exception("Invalid archive test limit or absolute 7-Zip executable path");
         foreach (var key in new [] { "globalSpeedLimit", "torrentDownloadLimit", "torrentUploadLimit" }) if (J.Num(proposed, key) < 0) throw new Exception("Speed limits cannot be negative");
         if (!new [] { "direct", "system", "manual" }.Contains(J.Str(proposed, "proxyMode"))) throw new Exception("Invalid proxy mode");
         if (J.Str(proposed, "vpnInterfaceId").Length > 0 && J.Str(proposed, "proxyMode") != "direct") throw new Exception("VPN interface binding requires Direct mode; proxy chaining is not supported");

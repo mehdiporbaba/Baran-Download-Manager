@@ -136,7 +136,10 @@ namespace Baran {
       } catch (OperationCanceledException) { MarkPaused(row); }
       catch (Exception error) { if (row.Cancel.IsCancellationRequested) MarkPaused(row); else Patch(row, J.Obj("status", "error", "error", error.Message, "speed", 0, "eta", 0, "connections", 0)); }
       finally { Save(); }
-      if (J.Str(row.Data, "status") == "completed") Emit(J.Obj("type", "toast", "level", "success", "message", "Completed: " + J.Str(row.Data, "name")));
+      if (J.Str(row.Data, "status") == "completed") {
+        bool uncheckedFile = !J.Bool(row.Data,"sizeVerified",true) || J.Str(row.Data,"archiveVerification").StartsWith("unverified",StringComparison.Ordinal);
+        Emit(J.Obj("type", "toast", "level", uncheckedFile ? "info" : "success", "message", (uncheckedFile ? "Downloaded (verification incomplete): " : "Completed: ") + J.Str(row.Data, "name")));
+      }
     }
     void MarkPaused(DownloadRecord row) {
       var update = J.Obj("status", J.Get(row.Data, "completedAt") != null && J.Num(row.Data, "size") > 0 && J.Num(row.Data, "downloaded") >= J.Num(row.Data, "size") ? "completed" : "paused", "speed", 0, "eta", 0, "connections", 0);

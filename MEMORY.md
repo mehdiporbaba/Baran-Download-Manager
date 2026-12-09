@@ -1,5 +1,9 @@
 # Baran project memory
 
+## Deep upstream audit and integrity stage — 2026-12-09
+
+Pinned Plexo a5f97209a0a5253d783894819800c22146a36c45 and MDM eb2b4ca8db32023cf18a03fadc5552865f2fecfd; complete trees and targeted review of 25 + 62 source/doc/test paths. [Full 69-target capability matrix](docs/UPSTREAM-CAPABILITY-MATRIX-2026-12-09.md) and [machine-readable catalogue](docs/reviews/upstream-capability-catalogue-2026-12-09.json) govern the requested integration. Prior stabilization candidate aa470833 passed native Windows, source validation and Gitleaks CI (48236903860/48236903952/48236903960). New source-only candidate adds unknown-size bounded tail checking with explicit size evidence and single-file archive test via an installed/explicit 7-Zip path with separate unknown/damaged verdicts; tests use synthetic server and process fixtures, not proof of actual archive codec behavior. No archive group coordinator or ZIP repair yet, no claim of real RAR acceptance. Preserve signed extension and released assets; do not merge or publish before relevant gates. Next: verify current PR CI; actual archive corpus, installed startup/window test and adaptive host budget before multi-NIC engine. No automatic third-party telemetry or runtime migration.
+
 ## Stabilization candidate — 2026-12-09
 
 Owner reported login main-window popup, completion window not closing, failure from the fourth download and damaged RAR archives; requested Plexo and current MDM features. [Pinned comparison and acceptance gates](docs/STABILIZATION-AND-UPSTREAM-2026-12-09.md). The stabilization branch combines the released 2.1.4 baseline with main's author-name correction; source-only changes are not a published version and require native CI/installed acceptance. Firefox signed 1.0.3 and published binaries remain unchanged. No claim that actual fourth-task or RAR failure has been reproduced. Prioritize archive validation and adaptive host concurrency next, then multi-network HTTP.
