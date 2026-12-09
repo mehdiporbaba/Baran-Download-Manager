@@ -27,6 +27,16 @@ export type CookiesBrowser =
   | 'vivaldi'
   | 'chromium'
 
+export interface DownloadQueueRule {
+  id: string
+  name: string
+  enabled: boolean
+  maxConcurrent: number
+  days: number
+  startMinute: number
+  endMinute: number
+}
+
 export interface Settings {
   downloadDir: string
   maxConcurrent: number
@@ -34,6 +44,9 @@ export interface Settings {
   hostMaxConnections?: number
   adaptiveBlocks?: boolean
   bodyIdleSeconds?: number
+  queueRules?: DownloadQueueRule[]
+  slowMode?: boolean
+  slowModeLimit?: number
   globalSpeedLimit: number
   torrentDownloadLimit: number
   torrentUploadLimit: number
@@ -172,6 +185,11 @@ export interface DownloadTask {
   blockCount?: number
   networkMode?: string
   networkRoutes?: string[]
+  mirrors?: string[]
+  verifiedMirrors?: number
+  queueId?: string
+  priority?: number
+  queueHeld?: boolean
   maxConnections?: number
   headers?: Record<string, string>
   thumbnail?: string
@@ -221,6 +239,9 @@ export interface ProbeResult {
 }
 
 export interface AddDownloadInput {
+  queueId?: string
+  priority?: number
+  mirrors?: string[]
   expectedSha256?: string
   speedLimit?: number
   startAt?: number
@@ -306,6 +327,8 @@ export interface GithubSearchResult {
 }
 
 export interface AddTorrentInput {
+  queueId?: string
+  priority?: number
   startAt?: number
   /** magnet uri, http(s) .torrent url, or an absolute path to a .torrent file */
   uri?: string

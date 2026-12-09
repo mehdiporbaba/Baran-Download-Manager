@@ -71,6 +71,9 @@ export function AddDownloadModal(): React.JSX.Element {
   const [ua, setUa] = useState('')
   const [cookie, setCookie] = useState('')
   const [expectedSha256, setExpectedSha256] = useState('')
+  const [mirrorText,setMirrorText] = useState('')
+  const [queueId,setQueueId] = useState('main')
+  const [priority,setPriority] = useState(0)
   const [subtitles, setSubtitles] = useState(false)
   const [embedThumb, setEmbedThumb] = useState(false)
   const [torrentPath, setTorrentPath] = useState<string | null>(null)
@@ -100,6 +103,9 @@ export function AddDownloadModal(): React.JSX.Element {
     setUa('')
     setCookie('')
     setExpectedSha256('')
+    setMirrorText('')
+    setQueueId('main')
+    setPriority(0)
     setSubtitles(false)
     setEmbedThumb(false)
     setTorrentPath(null)
@@ -133,7 +139,7 @@ export function AddDownloadModal(): React.JSX.Element {
       const result = await window.pulse.probe(target)
       setProbe(result)
       setFileName(result.fileName)
-      if (!/^magnet:/i.test(target)) setUrl(result.finalUrl || target)
+      // Keep the original URL; native redirect scoping depends on its origin.
     } catch (err) {
       setProbe(null)
       setError((err as Error).message || t.add.errorProbe)
@@ -255,6 +261,7 @@ export function AddDownloadModal(): React.JSX.Element {
         try {
           const task = await window.pulse.addDownload({
             startAt: scheduledTime(scheduleAt),
+            queueId, priority,
             url: entry.url,
             kind: 'youtube',
             dir,
@@ -308,13 +315,15 @@ export function AddDownloadModal(): React.JSX.Element {
         if (cookie.trim()) headers.Cookie = cookie.trim()
         const task = await window.pulse.addDownload({
           startAt: scheduledTime(scheduleAt),
+            queueId, priority,
           url: target,
           kind: 'http',
           fileName: fileName.trim() || undefined,
           dir,
           connections,
           headers: Object.keys(headers).length ? headers : undefined,
-          expectedSha256: expectedSha256.trim() || undefined
+          expectedSha256: expectedSha256.trim() || undefined,
+          mirrors: mirrorText.trim() ? mirrorText.split(/\r?\n/).map(s=>s.trim()).filter(Boolean) : undefined
         })
         finish(task.id)
       } else if (tab === 'video') {
@@ -333,6 +342,7 @@ export function AddDownloadModal(): React.JSX.Element {
         const audioOnly = !!option.audioOnly
         const task = await window.pulse.addDownload({
           startAt: scheduledTime(scheduleAt),
+            queueId, priority,
           url: yt.url,
           kind: 'youtube',
           dir,
@@ -360,6 +370,7 @@ export function AddDownloadModal(): React.JSX.Element {
         }
         const task = await window.pulse.addTorrent({
           startAt: scheduledTime(scheduleAt),
+            queueId, priority,
           uri: torrentPath || magnet.trim() || undefined,
           data: !torrentPath && !magnet.trim() ? torrentData || undefined : undefined,
           name: torrentName || undefined,
@@ -577,6 +588,7 @@ export function AddDownloadModal(): React.JSX.Element {
                   <input value={cookie} onChange={(e) => setCookie(e.target.value)} className="field h-8 w-full px-2 text-[10.5px]" dir="ltr" />
                 </Labeled>
                 {window.pulse.setTaskChecksum && <div className="sm:col-span-3"><Labeled label={lang === 'fa' ? 'هش SHA-256 مورد انتظار (اختیاری)' : 'Expected SHA-256 (optional)'} small><input value={expectedSha256} onChange={e => setExpectedSha256(e.target.value)} maxLength={64} className="field h-8 w-full px-2 font-mono text-[10.5px]" dir="ltr" placeholder="64 hexadecimal characters" /></Labeled></div>}
+                {window.pulse.connected&&<div className="sm:col-span-3"><Labeled label={lang==='fa'?'آینه‌های دانلود (هر سطر یک URL)':'Mirror URLs (one per line)'}><textarea value={mirrorText} onChange={e=>setMirrorText(e.target.value)} rows={3} dir="ltr" className="field w-full p-2 text-xs"/><p className="text-[10px] text-muted">{lang==='fa'?'برای ترکیب چند سرور، SHA-256 معتبر ناشر الزامی است. باران اطلاعات ورود مبدأ را به آینه نمی‌فرستد.':'A trusted publisher SHA-256 is required. Origin credentials are never sent to mirrors.'}</p></Labeled></div>}
               </div>
             ) : null}
           </div>
@@ -887,6 +899,7 @@ export function AddDownloadModal(): React.JSX.Element {
         ) : null}
       </div>
 
+      {window.pulse.connected&&<div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-line px-6 py-2 text-xs"><label className="flex items-center gap-2">{lang==='fa'?'صف دانلود':'Queue'}<select className="field px-2 py-1" value={queueId} onChange={e=>setQueueId(e.target.value)}><option value="main">{lang==='fa'?'صف اصلی':'Main queue'}</option>{(settings.queueRules??[]).map(q=><option key={q.id} value={q.id}>{q.name}</option>)}</select></label><label className="flex items-center gap-2">{lang==='fa'?'اولویت':'Priority'}<select className="field px-2 py-1" value={priority} onChange={e=>setPriority(Number(e.target.value))}><option value={-5}>{lang==='fa'?'کم':'Low'}</option><option value={0}>{lang==='fa'?'عادی':'Normal'}</option><option value={5}>{lang==='fa'?'زیاد':'High'}</option></select></label></div>}
       <div className="shrink-0 border-t border-line/70 px-6 py-2"><ScheduleField value={scheduleAt} onChange={setScheduleAt} fa={lang === 'fa'} /></div>
       <div className="flex shrink-0 items-center gap-2 border-t border-line/70 bg-panel/60 px-6 py-3">
         <div className="hidden items-center gap-1.5 text-[9.5px] text-faint sm:flex">

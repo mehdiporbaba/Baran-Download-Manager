@@ -39,7 +39,7 @@ namespace Baran {
       Mobile = new MobileControl(this, root);
       Inbox = new Links(Network, () => Emit(J.Obj("type", "links:changed")), profile);
       Media = new Media(Store, Network, root); Torrent = new Torrents(Store, root, testing);
-      http = new HttpDownload(Network, Store, throttle, Patch); throttle.Set(J.Num(Store.Settings, "globalSpeedLimit"));
+      http = new HttpDownload(Network, Store, throttle, Patch); throttle.Set(EffectiveHttpLimit());
       foreach (var value in Store.Tasks) {
         var data = new Dictionary<string, object>(value);
         data["speed"] = 0; data["eta"] = 0; data["connections"] = 0;
@@ -61,7 +61,23 @@ namespace Baran {
       if (values.ContainsKey("status") || values.ContainsKey("error") || J.Now() - record.LastEmit >= 120) { record.LastEmit = J.Now(); Emit(J.Obj("type", "task:update", "task", data)); }
     }
     void Save() { lock (gate) { Store.Tasks = records.Values.Select(row => row.Data).ToList(); Store.Save(); dirty = false; saved = J.Now(); SyncWake(); } }
-    long NextWake() { lock (gate) return records.Values.Where(row => J.Str(row.Data, "status") == "queued" && J.Num(row.Data, "startAt") > J.Now()).Select(row => J.Num(row.Data, "startAt")).DefaultIfEmpty(0).Min(); }
+    long NextWake() { lock(gate) {
+      long now=J.Now();var book=QueueRule.Book(Store.Settings);long earliest=0;
+      foreach(var row in records.Values.Where(r=>J.Str(r.Data,"status")=="queued"||(J.Str(r.Data,"status")=="paused"&&J.Bool(r.Data,"queueHeld")))){
+        var q=QueueRule.For(book,row.Data);
+        long after=Math.Max(now,J.Num(row.Data,"startAt"));
+        long start=q.NextOpening(after,TimeZoneInfo.Local);
+        if(start>now&&(earliest==0||start<earliest))earliest=start;
+      }
+      return earliest;
+    } }
+    long EffectiveHttpLimit(){
+      long normal=J.Num(Store.Settings,"globalSpeedLimit");
+      if(!J.Bool(Store.Settings,"slowMode"))return normal;
+      long slow=J.Num(Store.Settings,"slowModeLimit",262144);
+      return normal==0?slow:Math.Min(normal,slow);
+    }
+    static bool Active(DownloadRecord row){return new[]{"connecting","downloading","verifying"}.Contains(J.Str(row.Data,"status"))||(J.Str(row.Data,"status")!="completed"&&row.Work!=null&&!row.Work.IsCompleted);}
     long wakeAttempt; string wakeError = "";
     void SyncWake() {
       if (wakeError.Length > 0 && J.Now() - wakeAttempt < 30000) return;
@@ -90,11 +106,17 @@ namespace Baran {
       if (name.Length == 0) name = torrent ? "Torrent" : J.SafeName(Uri.UnescapeDataString(Path.GetFileName(new Uri(url).AbsolutePath)));
       name = J.SafeName(name); string id = Guid.NewGuid().ToString("N");
       string expectedHash = ExpectedHash(input); long speedLimit = J.Num(input, "speedLimit");
+      string[] mirrors=MirrorSources.Parse(J.Get(input,"mirrors"));
+      if(mirrors.Length>0&&(kind!="http"||expectedHash.Length!=64))throw new ArgumentException("Mirrors require a trusted full-file SHA-256 for a direct download");
+      string queueId=J.Str(input,"queueId","main");
+      if(!QueueRule.Book(Store.Settings).ContainsKey(queueId))throw new ArgumentException("Select an existing download queue");
+      long priority=J.Num(input,"priority");
+      if(priority< -10||priority>10)throw new ArgumentException("Invalid queue priority");
       if (speedLimit < 0 || speedLimit > 1099511627776L) throw new Exception("Invalid download speed limit");
       if (kind != "http" && (expectedHash.Length > 0 || speedLimit > 0)) throw new Exception("Per-download speed limits and SHA-256 checks currently support direct downloads");
       var data = J.Obj("id", id, "kind", kind, "url", url, "name", J.Str(input, "title", name), "fileName", name, "dir", directory,
         "status", "queued", "size", 0, "downloaded", 0, "speed", 0, "eta", 0, "connections", 0, "createdAt", J.Now(), "updatedAt", J.Now(),
-        "category", Category(name), "headers", J.Get(input, "headers"), "maxConnections", J.Num(input, "connections", J.Num(Store.Settings, "connections")), "thumbnail", J.Get(input, "thumbnail"), "startAt", start, "speedLimit", speedLimit, "expectedSha256", expectedHash);
+        "category", Category(name), "headers", J.Get(input, "headers"), "maxConnections", J.Num(input, "connections", J.Num(Store.Settings, "connections")), "thumbnail", J.Get(input, "thumbnail"), "startAt", start, "speedLimit", speedLimit, "expectedSha256", expectedHash, "mirrors",mirrors,"queueId",queueId,"priority",priority);
       if (kind == "youtube") { var youtube = new Dictionary<string, object>(J.Map(J.Get(input, "youtube"))); youtube["formatId"] = J.Get(youtube, "selector"); youtube["embedThumbnail"] = J.Bool(youtube, "thumbnail"); data["youtube"] = youtube; }
       if (torrent) {
         var meta = J.Obj("infoHash", "", "peers", 0, "seeds", 0, "uploadSpeed", 0, "uploaded", 0, "ratio", 0, "files", new object[0], "sequential", J.Bool(input, "sequential", true), "seeding", false);
@@ -121,11 +143,16 @@ namespace Baran {
     void Schedule() {
       lock (gate) {
         if (closed || routingChanging) return;
-        int slots = (int)J.Num(Store.Settings, "maxConcurrent", 3) - records.Values.Count(row => new [] { "connecting", "downloading", "verifying" }.Contains(J.Str(row.Data, "status")));
-        foreach (var row in records.Values.OrderBy(value => J.Num(value.Data, "order"))) {
+        var book=QueueRule.Book(Store.Settings);
+        var used=records.Values.Where(Active).GroupBy(row=>QueueRule.For(book,row.Data).Id).ToDictionary(g=>g.Key,g=>g.Count());
+        int slots=(int)J.Num(Store.Settings,"maxConcurrent",3)-used.Values.Sum();
+        foreach(var row in records.Values.OrderByDescending(value=>J.Num(value.Data,"priority")).ThenBy(value=>J.Num(value.Data,"order"))) {
           if (slots <= 0) break;
           if (J.Str(row.Data, "status") != "queued" || J.Num(row.Data, "startAt") > J.Now() || row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) continue;
           if((Network.Fusion.Enabled||Network.Vpn.Enabled)&&J.Str(row.Data,"kind")!="http")continue;
+          var q=QueueRule.For(book,row.Data);int count;used.TryGetValue(q.Id,out count);
+          if(!q.Allows(DateTime.Now)||count>=q.MaxConcurrent)continue;
+          used[q.Id]=count+1;
           row.Cancel = new CancellationTokenSource(); Patch(row, J.Obj("status", "connecting", "error", null)); slots--;
           var record = row; row.Work = Task.Run(() => Execute(record));
         }
@@ -190,9 +217,12 @@ namespace Baran {
         }
       }
     }
-    public async Task Pause(string id) {
+    public async Task Pause(string id,bool queueHold=false) {
       var row = Find(id); if (row.Refreshing) throw new Exception("Wait for link verification to finish");
-      Patch(row, J.Obj("status", "paused", "speed", 0, "eta", 0, "connections", 0));
+      lock(gate){
+        if(queueHold&&!new[]{"connecting","downloading","verifying"}.Contains(J.Str(row.Data,"status")))return;
+        if(J.Str(row.Data,"status")!="completed")Patch(row,J.Obj("status","paused","speed",0,"eta",0,"connections",0,"queueHeld",queueHold));
+      }
       if (row.Cancel != null) row.Cancel.Cancel();
       if (row.Work != null) await row.Work.ConfigureAwait(false);
       if (J.Str(row.Data, "kind") == "torrent") await Torrent.Pause(J.Str(row.Data, "nativeGid")).ConfigureAwait(false);
@@ -201,7 +231,7 @@ namespace Baran {
     public void Resume(string id) {
       var row = Find(id); if (row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Wait for the current operation to stop");
       if (!new [] { "paused", "error", "canceled" }.Contains(J.Str(row.Data, "status"))) return;
-      Patch(row, J.Obj("status", "queued", "error", null)); Save(); Schedule();
+      Patch(row, J.Obj("status", "queued", "error", null,"queueHeld",false)); Save(); Schedule();
     }
     public async Task Replace(string id, string url) {
       var row = Find(id);
@@ -245,8 +275,22 @@ namespace Baran {
         });
       }
     }
+    async Task ApplyQueueWindows(){
+      var book=QueueRule.Book(Store.Settings);DownloadRecord[] rows;
+      lock(gate)rows=records.Values.ToArray();
+      bool changed=false;
+      foreach(var row in rows){
+        var q=QueueRule.For(book,row.Data);
+        if(!q.Allows(DateTime.Now)&&!row.Refreshing&&new[]{"connecting","downloading","verifying"}.Contains(J.Str(row.Data,"status"))){
+          try{await Pause(J.Str(row.Data,"id"),true).ConfigureAwait(false);}catch(Exception error){Toast("info",error.Message);}
+        }else if(q.Allows(DateTime.Now)&&J.Str(row.Data,"status")=="paused"&&J.Bool(row.Data,"queueHeld")&&(row.Work==null||row.Work.IsCompleted)){
+          lock(gate){if(records.ContainsKey(J.Str(row.Data,"id"))&&J.Str(row.Data,"status")=="paused"&&J.Bool(row.Data,"queueHeld")){Patch(row,J.Obj("status","queued","queueHeld",false,"error",null));changed=true;}}
+        }
+      }
+      if(changed)Save();
+    }
     async Task Tick() {
-      if (closed) return; Schedule();
+      if (closed) return; await ApplyQueueWindows().ConfigureAwait(false); Schedule();
       long down = 0, up = 0; DownloadRecord[] tasks; lock (gate) tasks = records.Values.ToArray();
       CheckArchiveSets(tasks);
       foreach (var row in tasks) {
@@ -302,8 +346,8 @@ namespace Baran {
         case "clearCompleted": { string[] ids; lock (gate) ids = records.Values.Where(row => J.Str(row.Data, "status") == "completed").Select(row => J.Str(row.Data, "id")).ToArray(); foreach (string id in ids) await Remove(id, false).ConfigureAwait(false); return null; }
         case "updateSettings": {
           var patch = J.Map(arg(0));
-          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
-          Store.Patch(patch); throttle.Set(J.Num(Store.Settings, "globalSpeedLimit")); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
+          if (patch.ContainsKey("vpnInterfaceId") || patch.ContainsKey("wakeToRun") || patch.ContainsKey("fusionRoutes") || patch.ContainsKey("queueRules")) throw new Exception("Use Connected services to configure VPN binding and wake tasks");
+          Store.Patch(patch); throttle.Set(EffectiveHttpLimit()); await Torrent.Limits().ConfigureAwait(false); Emit(J.Obj("type", "settings", "settings", Store.Settings)); if (Ui != null) await Ui("applySettings", new object[0]).ConfigureAwait(false); Schedule(); return Store.Settings;
         }
         case "setSpeedLimit": return await Invoke("updateSettings", new object[] { J.Obj("globalSpeedLimit", Convert.ToInt64(arg(0))) }).ConfigureAwait(false);
         case "setTaskSpeedLimit": {
@@ -316,6 +360,7 @@ namespace Baran {
           var row = Find(str(0)); string hash = ExpectedHash(J.Obj("expectedSha256", str(1)));
           lock (gate) {
             if (J.Str(row.Data, "kind") != "http" || !new [] { "paused", "error" }.Contains(J.Str(row.Data, "status")) || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Pause the direct download before changing its expected checksum");
+            if(hash.Length==0&&J.List(J.Get(row.Data,"mirrors")).Length>0)throw new Exception("Mirror downloads require a trusted SHA-256");
             Patch(row, J.Obj("expectedSha256", hash, "checksum", null)); Save();
           } return null;
         }
@@ -382,6 +427,37 @@ namespace Baran {
         case "mobileStop": Mobile.Dispose(); return Mobile.Status();
         case "wake": {
           bool enable = J.Bool(input, "enabled"); wake.Sync(enable, NextWake()); Store.Patch(J.Obj("wakeToRun", enable)); wakeError = ""; Save(); return ConnectedStatus();
+        }
+        case "queueSave": {
+          var rule=QueueRule.Parse(input);
+          lock(gate){
+            var list=QueueRule.ParseAll(J.Get(Store.Settings,"queueRules",new object[0])).Where(q=>q.Id!=rule.Id).Concat(new[]{rule}).Select(q=>q.Export()).ToArray();
+            Store.Patch(J.Obj("queueRules",list));Save();
+          }
+          Emit(J.Obj("type","settings","settings",Store.Settings));Schedule();return J.Get(Store.Settings,"queueRules");
+        }
+        case "queueRemove": {
+          string id=J.Str(input,"id");if(id=="main")throw new ArgumentException("The main queue cannot be removed");
+          lock(gate){
+            var rows=records.Values.Where(r=>QueueRule.IdOf(r.Data)==id).ToArray();
+            if(rows.Any(Active))throw new InvalidOperationException("Stop the queue before removing it");
+            foreach(var row in rows)Patch(row,J.Obj("queueId","main","queueHeld",false,"status",J.Str(row.Data,"status")=="queued"?"paused":J.Str(row.Data,"status")));
+            Store.Patch(J.Obj("queueRules",QueueRule.ParseAll(J.Get(Store.Settings,"queueRules",new object[0])).Where(q=>q.Id!=id).Select(q=>q.Export()).ToArray()));Save();
+          }
+          Emit(J.Obj("type","settings","settings",Store.Settings));return J.Get(Store.Settings,"queueRules");
+        }
+        case "queueAssign": {
+          string queue=J.Str(input,"queueId","main");long priority=J.Num(input,"priority");
+          var ids=J.List(J.Get(input,"ids")).Select(Convert.ToString).Distinct().ToArray();
+          if(ids.Length==0||ids.Length>500||priority< -10||priority>10)throw new ArgumentException("Invalid queue assignment");
+          lock(gate){
+            if(!QueueRule.Book(Store.Settings).ContainsKey(queue))throw new ArgumentException("Select an existing queue");
+            var rows=ids.Select(Find).ToArray();
+            if(rows.Any(r=>Active(r)||r.Refreshing))throw new InvalidOperationException("Pause selected tasks before assigning a queue");
+            foreach(var row in rows)Patch(row,J.Obj("queueId",queue,"priority",priority,"queueHeld",false));
+            Save();
+          }
+          Schedule();return J.Obj("updated",ids.Length);
         }
         case "fusionStats": return Network.Fusion.Snapshot();
         case "fusion": {

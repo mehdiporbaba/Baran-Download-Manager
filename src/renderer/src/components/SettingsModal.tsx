@@ -263,6 +263,7 @@ export function SettingsModal(): React.JSX.Element {
 
           {tab === 'speed' ? (
             <div className="space-y-5">
+              {window.pulse.connected&&system?.platform==='win32'&&<section className="space-y-2 rounded-xl border border-line p-3"><ToggleRow title={fa?'حالت کم‌مصرف سرعت (Slow mode)':'Slow mode'} hint={fa?'سقف موقت HTTP برای تماس و پخش آنلاین؛ سقف عادی حفظ می‌شود.':'Temporary HTTP cap for calls and streaming; the normal cap is preserved.'} checked={merged.slowMode??false} onChange={value=>set('slowMode',value)}/><label className="flex items-center gap-2 text-xs">{fa?'سقف موقت KiB/s':'Temporary cap KiB/s'}<input type="number" min={1} step={1} value={(merged.slowModeLimit??262144)/1024} onChange={e=>set('slowModeLimit',Math.max(1,Math.floor(Number(e.target.value)||1))*1024)} className="field px-2 py-1 w-32" dir="ltr"/></label></section>}
               <p className="text-[11px] text-muted">{settings.language === 'fa' ? 'سقف HTTP و ویدیو از سقف‌های تورنت مستقل است. مقدار صفر یعنی نامحدود.' : 'HTTP/video limits are separate from torrent limits. Zero means unlimited.'}</p>
               <div className="grid grid-cols-2 gap-3 rounded-xl border border-line p-4">
                 {(['torrentDownloadLimit', 'torrentUploadLimit'] as const).map(key => <label key={key} className="space-y-2 text-[11px]">

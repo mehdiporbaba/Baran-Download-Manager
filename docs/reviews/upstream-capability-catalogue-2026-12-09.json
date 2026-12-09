@@ -339,9 +339,9 @@
         "M:crates/engine/src/state.rs"
       ],
       "baran_target": "native/Network.cs;native/Settings.cs",
-      "status": "candidate-ci-passed",
+      "status": "candidate-source",
       "acceptance_fa": "Cookie/Authorization هرگز به origin دیگر، DPAPI برای دادهٔ حساس، URL امضاشده در لاگ redact، مرور state قدیمی",
-      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain."
+      "evidence": "Origin-scoped redirect and saved final URL headers; HTTPS downgrade refused; DPAPI migration and complete log audit pending. Merged b2ffa057; native CI 48241730371 passed including real RAR, host budget, digest and recovery. Applicable installed acceptance and partial scope remain. Keep original link in Add modal so origin-scoped redirect logic sees original source; mirrors send no origin headers. DPAPI migration and complete log audit still pending."
     },
     {
       "id": "I13",
@@ -382,9 +382,9 @@
         "M:crates/engine/src/planner.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "plan خالص، پوشش بدون شکاف/تداخل، بلوک bounded، مهاجرت segment قدیمی",
-      "evidence": "Bounded shared block queue; one exclusive writer per block, fixed worker cap, old segment layout kept. Dynamic in-flight splits/hedging not implemented."
+      "evidence": "Bounded shared block queue; one exclusive writer per block, fixed worker cap, old segment layout kept. Dynamic in-flight splits/hedging not implemented. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E02",
@@ -412,9 +412,9 @@
         "M:crates/engine/src/ram.rs"
       ],
       "baran_target": "native/HttpDownload.cs;native/Network.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "HDD کند، RAM محدود، بودجه مشترک buffer، رفع افت سرعت بدون ادعای معیار upstream",
-      "evidence": "Bounded worker buffers and throttled snapshot construction; existing host adaptive budget. Disk-aware active concurrency adjustment still pending."
+      "evidence": "Bounded worker buffers and throttled snapshot construction; existing host adaptive budget. Disk-aware active concurrency adjustment still pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E04",
@@ -427,9 +427,9 @@
         "src/main/network/routes.ts"
       ],
       "baran_target": "native/VpnBinding.cs;native/ProxyTunnel.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "دو مسیر اینترنت مستقل؛ socket binding واقعی روی ویندوز ۱۰؛ بدون تغییر مسیر سیستم؛ هر اتصال با IP درست",
-      "evidence": "Opt-in native IPv4 adapter profiles and per-block HTTP/DNS binding; same-file range/tag/sample gate; test one real adapter. Two independent real uplinks acceptance pending."
+      "evidence": "Opt-in native IPv4 adapter profiles and per-block HTTP/DNS binding; same-file range/tag/sample gate; test one real adapter. Two independent real uplinks acceptance pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E05",
@@ -442,9 +442,9 @@
         "src/shared/networkPreferences.ts"
       ],
       "baran_target": "new NetworkProfile;renderer",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "قطع اتصال بدون از دست دادن بلوک؛ سریع‌تر کار بیشتر بگیرد؛ مجموع بایت‌ها صحیح",
-      "evidence": "Selectable adapter profiles with name/color/cap, per-session received body bytes/sampled speed; changing profiles pauses tasks. Live toggling in-flight and task-specific history pending."
+      "evidence": "Selectable adapter profiles with name/color/cap, per-session received body bytes/sampled speed; changing profiles pauses tasks. Live toggling in-flight and task-specific history pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E06",
@@ -457,9 +457,9 @@
         "M:crates/engine/src/dns.rs"
       ],
       "baran_target": "native/VpnBinding.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "DNS/IPv6 leak fixtures، IPv6 تنها، آدرس خراب، اتصال مجدد و عدم fallback در VPN",
-      "evidence": "Each explicit route uses existing bound IPv4 DNS and TCP, no default fallback; IPv6/Happy Eyeballs/encrypted DNS pending."
+      "evidence": "Each explicit route uses existing bound IPv4 DNS and TCP, no default fallback; IPv6/Happy Eyeballs/encrypted DNS pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E07",
@@ -472,9 +472,9 @@
         "docs/torrent-security.md"
       ],
       "baran_target": "native/VpnBinding.cs;native/Torrents.cs;native/Media.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "ترافیک DNS/peer/DHT/trackers/updates روی مسیر مجاز یا مسدود؛ بدون ادعای system-wide",
-      "evidence": "Exclusive VPN cannot combine with fusion; media/torrent blocked in fusion, previously queued unsupported work held; system-wide and torrent confinement not claimed."
+      "evidence": "Exclusive VPN cannot combine with fusion; media/torrent blocked in fusion, previously queued unsupported work held; system-wide and torrent confinement not claimed. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E08",
@@ -488,9 +488,9 @@
         "M:crates/app/src/netwatch.rs"
       ],
       "baran_target": "native/Core.cs;native/Network.cs",
-      "status": "candidate-source",
+      "status": "candidate-ci-passed",
       "acceptance_fa": "body stall، شبکه رفت و برگشت، cancel سریع، retry تفکیک خطای شبکه/HTTP",
-      "evidence": "Cancellable body idle watchdog and bounded retry across accepted routes; no automatic indefinite recovery across restart or sleep."
+      "evidence": "Cancellable body idle watchdog and bounded retry across accepted routes; no automatic indefinite recovery across restart or sleep. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture."
     },
     {
       "id": "E09",
@@ -503,8 +503,9 @@
         "crates/engine/tests/mirrors.rs"
       ],
       "baran_target": "native/HttpDownload.cs",
-      "status": "planned",
-      "acceptance_fa": "آینهٔ متفاوت با اندازه برابر رد، drop آینه خراب، هیچ credential مبدأ ارسال نشود؛ نمونه به‌تنهایی تضمین کامل نیست"
+      "status": "candidate-source",
+      "acceptance_fa": "آینهٔ متفاوت با اندازه برابر رد، drop آینه خراب، هیچ credential مبدأ ارسال نشود؛ نمونه به‌تنهایی تضمین کامل نیست",
+      "evidence": " Explicit mirrors with independent trusted SHA-256, three sample locations, independent ETag per origin, no source credentials, bounded source selection and rollback of failed mirror attempt. Fusion+mirrors simultaneous not delivered."
     },
     {
       "id": "E10",
@@ -519,7 +520,7 @@
       "baran_target": "native/HttpDownload.cs;native/Torrents.cs",
       "status": "candidate-source",
       "acceptance_fa": "تعویض زنده، cap مشترک، عدم بدهی retry لغوشده، سرعت تورنت/رسانه در محدوده",
-      "evidence": "Per-route HTTP response body rate caps plus existing per-file/global limits. Slow mode and media/torrent/per-network full coverage pending."
+      "evidence": "Per-route HTTP response body rate caps plus existing per-file/global limits. Slow mode and media/torrent/per-network full coverage pending. ef2493a6: native CI 48264482142 and validation 48264482165 passed, including one real IPv4 adapter and exact block/stall fixture. Live temporary HTTP slow cap independent of normal cap, existing per-file and per-route limits. Media/torrent full coverage pending."
     },
     {
       "id": "E11",
@@ -659,8 +660,9 @@
         "M:crates/app/src/queue.rs"
       ],
       "baran_target": "native/Core.cs;renderer",
-      "status": "partial",
-      "acceptance_fa": "صف‌های مستقل، محدودیت مشترک، retry انتهای صف، تورنت بدون peer صف را مسدود نکند"
+      "status": "candidate-source",
+      "acceptance_fa": "صف‌های مستقل، محدودیت مشترک، retry انتهای صف، تورنت بدون peer صف را مسدود نکند",
+      "evidence": " Named queues, shared global cap, priority, start/stop and batch assignment; queue-held transfers resume only when eligible. Synchronization queue and retry/peer bypass policies pending."
     },
     {
       "id": "Q02",
@@ -674,8 +676,9 @@
         "docs/queues-and-scheduler.md"
       ],
       "baran_target": "native/Connected.cs;native/Core.cs",
-      "status": "partial",
-      "acceptance_fa": "timezone و DST، restart، پایان دانلودها و verification قبل از Sleep/Hibernate/Shutdown با opt-in"
+      "status": "candidate-source",
+      "acceptance_fa": "timezone و DST، restart، پایان دانلودها و verification قبل از Sleep/Hibernate/Shutdown با opt-in",
+      "evidence": " Recurring weekday/overnight windows in local Windows timezone, paused-by-queue state, next opening via UTC minute walk, existing opt-in WakeToRun. End-of-queue power actions and quota policies pending."
     },
     {
       "id": "Q03",

@@ -197,6 +197,8 @@ namespace Baran {
       if (J.Str(task.Data, "name") == J.Str(task.Data, "fileName")) location["name"] = Path.GetFileName(final);
       patch(task, location);
       string[] verifiedRoutes=finishedTransfer?null:await VerifyRoutes(task,meta,token).ConfigureAwait(false);
+      var mirrors=finishedTransfer?new MirrorSources(J.Str(meta,"finalUrl"),J.Str(meta,"etag")):await MirrorSources.Prepare(network,task,meta,token).ConfigureAwait(false);
+      patch(task,J.Obj("verifiedMirrors",mirrors.Accepted));
       object gate = new object(); long lastSave = 0,lastSnapshot=0;
       Action<bool> save = force => { lock (gate) {
         long now=J.Now();if(!force&&now-lastSnapshot<120&&now-lastSave<2000)return;
@@ -225,19 +227,21 @@ namespace Baran {
             bool ranged = J.Num(meta, "size") > 0 && J.Bool(meta, "resumable");
             // Never append the beginning of a whole-file retry at an existing offset.
             if (!ranged && start > 0) throw new InvalidDataException("A whole-file transfer was interrupted. The partial file was kept; safe resume is unavailable.");
-            var headers = NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),J.Str(meta,"finalUrl"),NativeNetwork.Headers(J.Get(task.Data,"headers")));
-            foreach (string key in headers.Keys.Where(key => key.Equals("If-Range", StringComparison.OrdinalIgnoreCase)).ToArray()) headers.Remove(key);
-            string etag = J.Str(meta, "etag"); if (ranged) headers["If-Range"] = etag;
-            bool retry = false;string routeId=null;
+            bool retry = false;string routeId=null;MirrorSources.Source source=null;
             try {
-              using (await network.Budget.Enter(J.Str(meta,"finalUrl"),transfer.Token).ConfigureAwait(false))
+              using(var chosen=mirrors.Acquire()){
+              source=chosen.Value;
+              var headers=source.Primary?NativeNetwork.ScopedHeaders(J.Str(task.Data,"url"),source.Url,NativeNetwork.Headers(J.Get(task.Data,"headers"))):new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+              foreach(string key in headers.Keys.Where(k=>k.Equals("If-Range",StringComparison.OrdinalIgnoreCase)).ToArray())headers.Remove(key);
+              string etag=source.Tag;if(ranged)headers["If-Range"]=etag;
+              using (await network.Budget.Enter(source.Url,transfer.Token).ConfigureAwait(false))
               using (var route=await network.Fusion.Acquire(verifiedRoutes,transfer.Token).ConfigureAwait(false)) {
               routeId=route.Id;
-              using (var response = await network.Open(J.Str(meta, "finalUrl"), headers, transfer.Token, ranged ? (long?)start : null, ranged ? (long?)(end - 1) : null, !ranged,routeId).ConfigureAwait(false))
+              using (var response = await network.Open(source.Url, headers, transfer.Token, ranged ? (long?)start : null, ranged ? (long?)(end - 1) : null, !ranged,routeId).ConfigureAwait(false))
               using (transfer.Token.Register(response.Close)) {
                 int status = (int)response.StatusCode;
                 if(status==429||status==503) {
-                  network.Budget.Refused(J.Str(meta,"finalUrl"),response.Headers["Retry-After"]);
+                  network.Budget.Refused(source.Url,response.Headers["Retry-After"]);
                   throw new IOException("Server temporarily busy (HTTP "+status+")");
                 }
                 if(status>=400&&status<500&&status!=401&&status!=403&&status!=408) throw new InvalidDataException("Server rejected download (HTTP "+status+"); partial file kept.");
@@ -250,7 +254,8 @@ namespace Baran {
                 if ((ranged && (status != 206 || response.Headers["Content-Range"] != "bytes " + start + "-" + (end-1) + "/" + J.Num(meta, "size") || response.Headers["ETag"] != etag)) || (!ranged && status != 200) || (!String.IsNullOrEmpty(etag) && !String.IsNullOrEmpty(response.Headers["ETag"]) && etag != response.Headers["ETag"])) throw new InvalidDataException("The server changed the file, omitted its validator or rejected its range. The partial file was kept.");
                 if (J.Num(meta, "size") > 0 && response.ContentLength >= 0 && response.ContentLength != end - start) throw new InvalidDataException("Response length differs from the requested bytes. The partial file was kept.");
                 string announced = IntegrityDigest.WholeSha256(status,response.Headers);
-                if(announced.Length>0) lock(gate) {
+                if(!source.Primary&&announced.Length>0&&!announced.Equals(J.Str(task.Data,"expectedSha256"),StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Mirror representation checksum differs");
+                if(source.Primary&&announced.Length>0) lock(gate) {
                   string previous=J.Str(meta,"serverSha256");
                   if(previous.Length>0&&previous!=announced) throw new InvalidDataException("Server's whole-file SHA-256 changed; partial file kept.");
                   meta["serverSha256"]=announced;
@@ -291,9 +296,24 @@ namespace Baran {
                 if (J.Num(segment, "position") < end) throw new IOException("Incomplete range response");
               }
               }
+              }
               attempt = 0;
-            } catch (InvalidDataException) { throw; }
-            catch (Exception error) { transfer.Token.ThrowIfCancellationRequested(); if(error is WebException||error is IOException)network.Fusion.Failed(routeId); if (++attempt > 5) throw; retry = true; }
+            } catch (Exception error) {
+              transfer.Token.ThrowIfCancellationRequested();
+              if(source!=null&&!source.Primary&&(error is IOException||error is WebException||error is InvalidOperationException||error is OperationCanceledException)){
+                // Discard progress from this failed mirror attempt. The exclusive
+                // owner will overwrite only its own bytes from the prior cursor.
+                mirrors.Drop(source);
+                lock(gate)segment["position"]=start;
+                save(true);patch(task,J.Obj("verifiedMirrors",mirrors.Accepted));
+                retry=true;
+              }else{
+                if(error is InvalidDataException)throw;
+                if(error is WebException||error is IOException)network.Fusion.Failed(routeId);
+                if(++attempt>5)throw;
+                retry=true;
+              }
+            }
             if (retry) await Task.Delay(Math.Min(5000, 350 * (1 << attempt)), transfer.Token).ConfigureAwait(false);
           }
         };

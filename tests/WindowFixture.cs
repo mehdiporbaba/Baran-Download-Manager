@@ -28,6 +28,13 @@ class WindowFixture {
       Assert(HostBudget.RetryMilliseconds("invalid")==1500,"Bounded default backoff");
       Assert(HostBudget.Origin("https://example.com/a")==HostBudget.Origin("https://example.com/b"),"Origin key ignores path");
       Console.WriteLine("PASS state recovery: durable generation, preserved damaged primary and paused recovered work");
+      var queue=QueueRule.Parse(J.Obj("id","night","name","Night","enabled",true,"maxConcurrent",2,"days",2,"startMinute",22*60,"endMinute",6*60));
+      Assert(queue.Allows(new DateTime(2026,12,7,23,0,0)),"Monday overnight begins");
+      Assert(queue.Allows(new DateTime(2026,12,8,5,59,0)),"Tuesday early belongs to Monday");
+      Assert(!queue.Allows(new DateTime(2026,12,8,6,0,0)),"Exclusive end of window");
+      long before=new DateTimeOffset(2026,12,7,21,59,0,TimeSpan.Zero).ToUnixTimeMilliseconds();
+      Assert(queue.NextOpening(before,TimeZoneInfo.Utc)==before+60000,"Future opening at exact minute");
+      Console.WriteLine("PASS queue policy: selected weekdays, overnight window, exclusive end and next wake");
       var placement = new WindowPlacement(root); Assert(placement.NormalBounds.IsEmpty, "Default placement");
       var requested = new Rectangle(-1500, 90, 880, 560); placement.Save(requested, false);
       var restored = new WindowPlacement(root);

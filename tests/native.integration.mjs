@@ -400,6 +400,54 @@ try {
     const routeStats=await invoke('connected','fusionStats');assert.ok(routeStats.find(r=>r.id===nic.id).bytes>=payload.length)
     console.log('PASS native: selected real IPv4 adapter carries HTTP body; per-route bytes and exclusive VPN conflict')
   }finally{await invoke('connected','fusion',{routes:[]});boundServer.closeAllConnections();await new Promise(ok=>boundServer.close(ok))}
+  // Multi-origin fixture: one matching source and one same-size wrong source.
+  let mirrorData=0,mirrorHeaders=[];
+  const mirrorServer=createServer((req,res)=>{
+    mirrorHeaders.push(req.headers);
+    const wrong=req.url==='/wrong',match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
+    const start=match?+match[1]:0,end=match?+match[2]:largePayload.length-1;
+    const h={ETag:'"mirror-specific-validator"','Content-Length':end-start+1};if(match)h['Content-Range']='bytes '+start+'-'+end+'/'+largePayload.length;
+    if(!wrong&&end-start>8192)mirrorData++;
+    res.writeHead(match?206:200,h);
+    res.end(wrong?Buffer.alloc(end-start+1,19):largePayload.subarray(start,end+1));
+  });
+  await new Promise(ok=>mirrorServer.listen(0,'127.0.0.1',ok));
+  try{
+    const base='http://127.0.0.1:'+mirrorServer.address().port;
+    await assert.rejects(invoke('addDownload',{url:origin+'/block-queue',kind:'http',mirrors:[base+'/good']}),/trusted full-file SHA-256/);
+    const mirror=await invoke('addDownload',{url:origin+'/block-queue',kind:'http',fileName:'mirror.bin',connections:3,expectedSha256:createHash('sha256').update(largePayload).digest('hex'),mirrors:[base+'/good',base+'/wrong'],headers:{Cookie:'fixture=only','X-Fixture-Secret':'local-test-only'}});
+    const mirrorDone=await waitTask(mirror.id,'completed',45000);
+    assert.equal(mirrorDone.verifiedMirrors,1);assert.ok(mirrorData>0);assert.deepEqual(await readFile(mirrorDone.filePath),largePayload);assert.ok(mirrorHeaders.every(h=>!h.cookie&&!h['x-fixture-secret']));
+    console.log('PASS native: cross-origin mirror samples and final SHA-256; same-size wrong mirror rejected and no source headers leaked');
+  }finally{mirrorServer.closeAllConnections();await new Promise(ok=>mirrorServer.close(ok))}
+  const rule={id:'fixture-queue',name:'Fixture',enabled:false,maxConcurrent:1,days:127,startMinute:0,endMinute:0};
+  await invoke('connected','queueSave',rule);
+  const a=await invoke('addDownload',{url:origin+'/queue-named-low',kind:'http',fileName:'named-low.bin',queueId:rule.id,priority:-5});
+  const b=await invoke('addDownload',{url:origin+'/queue-named-high',kind:'http',fileName:'named-high.bin',queueId:rule.id,priority:5});
+  await new Promise(ok=>setTimeout(ok,250));
+  assert.ok(!requests.some(r=>r.path==='/queue-named-low'||r.path==='/queue-named-high'),'disabled queue must make no requests');
+  await invoke('connected','queueSave',{...rule,enabled:true});
+  await waitTask(b.id,'downloading',15000);
+  assert.equal((await invoke('snapshot')).tasks.find(t=>t.id===a.id).status,'queued');
+  await waitTask(b.id);await waitTask(a.id);
+  assert.ok(requests.findIndex(r=>r.path==='/queue-named-high')<requests.findIndex(r=>r.path==='/queue-named-low'));
+  await invoke('connected','queueSave',{...rule,enabled:true});
+  const held=await invoke('addDownload',{url:origin+'/multi-limit',kind:'http',fileName:'queue-held.bin',queueId:rule.id,speedLimit:65536,connections:1});
+  await waitTask(held.id,'downloading');
+  await invoke('connected','queueSave',{...rule,enabled:false});
+  const heldDone=await waitTask(held.id,'paused',10000);assert.equal(heldDone.queueHeld,true);
+  await invoke('setTaskSpeedLimit',held.id,0);
+  await invoke('connected','queueSave',{...rule,enabled:true});
+  assert.deepEqual(await readFile((await waitTask(held.id,'completed',20000)).filePath),multiPayload);
+  await invoke('connected','queueSave',{...rule,enabled:false});await invoke('connected','queueRemove',{id:rule.id});
+  console.log('PASS native: named queue gates priority and concurrency, stopping holds active task, reopening resumes bytes');
+  await invoke('updateSettings',{slowMode:true,slowModeLimit:65536});
+  const slow=await invoke('addDownload',{url:origin+'/slow-mode',kind:'http',fileName:'slow-mode.bin',connections:1});
+  await waitTask(slow.id,'downloading');await new Promise(ok=>setTimeout(ok,200));
+  assert.notEqual((await invoke('snapshot')).tasks.find(t=>t.id===slow.id).status,'completed');
+  await invoke('updateSettings',{slowMode:false});
+  assert.deepEqual(await readFile((await waitTask(slow.id,'completed',10000)).filePath),payload);
+  console.log('PASS native: temporary slow cap can be removed without changing normal cap')
   // Each hash is computed independently from the expected fixture bytes.
   const announced=await invoke('addDownload',{url:origin+'/server-digest-good',kind:'http',fileName:'server-digest-good.bin'})
   const announcedDone=await waitTask(announced.id);assert.equal(announcedDone.sourceChecksumVerified,true);assert.equal(announcedDone.sourceSha256,createHash('sha256').update(payload).digest('hex'))
