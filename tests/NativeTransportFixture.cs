@@ -24,7 +24,9 @@ class NativeTransportFixture {
     var folder=new Uri("https://example.com/folder/");
     Assert(FolderFiles.Relative(folder,new Uri("https://example.com/folder/sub/a%20b.bin"))=="sub/a b.bin","Relative escaped folder path");
     Reject(()=>FolderFiles.Relative(folder,new Uri("https://example.com/folder-neighbor/a.bin")),"Folder boundary");
-    Reject(()=>FolderFiles.Relative(folder,new Uri("https://example.com/folder/a%5cb.bin")),"Encoded path separator");
+    foreach(string invalid in new[]{"a%5cb.bin","a%5Cb.bin","a%2fb.bin","a%2Fb.bin","a\\b.bin"})
+      Reject(()=>FolderFiles.Relative(folder,new Uri("https://example.com/folder/"+invalid)),"Encoded or normalized path separator");
+    Assert(FolderFiles.Relative(folder,new Uri("https://example.com/folder/a%255cb.bin"))=="a%5cb.bin","Literal percent spelling is decoded only once");
     Reject(()=>FolderFiles.Relative(folder,new Uri("https://example.com/folder/CON.txt")),"Reserved Windows name");
     Assert(Torrents.FileIndices(new object[]{2,0,2}).SequenceEqual(new[]{0,2}),"Distinct zero-based file indices");
     foreach(object invalid in new object[]{new object[]{-1},new object[]{1.5},new object[]{"2x"},"1,2"})Reject(()=>Torrents.FileIndices(invalid),"Invalid file selection");

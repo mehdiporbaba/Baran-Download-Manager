@@ -1,0 +1,107 @@
+name: Route-bound aria2 candidate
+
+on:
+  workflow_call:
+    outputs:
+      artifact-name:
+        description: Same-commit candidate artifact with source and provenance
+        value: ${{ jobs.candidate.outputs.artifact-name }}
+      manifest-sha256:
+        description: Manifest digest for compile-time pin generation after required gates
+        value: ${{ jobs.candidate.outputs.manifest-sha256 }}
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'native/aria2/**'
+      - 'native/aria2-build.ps1'
+      - '.github/workflows/aria2-transport.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      artifact-name: ${{ steps.contract.outputs.artifact-name }}
+      manifest-sha256: ${{ steps.contract.outputs.manifest-sha256 }}
+    steps:
+      - name: Preserve source and patch bytes in the runner checkout
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: minimal
+          install: >-
+            git
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-autotools
+            mingw-w64-ucrt-x86_64-gettext-tools
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-c-ares
+            mingw-w64-ucrt-x86_64-expat
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-gmp
+      - name: Fingerprint the exact toolchain package inventory
+        id: toolchain
+        shell: msys2 {0}
+        env:
+          BARAN_ARIA_PACKAGE_INVENTORY: ${{ runner.temp }}/aria2-packages.txt
+        run: |
+          inventory="$(cygpath -u "$BARAN_ARIA_PACKAGE_INVENTORY")"
+          pacman -Q | LC_ALL=C sort > "$inventory"
+          printf 'sha256=%s\n' "$(sha256sum "$inventory" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Restore only an exact source and toolchain build
+        id: cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: dist/aria2-transport/
+          key: aria2-route-windows-ucrt64-v1-${{ hashFiles('native/aria2/**', 'native/aria2-build.ps1') }}-${{ steps.toolchain.outputs.sha256 }}
+      - name: Build pinned static x64 overlay and verify RPC contract
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+          BARAN_ARIA_CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: |
+          $buildOptions = @{ Jobs=4; ExpectedPackageInventory=(Join-Path $env:RUNNER_TEMP 'aria2-packages.txt') }
+          if ($env:BARAN_ARIA_CACHE_HIT -eq 'true') { $buildOptions.ValidateCached = $true }
+          ./native/aria2-build.ps1 @buildOptions
+      - name: Cache compiled candidate without accepting route behavior
+        if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: dist/aria2-transport/
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+        shell: pwsh
+      - name: Verify actual bound DNS, peers, trackers, listeners and route-loss behavior
+        shell: pwsh
+        run: node tests/aria2-route.integration.mjs (Resolve-Path dist/aria2-transport/aria2-baran/aria2c.exe).Path
+      - name: Export candidate integrity contract
+        id: contract
+        shell: pwsh
+        run: |
+          $digest = (Get-Content dist/aria2-transport/manifest.sha256 -Raw).Trim()
+          if ($digest -cnotmatch '^[a-f0-9]{64}$') { throw 'Candidate manifest digest is missing' }
+          "manifest-sha256=$digest" | Add-Content -Path $env:GITHUB_OUTPUT
+          "artifact-name=aria2-route-candidate-${{ github.sha }}" | Add-Content -Path $env:GITHUB_OUTPUT
+      - name: Retain candidate, complete patched source and provenance
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aria2-route-candidate-${{ github.sha }}
+          path: dist/aria2-transport/
+          if-no-files-found: warn
+          retention-days: 7

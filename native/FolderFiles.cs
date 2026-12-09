@@ -16,7 +16,13 @@ namespace Baran {
     readonly NativeNetwork network;
     const int MaxFiles=2000,MaxDirectories=100;
     public FolderFiles(NativeNetwork value){network=value;}
-    public static bool Within(Uri root,Uri child){return child.Scheme==root.Scheme&&child.GetLeftPart(UriPartial.Authority)==root.GetLeftPart(UriPartial.Authority)&&child.UserInfo.Length==0&&child.AbsolutePath.StartsWith(root.AbsolutePath,StringComparison.Ordinal);}
+    static bool UnsafeEscapedPath(Uri uri){
+      // .NET Framework Uri can normalize an encoded backslash into a slash.
+      // Inspect the original spelling before trusting its canonical path.
+      string raw=uri.OriginalString;int end=raw.IndexOfAny(new[]{'?','#'});if(end>=0)raw=raw.Substring(0,end);
+      return raw.IndexOf('\\')>=0||Regex.IsMatch(raw,@"%(?:2f|5c)",RegexOptions.IgnoreCase);
+    }
+    public static bool Within(Uri root,Uri child){return !UnsafeEscapedPath(root)&&!UnsafeEscapedPath(child)&&child.Scheme==root.Scheme&&child.GetLeftPart(UriPartial.Authority)==root.GetLeftPart(UriPartial.Authority)&&child.UserInfo.Length==0&&child.AbsolutePath.StartsWith(root.AbsolutePath,StringComparison.Ordinal);}
     public static string Relative(Uri root,Uri child){
       if(!Within(root,child))throw new InvalidDataException("Link left the selected directory");
       string path=Uri.UnescapeDataString(child.AbsolutePath.Substring(root.AbsolutePath.Length)).TrimEnd('/');
@@ -24,7 +30,7 @@ namespace Baran {
     }
     static Uri Folder(string input,bool ftp){
       Uri uri;if(!Uri.TryCreate(input,UriKind.Absolute,out uri)||uri.UserInfo.Length>0||uri.Query.Length>0||uri.Fragment.Length>0||!uri.AbsolutePath.EndsWith("/")||!(ftp?(uri.Scheme=="ftp"||uri.Scheme=="ftps"):(uri.Scheme=="http"||uri.Scheme=="https")))throw new ArgumentException("Enter a folder URL ending with /, without credentials or query");
-      if(input.Length>8192||Uri.UnescapeDataString(uri.AbsolutePath).Any(c=>c<32||c==127||c=='\\'))throw new ArgumentException("Invalid folder URL");return uri;
+      if(input.Length>8192||UnsafeEscapedPath(uri)||Uri.UnescapeDataString(uri.AbsolutePath).Any(c=>c<32||c==127||c=='\\'))throw new ArgumentException("Invalid folder URL");return uri;
     }
     static object Credentials(object input,string folder){
       string user=J.Str(input,"ftpUser"),password=J.Str(input,"ftpPassword");
