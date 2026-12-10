@@ -7,8 +7,8 @@ using Microsoft.Win32;
 
 namespace Baran {
   public static class BrowserInstallation {
-    public const string FileName = "Baran-Firefox-Extension-1.0.3-signed.xpi";
-    public const string Sha256 = "4e237fb53fea0f73e5876827885e53d46cc91a39fe1f2d52c1ceff2df4b2ac6f";
+    public const string FileName = "Baran-Firefox-Extension-1.0.4-signed.xpi";
+    public const string Sha256 = "f1062537f68065a2eb66843b0b773c219941af7dba38a047fbba547630dd2877";
     public static string Package(string root) {
       string path = Path.Combine(root, "extensions", FileName);
       if (!File.Exists(path)) throw new Exception("The bundled signed Firefox extension is missing. Reinstall the current Baran package.");

@@ -42,7 +42,7 @@ namespace Baran {
     Task archiveWork; long archivePoll;
     public Func<string, object[], Task<object>> Ui;
     public Action RevealBrowserImport;
-    public string Runtime = "WebView2", Version = "2.1.4";
+    public string Runtime = "WebView2", Version = "2.2.0";
     public Core(string profile, string root, Action<object> notify, bool testing = false) {
       this.testing = testing;
       emit = notify; Store = new StateStore(profile); Network = new NativeNetwork(Store);

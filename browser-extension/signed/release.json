@@ -1,11 +1,21 @@
 {
-  "version": "1.0.3",
-  "extensionId": "baran-download-manager@mehdiporbaba",
-  "file": "Baran-Firefox-Extension-1.0.3-signed.xpi",
-  "sha256": "4e237fb53fea0f73e5876827885e53d46cc91a39fe1f2d52c1ceff2df4b2ac6f",
-  "mozillaVersionId": 6723664,
+  "schema": 1,
   "status": "signed-package-verified",
+  "version": "1.0.4",
+  "extensionId": "baran-download-manager@mehdiporbaba",
+  "file": "Baran-Firefox-Extension-1.0.4-signed.xpi",
+  "bytes": 49214,
+  "sha256": "f1062537f68065a2eb66843b0b773c219941af7dba38a047fbba547630dd2877",
+  "sourceAssetsMatched": 7,
+  "manifestSemanticMatch": true,
+  "jarSha256Coverage": true,
+  "pkcs7SignatureVerified": true,
+  "mozillaProductionRootSha256": "c8a80e9afaef4e219b6fb5d7a71d0f101223bac5001ac28f9b0d43dc59a106db",
+  "signerCertificateSha256": "f6d913258cd6c938779a1c285021da956de584782590ea72243587048cff1832",
+  "coseBytesAuthenticatedByJar": true,
+  "coseSignatureIndependentlyVerified": false,
+  "installedFirefoxAcceptance": false,
+  "verifiedDate": "2026-12-10",
   "distribution": "unlisted",
-  "verifiedDate": "2026-11-17",
-  "verification": "Exact source assets, semantic manifest match, SHA-256 JAR manifest chain and detached PKCS7 signature; not independent Firefox trust-store acceptance"
+  "verification": "Seven source files checked, including semantic manifest match. SHA-256 JAR coverage and detached PKCS7 verified against the pinned Mozilla production add-on root for the Baran extension ID."
 }
