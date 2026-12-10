@@ -34,6 +34,8 @@ public static class DiagnosticsFixture {
         log.Log("http","request","info",null,J.Obj("requestId","req-1","status",400,"rangeStart",0L,"rangeEnd",0L,
           "contentRange","bytes 0-0/1234","contentLength",1234L,"contentType","application/zip","method","GET","hasCookie",true,
           "received",3,"added",1,"duplicates",1,"rejected",1,
+          "browserStream",false,"requiresBrowser",true,"proxyEnabled",true,"proxyLoopback",true,
+          "networkMode","system","transport","http","port",18081,"proxyEndpoint","http://fixture-private-proxy.example:18081",
           "url","https://fixture_user:fixture_password@public.example/cpsess1234567890/admin?nonce=fixture_nonce#fixture_fragment",
           "reason","https://public.example/private/export?token=fixture_reason C:\\Users\\FixtureUser\\secret.txt cpsess1234567890 token=fixture_token",
           "cookie","fixture_cookie","authorization","fixture_auth","headers",J.Obj("Cookie","fixture_cookie"),
@@ -48,7 +50,7 @@ public static class DiagnosticsFixture {
       Check(log.Flush(),"queued events flush");
       string active=Path.Combine(profile,"diagnostics","events.jsonl");
       string text=Text(active);object[] rows=Read(active);
-      foreach(string secret in new[]{"fixture_user","fixture_password","fixture_nonce","fixture_fragment","fixture_reason","FixtureUser","fixture_token","fixture_cookie","fixture_auth","fixture_payload","fixture_private_route","fixture_exception_message","cpsess1234567890",profile})
+      foreach(string secret in new[]{"fixture_user","fixture_password","fixture_nonce","fixture_fragment","fixture_reason","FixtureUser","fixture_token","fixture_cookie","fixture_auth","fixture_payload","fixture_private_route","fixture_exception_message","fixture-private-proxy.example","cpsess1234567890",profile})
         Check(!text.Contains(secret),"secret excluded "+secret);
       Check(rows.Length==515,"all concurrent events recorded exactly once");
       foreach(object row in rows){
@@ -60,6 +62,9 @@ public static class DiagnosticsFixture {
       Check(J.Bool(target,"hasQuery")&&J.Str(target,"pathHash").Length==20&&J.Str(target,"urlHash").Length==20,"private path and query represented by fingerprints");
       Check(J.Num(first,"status")==400&&J.Num(first,"contentLength")==1234&&J.Str(first,"contentRange")=="bytes 0-0/1234","HTTP evidence retained");
       Check(J.Num(first,"received")==3&&J.Num(first,"added")==1&&J.Num(first,"duplicates")==1&&J.Num(first,"rejected")==1,"browser import counters retained without URL lists");
+      Check(!J.Bool(first,"browserStream")&&J.Bool(first,"requiresBrowser"),"session-bound URL provenance differs from an active browser transfer");
+      Check(J.Bool(first,"proxyEnabled")&&J.Bool(first,"proxyLoopback")&&J.Num(first,"port")==18081&&J.Str(first,"transport")=="http"&&J.Str(first,"networkMode")=="system","effective proxy route metadata retained");
+      Check(J.Str(first,"proxyEndpointHash").Length==20&&!J.Map(first).ContainsKey("proxyEndpoint"),"proxy endpoint represented only by a fingerprint");
       Check(J.Bool(first,"hasCookie")&&!J.Map(first).ContainsKey("cookie")&&!J.Map(first).ContainsKey("headers"),"credential presence without values");
       Check(J.Str(rows[1],"taskId")=="inner"&&J.Str(rows[2],"taskId")=="outer","nested events correlated");
       var errors=J.List(J.Get(J.Get(rows[2],"fields"),"exceptions"));

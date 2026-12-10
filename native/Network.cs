@@ -31,7 +31,13 @@ namespace Baran {
     }
     readonly object routing = new object();
     readonly List<WeakReference> requests = new List<WeakReference>();
-    public NativeNetwork(StateStore state,Diagnostics diagnostics=null) {
+    readonly int headerTimeoutMilliseconds;
+    public NativeNetwork(StateStore state,Diagnostics diagnostics=null):this(state,diagnostics,30000) { }
+    // The production deadline is fixed. An internal seam lets the transport
+    // fixture exercise the real abort/recovery path without a 30-second wait.
+    internal NativeNetwork(StateStore state,Diagnostics diagnostics,int headerTimeout) {
+      if(headerTimeout<1||headerTimeout>30000)throw new ArgumentOutOfRangeException("headerTimeout");
+      headerTimeoutMilliseconds=headerTimeout;
       Events=diagnostics; store = state; Vpn = new VpnBinding(state); Fusion=new FusionRoutes(state); Budget = new HostBudget(url=>SiteRule.Cap(store.Settings,url)); Usage=new DataBudget(state);
       ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
       ServicePointManager.DefaultConnectionLimit = 64;
@@ -39,12 +45,23 @@ namespace Baran {
     public IWebProxy Proxy(string url) {
       if (Vpn.Enabled) {
         Vpn.Ensure();
+        Trace("http","proxy.resolved","info",J.Obj("url",url,"networkMode","vpn","proxyEnabled",true,"proxyLoopback",true,"transport","http"));
         lock (tunnels) { ProxyTunnel bound; if (!tunnels.TryGetValue("vpn", out bound)) { bound = new ProxyTunnel(null, Vpn); tunnels["vpn"] = bound; } return bound.Proxy; }
       }
       var site=SiteRule.For(store.Settings,url);
       string address=site!=null&&site.Proxy.Length>0?site.Proxy:store.Proxy(url);
-      if (String.IsNullOrEmpty(address)) return null;
+      string mode=site!=null&&site.Proxy.Length>0?"site":J.Str(store.Settings,"proxyMode");
+      if (String.IsNullOrEmpty(address)) {
+        Trace("http","proxy.resolved","info",J.Obj("url",url,"networkMode",mode,"proxyEnabled",false));
+        return null;
+      }
       var uri = new Uri(address);
+      // Reuse the resolved route; querying Windows proxy discovery again can
+      // select a different PAC result. Log only a hashed, credential-free
+      // endpoint, never the owner's proxy host, userinfo or PAC location.
+      string endpoint=new UriBuilder(uri.Scheme,uri.Host,uri.Port).Uri.AbsoluteUri;
+      Trace("http","proxy.resolved","info",J.Obj("url",url,"networkMode",mode,"proxyEnabled",true,"proxyLoopback",uri.IsLoopback,
+        "transport",uri.Scheme,"port",uri.Port,"proxyEndpoint",endpoint));
       if (uri.Scheme == "http") return new FixedProxy(uri);
       lock (tunnels) {
         ProxyTunnel tunnel;
@@ -174,7 +191,7 @@ namespace Baran {
         request.AutomaticDecompression = DecompressionMethods.None;
         request.UserAgent = J.Str(store.Settings, "userAgent");
         request.Accept = "*/*"; request.Headers["Accept-Encoding"] = "identity";
-        request.Timeout = 30000; request.ReadWriteTimeout = 30000;
+        request.Timeout = headerTimeoutMilliseconds; request.ReadWriteTimeout = 30000;
         var site=SiteRule.For(store.Settings,uri.AbsoluteUri);if(site!=null)headers=site.Headers(headers);
         if (headers != null) foreach (var entry in headers) {
           string key = entry.Key.ToLowerInvariant();
@@ -191,19 +208,33 @@ namespace Baran {
           "hasAuthorization",headers!=null&&headers.Keys.Any(k=>k.Equals("Authorization",StringComparison.OrdinalIgnoreCase)),
           "hasReferer",!String.IsNullOrEmpty(request.Referer),"hasUserAgent",!String.IsNullOrEmpty(request.UserAgent)));
         if (start.HasValue) { if (end.HasValue) request.AddRange(start.Value, end.Value); else request.AddRange(start.Value); }
-        var timeout = CancellationTokenSource.CreateLinkedTokenSource(token); timeout.CancelAfter(30000);
+        var timeout = CancellationTokenSource.CreateLinkedTokenSource(token); timeout.CancelAfter(headerTimeoutMilliseconds);
         var registration = timeout.Token.Register(request.Abort);
         phase="headers";
         try {
           HttpWebResponse response;
           try { response=(HttpWebResponse)await request.GetResponseAsync().ConfigureAwait(false); }
           catch (WebException error) { if (error.Response is HttpWebResponse) response=(HttpWebResponse)error.Response; else throw; }
+          if(timeout.IsCancellationRequested) {
+            response.Close();token.ThrowIfCancellationRequested();
+            throw new WebException("Timed out waiting for server response headers.",WebExceptionStatus.Timeout);
+          }
           TraceResponse(response,requestId,stopwatch.ElapsedMilliseconds);
           return response;
         } finally { timedOut=timeout.IsCancellationRequested&&!token.IsCancellationRequested;registration.Dispose(); timeout.Dispose(); }
       } catch(Exception error) {
-        TraceError("http","request.error",error,J.Obj("requestId",requestId,"url",input,"phase",phase,"elapsedMs",stopwatch.ElapsedMilliseconds,
-          "timeout",30000,"reason",timedOut?"header_timeout":token.IsCancellationRequested?"caller_canceled":"request_failure","canceled",token.IsCancellationRequested));
+        var web=error as WebException;
+        bool headerTimedOut=phase=="headers"&&(timedOut||(web!=null&&web.Status==WebExceptionStatus.Timeout));
+        Exception reported=error;
+        // Abort is how HttpWebRequest's asynchronous deadline is enforced; it
+        // must not masquerade as a user cancellation or skip probe recovery.
+        if(token.IsCancellationRequested&&!(error is OperationCanceledException))
+          reported=new OperationCanceledException("Download request canceled.",error,token);
+        else if(headerTimedOut&&(web==null||web.Status!=WebExceptionStatus.Timeout))
+          reported=new WebException("Timed out waiting for server response headers.",error,WebExceptionStatus.Timeout,null);
+        TraceError("http","request.error",reported,J.Obj("requestId",requestId,"url",input,"phase",phase,"elapsedMs",stopwatch.ElapsedMilliseconds,
+          "timeout",headerTimeoutMilliseconds,"reason",token.IsCancellationRequested?"caller_canceled":headerTimedOut?"header_timeout":"request_failure","canceled",token.IsCancellationRequested));
+        if(!Object.ReferenceEquals(reported,error))throw reported;
         throw;
       }
     }
@@ -222,15 +253,31 @@ namespace Baran {
     }
     public async Task<Dictionary<string, object>> Probe(string url, object headers = null, CancellationToken token = default(CancellationToken)) {
       var stopwatch=System.Diagnostics.Stopwatch.StartNew();
-      int attempt=0,status=0;string phase="budget",reason="";
+      int attempt=0,status=0;string phase="budget",reason="";bool rangeProbe=true;
       Trace("http","probe.begin","info",J.Obj("url",url,"rangeStart",0,"rangeEnd",0));
       try {
+        // A compatibility retry keeps an explicitly selected interface too.
+        // If that route disappears, Open fails closed instead of selecting a
+        // different interface for the ordinary GET.
+        phase="route";string probeRouteId=Fusion.Enabled?Fusion.SelectId():null;
         for(;;attempt++) {
           phase="budget";reason="";status=0;
-          Trace("http","probe.attempt","info",J.Obj("url",url,"attempt",attempt+1));
+          Trace("http","probe.attempt","info",J.Obj("url",url,"attempt",attempt+1,"rangeRequested",rangeProbe));
           using (await Budget.Enter(url,token).ConfigureAwait(false)) {
           phase="request";
-          using (var response = await Open(url, Headers(headers), token, 0, 0).ConfigureAwait(false)) {
+          HttpWebResponse opened;
+          try { opened=await Open(url,Headers(headers),token,rangeProbe?(long?)0:null,rangeProbe?(long?)0:null,true,probeRouteId).ConfigureAwait(false); }
+          catch(WebException error) {
+            token.ThrowIfCancellationRequested();
+            if(!rangeProbe||error.Status!=WebExceptionStatus.Timeout)throw;
+            // Some origins/proxies never answer tiny range probes although a
+            // normal GET works. Retry once without Range on the same route;
+            // do not infer range support or switch to a direct connection.
+            rangeProbe=false;
+            Trace("http","probe.retry","warn",J.Obj("url",url,"attempt",attempt+1,"reason","range_header_timeout","decision","plain_get","rangeRequested",false));
+            continue;
+          }
+          using (var response = opened) {
             phase="status";status = (int)response.StatusCode;
             if(status==429||status==503) {
               reason="server_busy";
@@ -241,9 +288,17 @@ namespace Baran {
               }
               throw new InvalidDataException("Server busy during probe (HTTP "+status+"); retry later");
             }
+            if(rangeProbe&&new[]{400,405,416,501}.Contains(status)) {
+              rangeProbe=false;
+              Trace("http","probe.retry","warn",J.Obj("url",url,"status",status,"attempt",attempt+1,"reason","range_refused","decision","plain_get","rangeRequested",false));
+              continue;
+            }
             if (status != 200 && status != 206) {
               reason=status==416?"range_refused":"http_status";
               throw new InvalidDataException("HTTP " + status);
+            }
+            if(!rangeProbe&&status==206) {
+              reason="unexpected_partial";throw new InvalidDataException("Unexpected partial response to a whole-file request");
             }
             phase="response_policy";
             BrowserSessionPolicy.ValidateResponse(response.ResponseUri, response.ContentType);
@@ -273,14 +328,16 @@ namespace Baran {
               "etag", response.Headers["ETag"], "lastModified", response.Headers["Last-Modified"], "serverSha256", IntegrityDigest.WholeSha256(status,response.Headers),
               "headers", J.Obj("content-type", response.ContentType));
             Trace("http","probe.complete","info",J.Obj("url",url,"finalUrl",response.ResponseUri.AbsoluteUri,"elapsedMs",stopwatch.ElapsedMilliseconds,
-              "status",status,"attempt",attempt+1,"size",Math.Max(0,size),"resumable",status==206));
+              "status",status,"attempt",attempt+1,"size",Math.Max(0,size),"resumable",status==206,"rangeRequested",rangeProbe));
             return result;
           }
           }
         }
       } catch(Exception error) {
+        var web=error as WebException;
+        if(web!=null&&web.Status==WebExceptionStatus.Timeout)reason="header_timeout";
         TraceError("http","probe.error",error,J.Obj("url",url,"status",status,"phase",phase,"reason",reason.Length==0?phase:reason,
-          "attempt",attempt+1,"elapsedMs",stopwatch.ElapsedMilliseconds,"canceled",token.IsCancellationRequested));
+          "attempt",attempt+1,"elapsedMs",stopwatch.ElapsedMilliseconds,"canceled",token.IsCancellationRequested,"rangeRequested",rangeProbe));
         throw;
       }
     }

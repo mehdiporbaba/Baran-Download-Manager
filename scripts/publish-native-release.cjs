@@ -8,7 +8,7 @@ async function publishNativeRelease({ github, context, core, loadReleaseNotes })
   const repo = context.repo
   const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version
   const tag = `v${version}`
-  if (version !== '2.2.1' || context.eventName !== 'push' || context.ref !== 'refs/heads/main' || !String(context.payload.head_commit?.message).startsWith(`Release ${tag}`)) {
+  if (version !== '2.2.2' || context.eventName !== 'push' || context.ref !== 'refs/heads/main' || !String(context.payload.head_commit?.message).startsWith(`Release ${tag}`)) {
     throw new Error('Public publication requires the explicit merged-main release request')
   }
   const currentMain = (await github.rest.git.getRef({ ...repo, ref: 'heads/main' })).data.object.sha

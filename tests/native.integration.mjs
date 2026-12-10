@@ -50,7 +50,7 @@ let modifiedDate='Tue, 01 Dec 2026 00:00:00 GMT';
 const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
 const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
 const requests = []
-let diagnosticSuccessId, diagnosticErrorId
+let diagnosticSuccessId, diagnosticErrorId, diagnosticBrowserStreamId
 let remoteTorrentMetadata, origin, redirectReceived = [], budgetActive=0, budgetPeak=0, refusedAt=0, retriedAt=0;
 const redirectTarget=createServer((req,res)=>{redirectReceived.push(req.headers);res.writeHead(200,{'Content-Length':payload.length,'Content-Type':'application/octet-stream'});res.end(payload)})
 await new Promise(done=>redirectTarget.listen(0,'127.0.0.1',done))
@@ -67,6 +67,9 @@ await new Promise(done=>rateServer.listen(0,"127.0.0.1",done));
 const rateOrigin=`http://127.0.0.1:${rateServer.address().port}`;
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'], userAgent:req.headers['user-agent'],language:req.headers['accept-language'] })
+  if(url.pathname==='/wp-admin/admin-post.php'){
+    res.writeHead(400,{'Content-Type':'text/html'});res.end('<html><body>Fixture export requires its browser response</body></html>');return
+  }
   if(url.pathname.startsWith('/date-bound')){
     const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
     const start=match?+match[1]:0,end=match?+match[2]:multiPayload.length-1;
@@ -446,6 +449,7 @@ try {
       const failed = (await invoke('snapshot')).tasks.find(task => task.fileName === name)
       assert.equal(failed.status, 'error')
       await assert.rejects(invoke('resumeTask', failed.id))
+      if(failure==='aborted')diagnosticBrowserStreamId=failed.id
     }
     assert.ok(!(await readdir(downloads)).some(name => name.startsWith('.baran-panel-')), 'temporary data must be discarded')
     assert.doesNotMatch(JSON.stringify((await invoke('snapshot')).tasks), /_wpnonce=fixture|cpsess1234567890/)
@@ -456,6 +460,33 @@ try {
   } finally {
     await new Promise(done => panelServer.close(done))
   }
+  const sessionUrlTask = await invoke('addDownload', {url: `${origin}/wp-admin/admin-post.php?action=export&_wpnonce=diagnostic-fixture`, kind:'http', fileName:'url-only-export.bin'})
+  await waitTask(sessionUrlTask.id,'error')
+  await invoke('pauseTask',sessionUrlTask.id)
+  await invoke('resumeTask',sessionUrlTask.id)
+  await waitTask(sessionUrlTask.id,'error')
+  let provenance=[]
+  const provenanceDeadline=Date.now()+5000
+  while(Date.now()<provenanceDeadline){
+    const files=(await readdir(join(profile,'diagnostics'))).filter(name=>/^events(?:\.[1-4])?\.jsonl$/.test(name))
+    const text=await Promise.all(files.map(name=>readFile(join(profile,'diagnostics',name),'utf8')))
+    // The writer is active; a trailing partial line is not yet a log record.
+    provenance=text.flatMap(value=>value.slice(0,value.lastIndexOf('\n')+1).split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line)))
+    if(provenance.some(row=>row.taskId===sessionUrlTask.id&&row.component==='task'&&row.event==='resume.requested'))break
+    await new Promise(done=>setTimeout(done,25))
+  }
+  for(const [id,browserStream,requiresBrowser] of [['legacy',false,false],[sessionUrlTask.id,false,true],[diagnosticBrowserStreamId,true,true]]){
+    assert.ok(id,'browser transfer fixture must identify its task')
+    for(const event of ['start','resume.requested']){
+      const actual=provenance.filter(row=>row.taskId===id&&row.component==='task'&&row.event===event)
+      assert.ok(actual.length>0,`${id} emits ${event} through the real native engine`)
+      assert.ok(actual.every(row=>row.fields.kind==='http'&&row.fields.browserStream===browserStream&&row.fields.requiresBrowser===requiresBrowser),`${event} distinguishes a URL request from a live browser response`)
+    }
+  }
+  assert.ok(requests.some(req=>req.path==='/wp-admin/admin-post.php'),'the URL-only case actually exercised HTTP')
+  assert.ok(!provenance.some(row=>row.taskId===diagnosticBrowserStreamId&&row.component==='http'),'a refused live-response resume must not replay its URL')
+  assert.ok(!JSON.stringify(provenance).includes('diagnostic-fixture'),'provenance must retain query redaction')
+  console.log('PASS native: emitted start/resume diagnostics distinguish direct URLs, session-bound URLs and live browser responses without changing retry semantics')
   const future = await invoke('addDownload', { url: `${origin}/scheduled`, kind: 'http', fileName: 'scheduled.bin', startAt: Date.now() + 1500 })
   const before = requests.length; await new Promise(done => setTimeout(done, 250)); assert.equal(requests.length, before)
   const completed = await waitTask(future.id); assert.deepEqual(await readFile(completed.filePath), payload)

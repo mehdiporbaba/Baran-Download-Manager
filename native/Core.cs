@@ -43,7 +43,7 @@ namespace Baran {
     Task archiveWork; long archivePoll;
     public Func<string, object[], Task<object>> Ui;
     public Action RevealBrowserImport;
-    public string Runtime = "WebView2", Version = "2.2.1";
+    public string Runtime = "WebView2", Version = "2.2.2";
     public Core(string profile, string root, Action<object> notify, bool testing = false) {
       this.testing = testing;
       emit = notify; Store = new StateStore(profile); Events = new Diagnostics(profile); Network = new NativeNetwork(Store, Events);
@@ -279,9 +279,23 @@ namespace Baran {
         }
       }
     }
+    // Describe the stored attempt, without inferring its creation version or
+    // claiming that a URL-only request carries the browser's live response.
+    void TraceTaskAttempt(string name,object data) {
+      try {
+        bool stream=J.Bool(data,"browserStream");
+        string url=J.Str(data,"url");
+        object requiresBrowser=stream?(object)true:null;
+        if(!stream) { try { requiresBrowser=BrowserSessionPolicy.RequiresBrowser(url); } catch { } }
+        Events.Log("task",name,"info",J.Str(data,"id"),J.Obj("kind",J.Str(data,"kind"),"url",url,
+          "state",J.Str(data,"status"),"downloaded",J.Num(data,"downloaded"),
+          "browserStream",stream,"requiresBrowser",requiresBrowser,
+          "proxyMode",J.Str(Store.Settings,"proxyMode"),"vpn",Network.Vpn.Enabled,"fusion",Network.Fusion.Enabled));
+      } catch { /* Diagnostics must not change the transfer or retry behavior. */ }
+    }
     async Task Execute(DownloadRecord row) {
       using(Events.Scope(J.Str(row.Data,"id"))){
-      Events.Log("task","start","info",null,J.Obj("kind",J.Str(row.Data,"kind"),"url",J.Str(row.Data,"url"),"proxyMode",J.Str(Store.Settings,"proxyMode"),"vpn",Network.Vpn.Enabled,"fusion",Network.Fusion.Enabled));
+      TraceTaskAttempt("start",row.Data);
       try {
         string kind = J.Str(row.Data, "kind");
         if (kind == "http") { row.Limiter.Reset(J.Num(row.Data, "speedLimit")); if(FtpTransport.IsUrl(J.Str(row.Data,"url")))await ftp.Start(row,row.Cancel.Token).ConfigureAwait(false);else await http.Start(row, row.Cancel.Token).ConfigureAwait(false); }
@@ -365,7 +379,9 @@ namespace Baran {
       Save();
     }
     public void Resume(string id) {
-      var row = Find(id); if (row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Wait for the current operation to stop");
+      var row = Find(id);
+      TraceTaskAttempt("resume.requested",row.Data);
+      if (row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Wait for the current operation to stop");
       if(J.Bool(row.Data,"browserStream"))throw new InvalidOperationException(PanelInterrupted);
       if (!new [] { "paused", "error", "canceled" }.Contains(J.Str(row.Data, "status"))) return;
       if(J.Str(row.Data,"kind")=="torrent")Torrent.RequireRoutingSupport();
@@ -501,6 +517,7 @@ namespace Baran {
         try{Save();}catch{records.Remove(id);throw;}
       }
       Emit(J.Obj("type","task:add","task",data));
+      TraceTaskAttempt("start",data);
       Events.Log("browser","transfer.started","info",id,J.Obj("url",url,"size",size,"browserStream",true,"state","downloading"));
       if(RevealBrowserImport!=null)RevealBrowserImport();
       return id;

@@ -41,11 +41,11 @@ namespace Baran {
       worker=Task.Factory.StartNew(WriteLoop,CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
     }
     static readonly HashSet<string> NumberKeys=Keys("rangeStart rangeEnd contentLength elapsedMs connections size downloaded attempt retryDelayMs timeout redirectHop redirects bytes received added duplicates rejected offset expectedSize totalBytes length start end durationMs statusCode maxConnections queueDepth chunkBytes limit port retries parts speedLimit maxConcurrent bodyIdleSeconds speed epoch");
-    static readonly HashSet<string> BoolKeys=Keys("etagPresent lastModifiedPresent vpn fusion vpnEnabled fusionEnabled hasCookie hasAuthorization hasReferer hasUserAgent hasETag strongETag hasLastModified resumable headersPresent sameOrigin headersPreserved complete success paused canceled browserStream unknownLength rangeRequested hasSession proxyEnabled interfaceSelected validChecksum hasExpectedHash htmlResponse");
+    static readonly HashSet<string> BoolKeys=Keys("etagPresent lastModifiedPresent vpn fusion vpnEnabled fusionEnabled hasCookie hasAuthorization hasReferer hasUserAgent hasETag strongETag hasLastModified resumable headersPresent sameOrigin headersPreserved complete success paused canceled browserStream requiresBrowser unknownLength rangeRequested hasSession proxyEnabled proxyLoopback interfaceSelected validChecksum hasExpectedHash htmlResponse");
     static readonly HashSet<string> TextKeys=Keys("phase method status contentRange contentType encoding contentEncoding proxyMode kind action state reason networkMode decision stage transport errorCode validator protocol httpVersion version osVersion runtime buildId");
     static readonly HashSet<string> UrlKeys=Keys("url from to fromUrl toUrl requestUrl finalUrl sourceUrl");
     static readonly HashSet<string> IdKeys=Keys("requestId parentId buildId");
-    static readonly HashSet<string> HashKeys=Keys("route routeId siteRule fileName filePath");
+    static readonly HashSet<string> HashKeys=Keys("route routeId siteRule fileName filePath proxyEndpoint");
     static HashSet<string> Keys(string values){return new HashSet<string>(values.Split(' '),StringComparer.OrdinalIgnoreCase);}
     static string Identifier(string value){return String.IsNullOrEmpty(value)?null:Regex.IsMatch(value,@"\A[A-Za-z0-9_.-]{1,80}\z")?value:"id-"+Fingerprint(value);}
     static string Fingerprint(string value){using(var sha=SHA256.Create()){return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value??""))).Replace("-","").ToLowerInvariant().Substring(0,20);}}

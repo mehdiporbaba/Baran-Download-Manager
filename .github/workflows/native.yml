@@ -2,7 +2,7 @@ name: Native Windows build
 
 on:
   push:
-    branches: [main, codex/native-webview2, codex/connected-downloads, codex/browser-install-onboarding, codex/release-v2.2.1, codex/firefox-and-upstream-fixes, codex/window-browser-fixes]
+    branches: [main, codex/native-webview2, codex/connected-downloads, codex/browser-install-onboarding, codex/release-v2.2.2, codex/firefox-and-upstream-fixes, codex/window-browser-fixes]
   pull_request:
   workflow_dispatch:
 
@@ -80,6 +80,9 @@ jobs:
           BARAN_ARIA2_ROUTE_BUNDLE: ${{ github.workspace }}/.tools/aria2-route
           BARAN_ARIA2_ROUTE_MANIFEST_SHA256: ${{ needs.route_transport.outputs.manifest-sha256 }}
         run: npm run build:native
+      - name: Test bounded HTTP probe recovery and timeout classification
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
+        run: node tests/network-probe.integration.mjs
       - name: Test native downloads, migration, proxies, inbox and local torrent
         if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: npm run test:native
@@ -141,7 +144,7 @@ jobs:
           foreach ($path in @("dist/$($signed.file)", "dist/native/extensions/$($signed.file)")) {
             if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $signed.sha256) { throw "Firefox package mismatch in $path" }
           }
-          $portable = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'dist/Baran-Download-Manager-Native-Portable-2.2.1-x64.zip').Path)
+          $portable = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'dist/Baran-Download-Manager-Native-Portable-2.2.2-x64.zip').Path)
           try {
             $entries = @($portable.Entries | Where-Object { $_.FullName.Replace('\','/') -eq "extensions/$($signed.file)" })
             if ($entries.Count -ne 1) { throw 'Expected one signed Firefox package in Portable' }
@@ -150,31 +153,31 @@ jobs:
               if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $signed.sha256) { throw 'Firefox package mismatch inside Portable' }
             } finally { $stream.Dispose() }
           } finally { $portable.Dispose() }
-          $names = @('Baran-Download-Manager-Native-Setup-2.2.1-x64.exe', 'Baran-Download-Manager-Native-Portable-2.2.1-x64.zip', 'Baran-Browser-Extension-1.0.5.zip', 'Baran-Firefox-Extension-1.0.5-signed.xpi', 'Baran-Chrome-Store-Submission-1.0.5.zip')
-          if (Test-Path -LiteralPath 'dist/Baran-Update-Manifest-v2.2.1.p7s') { $names += 'Baran-Update-Manifest-v2.2.1.p7s' }
+          $names = @('Baran-Download-Manager-Native-Setup-2.2.2-x64.exe', 'Baran-Download-Manager-Native-Portable-2.2.2-x64.zip', 'Baran-Browser-Extension-1.0.5.zip', 'Baran-Firefox-Extension-1.0.5-signed.xpi', 'Baran-Chrome-Store-Submission-1.0.5.zip')
+          if (Test-Path -LiteralPath 'dist/Baran-Update-Manifest-v2.2.2.p7s') { $names += 'Baran-Update-Manifest-v2.2.2.p7s' }
           $lines = foreach ($name in $names) {
             $file = Get-Item -LiteralPath "dist/$name"
             if ($file.Length -eq 0) { throw "Empty file: $name" }
             if ($name -match 'Native-Setup|Native-Portable' -and $file.Length -gt 30MB) { throw 'Native app package exceeds 30 MB' }
             "$((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $name"
           }
-          $lines | Set-Content dist/SHA256SUMS-Native-2.2.1.txt -Encoding utf8NoBOM
+          $lines | Set-Content dist/SHA256SUMS-Native-2.2.2.txt -Encoding utf8NoBOM
       - uses: actions/upload-artifact@v4
         with:
-          name: baran-native-2.2.1
+          name: baran-native-2.2.2
           path: |
-            dist/Baran-Download-Manager-Native-Setup-2.2.1-x64.exe
-            dist/Baran-Download-Manager-Native-Portable-2.2.1-x64.zip
+            dist/Baran-Download-Manager-Native-Setup-2.2.2-x64.exe
+            dist/Baran-Download-Manager-Native-Portable-2.2.2-x64.zip
             dist/Baran-Browser-Extension-1.0.5.zip
             dist/Baran-Firefox-Extension-1.0.5-signed.xpi
             dist/Baran-Chrome-Store-Submission-1.0.5.zip
-            dist/SHA256SUMS-Native-2.2.1.txt
-            dist/Baran-Update-Manifest-v2.2.1.p7s
+            dist/SHA256SUMS-Native-2.2.2.txt
+            dist/Baran-Update-Manifest-v2.2.2.p7s
           if-no-files-found: error
 
   publish:
     needs: [native, firefox_submission, diagnostics]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v2.2.1')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v2.2.2')
     runs-on: ubuntu-latest
     concurrency:
       group: baran-native-publication
@@ -186,7 +189,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: baran-native-2.2.1
+          name: baran-native-2.2.2
           path: artifacts
       - uses: actions/setup-node@v4
         with:

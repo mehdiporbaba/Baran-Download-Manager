@@ -1,0 +1,83 @@
+<!-- Generated from docs/releases/v2.2.2.json; edit paired translations there. -->
+<a id="en-v2-2-2"></a>
+
+# Baran Download Manager `2.2.2` — HTTP probe recovery and clear timeout errors
+
+[فارسی](#fa-v2-2-2)
+
+This release candidate adds bounded recovery when a server or proxy refuses the initial byte-range probe or does not return its headers in time. It also includes the browser import, Firefox panel transfer, signed extension and diagnostic improvements prepared in `2.2.1`. The public release remains `2.2.0` until a separate reviewed publication.
+
+## HTTP requests and failures
+
+- An internal deadline while waiting for response headers is reported as a timeout instead of suggesting that the user cancelled the request. Actual pause, stop and caller cancellation keep their existing meaning.
+
+- If the initial `Range: bytes=0-0` probe times out or returns `HTTP 400`, `HTTP 405`, `HTTP 416` or `HTTP 501`, Baran can try one ordinary `GET` without a range. A valid full response lets the engine use a single stream without requiring range support. The fallback is bounded; it is not an unlimited retry loop.
+
+- The ordinary request keeps the configured route and scoped request headers. Baran does not silently bypass a proxy, VPN binding, TLS validation or authentication refusal. An invalid `HTTP 206` response remains an error. Existing range, source identity, partial-file and final integrity checks remain in force.
+
+- `Analyze` and download start use the same entered `Referer`, `User-Agent` and `Cookie` headers. A newly opened form uses an empty header snapshot for its initial analysis so credentials from an earlier form cannot carry over. Existing `FTP` credential handling is preserved.
+
+## Browser imports and signed Firefox integration
+
+- Single and grouped context-menu sends populate the visible `Link Grabber` input and select their stored rows, including existing links sent again. Cold-start messages wait for renderer readiness, rapid sends merge, hiding filters are cleared and stale snapshots cannot replace newer rows. Existing draft text and signed query parameters are preserved. Downloads start only after the user chooses them.
+
+- Firefox extension `1.0.5` transfers supported same-origin WordPress and cPanel `GET` attachments with `HTTP 200` from the original authenticated browser response into a Baran task. It does not copy login cookies or issue a second probe for that transferred response. Keep the signed-in tab open during the transfer. Up to four simultaneous panel transfers, a 1 TiB per-file limit and 90-second inactivity cleanup are retained.
+
+Resuming an existing URL-only task cannot recover the browser response or sign-in context that was never attached to it. A response containing an error or login page is not a downloadable attachment. Private windows, `POST` forms, unsupported file types and custom panel paths may remain outside the original-response workflow. Public uploaded files continue through normal HTTP downloading.
+
+Setup and Portable retain the exact Mozilla-signed `Baran-Firefox-Extension-1.0.5-signed.xpi` for Firefox `142.0` or later. Its source and signature pins are unchanged. Install through Settings → Browser integration → Install & connect Firefox, approve the Firefox prompt and check the connection. No new unsigned extension replaces the signed package.
+
+## Local diagnostic reports
+
+Automatic `JSONL` records correlate commands, browser imports, request and response stages, route flags, retries, disk operations, integrity checks and typed failures by session and task. The writer is bounded and retains at most five files of 2 MiB each. Credential values, complete URLs, query strings, response bodies and personal filesystem paths are omitted. Reports are not uploaded automatically. Reports distinguish a resumed URL-only task from a live browser response and record the resolved proxy type, port and a credential-free endpoint fingerprint without exposing its address.
+
+Error reasons and **Export diagnostics** appear at the top of a failed task window. That export contains the selected task. **Settings → General → Export diagnostics** saves retained history across tasks and includes browser import counters. Choose a local filename, then attach the saved `JSONL` when requesting support. Export does not reconstruct events from older versions or records removed by rotation.
+
+## Install or upgrade
+
+Back up your profile, pause active transfers and quit Baran from its tray menu. On Windows 10 or 11 x64, run `Baran-Download-Manager-Native-Setup-2.2.2-x64.exe`, or extract `Baran-Download-Manager-Native-Portable-2.2.2-x64.zip` and open `Baran Download Manager.exe`. Verify files against `SHA256SUMS-Native-2.2.2.txt`. Use Repair connection after moving a Portable installation. The app requires .NET Framework 4.6.2 or newer and Microsoft WebView2 Evergreen. Install manually; the Windows installer has no Authenticode publisher signature.
+
+## Validation and remaining acceptance
+
+This candidate's native build and regression results are pending. The added `node tests/network-probe.integration.mjs` gate runs immediately after the Windows build and checks the actual native request path. Retained gates cover diagnostics, proxy and route boundaries, file integrity, browser single/group imports, Firefox signature enforcement and original-response transfer. Earlier `2.2.1` results do not prove this changed binary has passed.
+
+The supplied task reports establish a header timeout for one ordinary HTTP probe and an HTML `HTTP 400` response for another resumed task. Both used a resolved system proxy. They do not prove that the proxy caused the failure, that the CDN issue is resolved, or that a fresh Firefox click failed. Task-filtered reports do not establish browser-import behavior. Acceptance on the owner's installed Windows route and signed-in production sites remains separate.
+
+## Source and license
+
+Baran is an independently maintained fork of [Pulse Download Manager](https://github.com/TheGreatAzizi/Pulse-Download-Manager) under [GNU GPL v3 or later](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/LICENSE). Original attribution and third-party licenses remain in the [source repository](https://github.com/mehdiporbaba/Baran-Download-Manager).
+
+<a id="fa-v2-2-2"></a>
+
+<div dir="rtl" lang="fa" align="right">
+<h2 align="right">باران دانلود منیجر <span dir="ltr"><code>2.2.2</code></span> — بازیابی بررسی اولیهٔ HTTP و نمایش روشن خطای مهلت اتصال</h2>
+<p align="right"><a href="#en-v2-2-2" dir="ltr">English</a></p>
+<p align="right">این نسخهٔ آزمایشی، بازیابی محدود را برای زمانی اضافه می‌کند که سرور یا پراکسی بررسی اولیهٔ بازهٔ بایتی را رد کند یا سرآیند پاسخ آن در مهلت مقرر نرسد. اصلاح ورود لینک از مرورگر، انتقال پاسخ پنل از فایرفاکس، افزونهٔ امضاشده و بهبودهای گزارش‌گیری آماده‌شده در <span dir="ltr"><code>2.2.1</code></span> نیز در این نسخه قرار دارند. انتشار عمومی تا انتشار جداگانهٔ بررسی‌شده، همچنان <span dir="ltr"><code>2.2.0</code></span> است.</p>
+<h3 align="right">درخواست‌های HTTP و خطاها</h3>
+<ul>
+<li align="right">پایان مهلت داخلی هنگام انتظار برای سرآیند پاسخ، به‌صورت خطای اتمام مهلت گزارش می‌شود و به‌اشتباه لغو درخواست از طرف کاربر نمایش داده نمی‌شود. معنی واقعی توقف موقت، توقف کامل و لغو از طرف فراخواننده حفظ می‌شود.</li>
+<li align="right">اگر بررسی اولیه با <span dir="ltr"><code>Range: bytes=0-0</code></span> به پایان مهلت برسد یا پاسخ <span dir="ltr"><code>HTTP 400</code></span>، <span dir="ltr"><code>HTTP 405</code></span>، <span dir="ltr"><code>HTTP 416</code></span> یا <span dir="ltr"><code>HTTP 501</code></span> دریافت کند، باران می‌تواند یک درخواست عادی <span dir="ltr"><code>GET</code></span> بدون بازه را امتحان کند. پاسخ کامل معتبر به موتور اجازه می‌دهد بدون نیاز به پشتیبانی از بازه، از یک جریان استفاده کند. این تلاش جایگزین محدود است و چرخهٔ بی‌پایان تکرار درخواست ایجاد نمی‌کند.</li>
+<li align="right">درخواست عادی، مسیر اتصال تنظیم‌شده و سرآیندهای محدود به مبدأ مجاز را حفظ می‌کند. باران پراکسی، اتصال مقید به VPN، بررسی TLS یا رد احراز هویت را پنهانی دور نمی‌زند. پاسخ نامعتبر <span dir="ltr"><code>HTTP 206</code></span> همچنان خطاست. بررسی‌های قبلی بازه، هویت منبع، فایل ناقص و سلامت نهایی همچنان برقرارند.</li>
+<li align="right">دکمهٔ <span dir="ltr"><code>Analyze</code></span> و شروع دانلود از همان سرآیندهای واردشدهٔ <span dir="ltr"><code>Referer</code></span>، <span dir="ltr"><code>User-Agent</code></span> و <span dir="ltr"><code>Cookie</code></span> استفاده می‌کنند. فرم تازه برای تحلیل اولیه از مجموعهٔ خالی سرآیندها استفاده می‌کند تا اطلاعات ورود فرم قبلی منتقل نشود. شیوهٔ قبلی استفاده از اطلاعات ورود <span dir="ltr"><code>FTP</code></span> حفظ شده است.</li>
+</ul>
+
+<h3 align="right">ورود لینک از مرورگر و اتصال فایرفاکس امضاشده</h3>
+<ul>
+<li align="right">ارسال تکی و گروهی از منوی راست‌کلیک، کادر قابل مشاهدهٔ <span dir="ltr"><code>Link Grabber</code></span> را پر و ردیف‌های ذخیره‌شده را انتخاب می‌کند؛ لینک موجودی که دوباره ارسال شود نیز انتخاب می‌شود. پیام شروع سرد تا آماده‌شدن رابط نگه داشته می‌شود، ارسال‌های سریع ادغام می‌شوند، فیلترهای پنهان‌کننده پاک می‌شوند و پاسخ‌های قدیمی جای ردیف‌های جدید را نمی‌گیرند. متن قبلی کادر و پارامترهای امضاشدهٔ آدرس حفظ می‌شوند. دانلود فقط پس از انتخاب کاربر آغاز می‌شود.</li>
+<li align="right">افزونهٔ فایرفاکس <span dir="ltr"><code>1.0.5</code></span> پیوست‌های پشتیبانی‌شدهٔ <span dir="ltr"><code>GET</code></span> با پاسخ <span dir="ltr"><code>HTTP 200</code></span> از همان مبدأ وردپرس و سی‌پنل را از پاسخ اصلی مرورگرِ واردشده به حساب، به یک دانلود باران منتقل می‌کند. کوکی ورود کپی نمی‌شود و برای پاسخ منتقل‌شده بررسی اولیهٔ دیگری فرستاده نمی‌شود. هنگام انتقال، تب واردشده به حساب را باز نگه دارید. سقف چهار انتقال هم‌زمان از پنل، محدودیت یک تبی‌بایت برای هر فایل و پاک‌سازی پس از ۹۰ ثانیه بی‌فعالیتی حفظ شده‌اند.</li>
+</ul>
+
+<p align="right">ادامهٔ دانلود موجودی که فقط آدرس را دارد، پاسخ مرورگر یا نشست ورودی را که هرگز به آن متصل نبوده بازیابی نمی‌کند. پاسخ خطا یا صفحهٔ ورود، فایل پیوست قابل دانلود نیست. پنجرهٔ خصوصی، فرم <span dir="ltr"><code>POST</code></span>، نوع فایل پشتیبانی‌نشده و مسیر سفارشی پنل ممکن است خارج از روش انتقال پاسخ اصلی باشند. فایل‌های عمومی بارگذاری‌شده همچنان با دانلود عادی HTTP دریافت می‌شوند.</p>
+<p align="right">فایل نصب و نسخهٔ قابل‌حمل، همان فایل اصلی <span dir="ltr"><code>Baran-Firefox-Extension-1.0.5-signed.xpi</code></span> با امضای موزیلا را برای فایرفاکس <span dir="ltr"><code>142.0</code></span> یا جدیدتر حفظ می‌کنند. کد منبع و مقادیر تثبیت‌شدهٔ بررسی امضا تغییر نمی‌کنند. از تنظیمات ← اتصال مرورگرها ← نصب و اتصال Firefox استفاده کنید، درخواست فایرفاکس را تأیید و اتصال را بررسی کنید. افزونهٔ جدید بدون امضا جای بستهٔ امضاشده را نمی‌گیرد.</p>
+<h3 align="right">گزارش‌های عیب‌یابی محلی</h3>
+<p align="right">رکوردهای خودکار <span dir="ltr"><code>JSONL</code></span>، فرمان‌ها، ورود لینک از مرورگر، مراحل درخواست و پاسخ، مشخصات مسیر اتصال، تلاش مجدد، عملیات دیسک، بررسی سلامت و نوع خطاها را با شناسهٔ نشست و دانلود مرتبط می‌کنند. نوشتن گزارش محدود است و حداکثر پنج فایل، هرکدام تا ۲ مگابایت دودویی، نگهداری می‌شود. مقدار اطلاعات ورود، آدرس کامل، پارامترهای آدرس، بدنهٔ پاسخ و مسیرهای شخصی فایل‌سیستم ثبت نمی‌شوند. گزارش‌ها خودکار بارگذاری نمی‌شوند. گزارش، ادامهٔ دانلودی با آدرس تنها را از پاسخ زندهٔ مرورگر متمایز می‌کند و نوع پراکسی استفاده‌شده، درگاه و اثرانگشت نشانی آن را بدون اطلاعات ورود یا افشای خود نشانی ثبت می‌کند.</p>
+<p align="right">علت خطا و گزینهٔ <strong>ذخیرهٔ گزارش عیب‌یابی</strong> در بالای پنجرهٔ دانلود ناموفق دیده می‌شوند. خروجی این قسمت فقط همان دانلود را در بر می‌گیرد. <strong>تنظیمات ← عمومی ← ذخیرهٔ گزارش عیب‌یابی</strong>، تاریخچهٔ موجود وظیفه‌ها و شمارنده‌های ورود لینک از مرورگر را ذخیره می‌کند. نام فایل محلی را انتخاب و هنگام درخواست پشتیبانی، فایل <span dir="ltr"><code>JSONL</code></span> ذخیره‌شده را پیوست کنید. خروجی گزارش، رویدادهای نسخه‌های قدیمی یا رکوردهای حذف‌شده با چرخش فایل‌ها را بازسازی نمی‌کند.</p>
+<h3 align="right">نصب یا ارتقا</h3>
+<p align="right">از پروفایل پشتیبان بگیرید، دانلودهای فعال را متوقف کنید و از منوی باران کنار ساعت ویندوز از برنامه خارج شوید. در ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی، <span dir="ltr"><code>Baran-Download-Manager-Native-Setup-2.2.2-x64.exe</code></span> را اجرا کنید یا <span dir="ltr"><code>Baran-Download-Manager-Native-Portable-2.2.2-x64.zip</code></span> را استخراج و <span dir="ltr"><code>Baran Download Manager.exe</code></span> را باز کنید. فایل‌ها را با <span dir="ltr"><code>SHA256SUMS-Native-2.2.2.txt</code></span> تطبیق دهید. پس از جابه‌جایی نسخهٔ قابل‌حمل، «تعمیر اتصال» را بزنید. برنامه به .NET Framework نسخهٔ ۴٫۶٫۲ یا جدیدتر و Microsoft WebView2 Evergreen نیاز دارد. نصب را دستی انجام دهید؛ نصب‌کنندهٔ ویندوز امضای ناشر Authenticode ندارد.</p>
+<h3 align="right">اعتبارسنجی و پذیرش باقی‌مانده</h3>
+<p align="right">نتیجهٔ ساخت بومی و آزمون‌های بازگشت این نسخهٔ آزمایشی هنوز در انتظار است. بررسی جدید <span dir="ltr"><code>node tests/network-probe.integration.mjs</code></span> بلافاصله پس از ساخت ویندوز اجرا می‌شود و مسیر واقعی درخواست در موتور بومی را بررسی می‌کند. بررسی‌های قبلی، گزارش‌گیری، مرز پراکسی و مسیر اتصال، سلامت فایل، ورود لینک تکی و گروهی، الزام امضای فایرفاکس و انتقال پاسخ اصلی را پوشش می‌دهند. نتایج قبلی <span dir="ltr"><code>2.2.1</code></span> موفقیت این فایل اجرایی تغییریافته را ثابت نمی‌کنند.</p>
+<p align="right">گزارش‌های ارائه‌شدهٔ وظیفه‌ها، پایان مهلت دریافت سرآیند برای یک بررسی عادی HTTP و پاسخ HTML با کد <span dir="ltr"><code>HTTP 400</code></span> برای وظیفهٔ دیگری که ادامه داده شده بود را ثابت می‌کنند. هر دو از پراکسی تشخیص‌داده‌شدهٔ سیستم استفاده کرده‌اند. این گزارش‌ها ثابت نمی‌کنند که پراکسی علت خطاست، مشکل CDN حل شده یا کلیک تازه در فایرفاکس شکست خورده است. گزارش محدود به یک وظیفه، رفتار ورود لینک از مرورگر را مشخص نمی‌کند. پذیرش روی مسیر اتصال واقعی ویندوز مالک و سایت‌های واقعی دارای نشست ورود همچنان بررسی جداگانه‌ای است.</p>
+<h3 align="right">کد منبع و مجوز</h3>
+<p align="right">باران انشعابی مستقل از <a href="https://github.com/TheGreatAzizi/Pulse-Download-Manager">Pulse Download Manager</a> است و با <a href="https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/LICENSE">مجوز عمومی همگانی گنو نسخهٔ ۳ یا بالاتر</a> عرضه می‌شود. نام پدیدآورندگان اصلی و مجوزهای اجزای جانبی در <a href="https://github.com/mehdiporbaba/Baran-Download-Manager">مخزن کد منبع</a> حفظ شده‌اند.</p>
+
+</div>
