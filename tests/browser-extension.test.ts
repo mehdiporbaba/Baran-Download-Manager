@@ -20,7 +20,7 @@ function extension(options: { enabled?: boolean; offline?: boolean; pauseFails?:
       async resume() { calls.push('resume') }
     }
   }
-  const scope: any = { URL, TextEncoder, btoa, setTimeout, clearTimeout, ...(options.firefox ? { browser: api } : { chrome: api }) }
+  const scope: any = { URL, Uint8Array, crypto, TextEncoder, btoa, setTimeout, clearTimeout, ...(options.firefox ? { browser: api } : { chrome: api }) }
   runInNewContext(readFileSync('browser-extension/background.js', 'utf8'), scope)
   return { bind: scope.bindPanel, api: api as any, calls, capture: scope.captureDownload as (item: object) => Promise<void>, attachment: scope.captureAttachment as (details: object) => Promise<object>, cookieHeader: scope.cookieHeader as (cookies:object[],url:URL)=>string }
 }
@@ -106,61 +106,62 @@ function panelFixture(mode = '') {
   const ext = extension({ firefox: true })
   const requests: any[] = []
   let receipt = '', closed = false, reply: (r: object) => void
-  const filter: any = {
-    status: 'transferringdata',
-    suspend() { this.status = 'suspended' },
-    resume() { this.status = 'transferringdata' },
-    write(value: Uint8Array) { receipt = new TextDecoder().decode(value) },
-    close() { closed = true }
+  const chunks = [Buffer.alloc(195 * 1024, 213), Buffer.from('tail')]
+  let headers = streamInput.responseHeaders, reads = 0
+  ext.api.tabs = {
+    async get() { return { id: 3, url: 'https://example.test/dashboard' } },
+    async sendMessage(_id: number, message: { close: boolean }) {
+      if (message.close) return {done: true}
+      reads++
+      return chunks.length ? {done:false,value:chunks.shift()} : {done:true}
+    }
   }
-  ext.api.webRequest = { filterResponseData: () => filter }
+  ext.api.scripting = { async executeScript() {
+    return [{ result: headers.filter(h => !/cookie/i.test(h.name)).map(h => ({ name:h.name.toLowerCase(),value:h.value })) }]
+  } }
+  ext.api.storage.local.set = async (data: any) => { receipt = data.lastCapture.message }
   ext.api.runtime.connectNative = () => ({
     onDisconnect: { addListener() {} },
     onMessage: { addListener(fn: typeof reply) { reply = fn } },
-    disconnect() {},
+    disconnect() { closed = true },
     postMessage(message: any) {
       requests.push(message)
       const { action, offset = 0, data = '' } = message
       queueMicrotask(() => reply({
-        ok: mode !== 'offline', token: 'a'.repeat(32), complete: action === 'panelEnd',
+        ok: mode !== 'offline', panelTransfer:true, token: 'a'.repeat(32), complete: action === 'panelEnd',
         offset: offset + Buffer.from(data, 'base64').length + (mode === 'bad' && action === 'panelChunk' ? 1 : 0)
       }))
     }
   })
-  return { ...ext, attachment(details: object) { ext.bind(details); return ext.attachment(details) }, requests, filter, result: () => ({ receipt, closed }) }
+  return { ...ext, attachment(details: typeof streamInput) { headers = details.responseHeaders; return ext.bind(details) },
+    requests, result: () => ({ receipt, closed, reads }) }
 }
 
 test('Firefox streams the live WordPress and cPanel response without cookies, replay or duplicate downloads', async () => {
-  for (const url of [streamInput.url, 'https://example.test:2083/cpsess4567/download']) {
+  for (const url of [streamInput.url, 'https://example.test/cpsess4567/download']) {
     const ext = panelFixture()
     const response: any = await ext.attachment({ ...streamInput, url })
-    assert.equal(response.cancel, undefined)
-    assert.ok(response.responseHeaders.some((h: any) => h.value === 'inline'))
+    assert.equal(response.cancel, true)
     const body = Buffer.alloc(195 * 1024, 213)
-    ext.filter.ondata({ data: body })
-    assert.equal(ext.filter.status, 'suspended')
-    await new Promise(done => setImmediate(done))
-    assert.equal(ext.filter.status, 'transferringdata')
-    ext.filter.ondata({ data: Buffer.from('tail') })
-    ext.filter.onstop()
     await new Promise(done => setImmediate(done))
     await ext.capture({ ...item, url })
     assert.deepEqual(ext.calls, [])
-    assert.equal(ext.requests[0].fileName, 'report log.csv')
-    assert.equal(ext.requests[0].size, -1)
+    assert.equal(ext.requests[1].fileName, 'report log.csv')
+    assert.equal(ext.requests[1].size, -1)
     assert.doesNotMatch(JSON.stringify(ext.requests), /fixture-must-not-transfer/)
-    assert.deepEqual(ext.requests.map(m => m.action), ['panelStart', 'panelChunk', 'panelChunk', 'panelChunk', 'panelChunk', 'panelEnd'])
-    assert.deepEqual(Buffer.concat(ext.requests.slice(1,-1).map(m => Buffer.from(m.data, 'base64'))), Buffer.concat([body, Buffer.from('tail')]))
+    assert.deepEqual(ext.requests.map(m => m.action), ['ping', 'panelStart', 'panelChunk', 'panelChunk', 'panelChunk', 'panelChunk', 'panelEnd'])
+    assert.deepEqual(Buffer.concat(ext.requests.slice(2,-1).map(m => Buffer.from(m.data, 'base64'))), Buffer.concat([body, Buffer.from('tail')]))
     assert.equal(ext.result().closed, true)
     assert.match(ext.result().receipt, /Saved in Baran/)
+    assert.equal(ext.result().reads, 3)
   }
 })
 
 test('Firefox refuses unsafe interception and aborts mismatched or incomplete panel transfers', async () => {
   const offline = panelFixture('offline')
   assert.equal(Object.keys(await offline.attachment(streamInput)).length, 0)
-  for (const patch of [{ method: 'POST' }, { incognito: true }, { statusCode: 404 },
-    { responseHeaders: [...streamInput.responseHeaders.slice(0, 1), { name:'Content-Type', value:'text/html' }] }]) {
+  for (const patch of [{ method: 'POST' }, { incognito: true }, { tabId: -1 },
+    { url: "https://example.test/wp-admin/admin-post.php?action=update" }]) {
     const ext = panelFixture()
     await ext.attachment({ ...streamInput, ...patch })
     assert.equal(ext.requests.length, 0)
@@ -168,10 +169,8 @@ test('Firefox refuses unsafe interception and aborts mismatched or incomplete pa
   for (const mode of ['bad', 'short']) {
     const ext = panelFixture(mode)
     await ext.attachment({ ...streamInput, responseHeaders: [...streamInput.responseHeaders, { name:'Content-Length', value:'42' }] })
-    ext.filter.ondata({ data: Buffer.from('short') })
-    ext.filter.onstop()
     await new Promise(done => setImmediate(done))
-    assert.deepEqual(ext.requests.map(m => m.action), ['panelStart','panelChunk','panelAbort'])
+    assert.equal(ext.requests.at(-1).action, 'panelAbort')
     assert.match(ext.result().receipt, /interrupted/)
   }
 })

@@ -34,7 +34,9 @@ def host(folder):
         message = json.loads(raw)
         assert b"only-in-firefox" not in raw
         action = message["action"]
-        if action == "panelStart":
+        if action == "ping":
+            pass
+        elif action == "panelStart":
             assert message["fileName"] == "fixture.bin"
             target.touch(exist_ok=False)
         else:
@@ -47,7 +49,7 @@ def host(folder):
                 assert action == "panelEnd"
                 assert target.read_bytes() == DATA
                 (folder / "done").touch()
-        reply = json.dumps(dict(ok=True, token=TOKEN, offset=target.stat().st_size,
+        reply = json.dumps(dict(ok=True, panelTransfer=True, token=TOKEN, offset=target.stat().st_size if target.exists() else 0,
                                 complete=action == "panelEnd")).encode()
         sys.stdout.buffer.write(struct.pack("<I", len(reply)) + reply)
         sys.stdout.buffer.flush()
@@ -115,11 +117,9 @@ def exercise(folder, server, base):
           trace("capture enabled", await browser.permissions.getAll(),
               browser.webRequest.onHeadersReceived.hasListener(captureAttachment), browser.webRequest.onBeforeRequest.hasListener(bindPanel))
         }).catch(e=>trace(e.message))
-        browser.webRequest.onHeadersReceived.addListener(d=>{
-          trace("navigation",d.method,d.statusCode,panelFilters.get(d.requestId)?.status)
-          const f=panelFilters.get(d.requestId)
-          if (f) setTimeout(()=>trace("filter",f.status,f.error),4000)
-        },{urls:["http://127.0.0.1/*"],types:["main_frame"]})
+        browser.storage.onChanged.addListener(changes=>{
+          if(changes.lastCapture) trace("receipt",changes.lastCapture.newValue)
+        })
         """.replace("PORT",str(server.server_port))
         out.writestr("enable.js", harness)
     native = folder / ".mozilla/native-messaging-hosts"
@@ -160,12 +160,8 @@ def exercise(folder, server, base):
             print("Transfer markers", [p.name for p in folder.iterdir()], flush=True)
             assert (folder / "done").exists(), "Did not receive the complete original response"
             assert (folder / "received").read_bytes() == DATA
-            for _ in range(40):
-                text = webdriver(endpoint + "/execute/sync", "POST", {"script": "return document.body?.innerText", "args": []})
-                if "Saved in Baran" in (text or ""):
-                    break
-                time.sleep(.1)
-            assert "Saved in Baran" in (text or ""), repr(text)[:150]
+            time.sleep(.5)
+            assert webdriver(endpoint + "/url") == "http://127.0.0.1:%d/" % server.server_port
             assert not list((folder / "downloads").glob("*")), "Unexpected browser download"
             (folder / "received").unlink()
             (folder / "done").unlink()
