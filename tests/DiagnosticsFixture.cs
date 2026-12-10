@@ -12,7 +12,14 @@ using Baran;
 public static class DiagnosticsFixture {
   static int checks;
   static void Check(bool value,string message){Interlocked.Increment(ref checks);if(!value)throw new Exception(message);}
-  static object[] Read(string file){return File.ReadAllLines(file).Where(s=>s.Length>0).Select(J.Decode).ToArray();}
+  static string Text(string file){
+    // The logger still owns its write handle after Flush. The reader must
+    // permit that existing writer, as the production exporter does.
+    using(var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+    using(var reader=new StreamReader(stream,Encoding.UTF8))return reader.ReadToEnd();
+  }
+  static string[] Lines(string file){return Text(file).Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries);}
+  static object[] Read(string file){return Lines(file).Select(J.Decode).ToArray();}
   static async Task Concurrent(Diagnostics log,int group){
     using(log.Scope("task-"+group)){
       await Task.Yield();
@@ -39,7 +46,7 @@ public static class DiagnosticsFixture {
       Task.WaitAll(Enumerable.Range(0,8).Select(i=>Task.Run(()=>Concurrent(log,i))).ToArray());
       Check(log.Flush(),"queued events flush");
       string active=Path.Combine(profile,"diagnostics","events.jsonl");
-      string text=File.ReadAllText(active);object[] rows=Read(active);
+      string text=Text(active);object[] rows=Read(active);
       foreach(string secret in new[]{"fixture_user","fixture_password","fixture_nonce","fixture_fragment","fixture_reason","FixtureUser","fixture_token","fixture_cookie","fixture_auth","fixture_payload","fixture_private_route","fixture_exception_message","cpsess1234567890",profile})
         Check(!text.Contains(secret),"secret excluded "+secret);
       Check(rows.Length==515,"all concurrent events recorded exactly once");
@@ -64,7 +71,7 @@ public static class DiagnosticsFixture {
       Check(J.Str(manifest,"kind")=="manifest"&&J.Str(manifest,"appVersion")=="2.2.1"&&Guid.TryParse(J.Str(manifest,"buildId"),out id),"manifest identifies app and assembly build");
       Check(J.Str(manifest,"selectedTaskId")=="outer"&&J.Bool(J.Get(manifest,"settings"),"vpnConfigured"),"manifest preserves useful context");
       Check(exportedRows.Skip(1).All(row=>J.Str(row,"taskId")=="outer"),"task export never includes other tasks");
-      text=File.ReadAllText(exported);
+      text=Text(exported);
       foreach(string secret in new[]{"fixture_export_password","fixture_export_token","fixture_adapter","fixture_export_cookie",profile})Check(!text.Contains(secret),"private settings excluded");
       log.Export(exported,"2.2.1",settings);
       Check(Read(exported).Length==rows.Length+1,"general export includes all retained tasks");
@@ -100,7 +107,7 @@ public static class DiagnosticsFixture {
       Check(files.Length==Diagnostics.MaxFiles,"retains exactly five files after overflow");
       foreach(string file in files){
         Check(new FileInfo(file).Length<=Diagnostics.MaxFileBytes,"each file remains within 2 MiB");
-        foreach(string line in File.ReadLines(file))Check(J.Num(J.Decode(line),"schema")==1&&Encoding.UTF8.GetByteCount(line)<Diagnostics.MaxLineBytes,"rotation never splits a JSON event");
+        foreach(string line in Lines(file))Check(J.Num(J.Decode(line),"schema")==1&&Encoding.UTF8.GetByteCount(line)<Diagnostics.MaxLineBytes,"rotation never splits a JSON event");
       }
       string target=Path.Combine(root,"rotated-export.jsonl");var result=log.Export(target,"2.2.1",J.Obj());
       Check(J.Num(result,"bytes")<=Diagnostics.MaxFiles*(long)Diagnostics.MaxFileBytes+8192,"export bounded by retained history");
