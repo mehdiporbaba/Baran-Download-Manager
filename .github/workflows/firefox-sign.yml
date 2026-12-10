@@ -1,7 +1,5 @@
 name: Sign Firefox extension with Mozilla
 on:
-  push:
-    branches: [codex/sign-firefox-v1.0.4]
   workflow_dispatch:
 permissions:
   contents: read

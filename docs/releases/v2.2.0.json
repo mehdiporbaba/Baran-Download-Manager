@@ -45,8 +45,8 @@
     {
       "id": "firefox-signing",
       "type": "paragraph",
-      "en": "Firefox `1.0.4` signing is still pending during release preparation. The existing genuine Mozilla-signed `1.0.3` package is preserved; an unsigned `1.0.4` ZIP is not its replacement. The final desktop package will switch to `1.0.4` only after the actual Mozilla-signed XPI and its source correspondence are verified. The new extension capabilities below require the matching extension version.",
-      "fa": "هنگام آماده‌سازی این انتشار، امضای فایرفاکس `1.0.4` هنوز در انتظار است. بستهٔ موجود `1.0.3` با امضای واقعی موزیلا حفظ شده است؛ ZIP بدون امضای `1.0.4` جایگزین آن نیست. بستهٔ نهایی دسکتاپ فقط پس از دریافت XPI واقعاً امضاشدهٔ موزیلا و بررسی تطابق آن با سورس، به `1.0.4` تغییر می‌کند. قابلیت‌های جدید افزونه که در ادامه آمده‌اند، به نسخهٔ متناظر افزونه نیاز دارند."
+      "en": "For the new browser features, install Firefox extension `1.0.4` even if you already have `1.0.3`. In Firefox `142.0` or later, open `Baran-Firefox-Extension-1.0.4-signed.xpi` from this release or use Settings → Browser integration → Install & connect Firefox in Baran. Confirm the prompt in Firefox, then select Check connection in the extension. We verified the Mozilla signature and matched all seven files to the submitted source. Installation and download capture in a live Firefox profile still need testing.",
+      "fa": "برای استفاده از قابلیت‌های جدید مرورگر، افزونهٔ فایرفاکس `1.0.4` را نصب کنید، حتی اگر نسخهٔ `1.0.3` را دارید. در فایرفاکس `142.0` یا جدیدتر، فایل `Baran-Firefox-Extension-1.0.4-signed.xpi` را از همین انتشار باز کنید یا در تنظیمات باران، از بخش «اتصال مرورگرها» گزینهٔ «نصب و اتصال Firefox» را بزنید. درخواست فایرفاکس را تأیید کنید و سپس در افزونه «بررسی اتصال» را بزنید. امضای موزیلا را تأیید کردیم و هر هفت فایل را با سورس ارسالی تطبیق دادیم. نصب و دریافت دانلودها در پروفایل واقعی فایرفاکس هنوز به آزمون نیاز دارد."
     },
     {
       "id": "browser-session",

@@ -90,7 +90,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/package-extension.ps1
-          Copy-Item browser-extension/signed/Baran-Firefox-Extension-1.0.3-signed.xpi dist/
+          Copy-Item browser-extension/signed/Baran-Firefox-Extension-1.0.4-signed.xpi dist/
           node scripts/prepare-chrome-store.cjs
           Compress-Archive -Path dist/chrome-store-submission/* -DestinationPath dist/Baran-Chrome-Store-Submission-1.0.4.zip -Force
       - name: Verify runtime and create checksums
@@ -98,7 +98,20 @@ jobs:
         run: |
           if (Test-Path dist/native/resources/app.asar) { throw 'Electron archive must not be in native runtime' }
           if (Test-Path dist/native/node.exe) { throw 'Node must not be in native runtime' }
-          $names = @('Baran-Download-Manager-Native-Setup-2.2.0-x64.exe', 'Baran-Download-Manager-Native-Portable-2.2.0-x64.zip', 'Baran-Browser-Extension-1.0.4.zip', 'Baran-Firefox-Extension-1.0.3-signed.xpi', 'Baran-Chrome-Store-Submission-1.0.4.zip')
+          $signed = Get-Content -Raw browser-extension/signed/release.json | ConvertFrom-Json
+          foreach ($path in @("dist/$($signed.file)", "dist/native/extensions/$($signed.file)")) {
+            if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $signed.sha256) { throw "Firefox package mismatch in $path" }
+          }
+          $portable = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'dist/Baran-Download-Manager-Native-Portable-2.2.0-x64.zip').Path)
+          try {
+            $entries = @($portable.Entries | Where-Object { $_.FullName.Replace('\','/') -eq "extensions/$($signed.file)" })
+            if ($entries.Count -ne 1) { throw 'Expected one signed Firefox package in Portable' }
+            $stream = $entries[0].Open()
+            try {
+              if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $signed.sha256) { throw 'Firefox package mismatch inside Portable' }
+            } finally { $stream.Dispose() }
+          } finally { $portable.Dispose() }
+          $names = @('Baran-Download-Manager-Native-Setup-2.2.0-x64.exe', 'Baran-Download-Manager-Native-Portable-2.2.0-x64.zip', 'Baran-Browser-Extension-1.0.4.zip', 'Baran-Firefox-Extension-1.0.4-signed.xpi', 'Baran-Chrome-Store-Submission-1.0.4.zip')
           if (Test-Path -LiteralPath 'dist/Baran-Update-Manifest-v2.2.0.p7s') { $names += 'Baran-Update-Manifest-v2.2.0.p7s' }
           $lines = foreach ($name in $names) {
             $file = Get-Item -LiteralPath "dist/$name"
@@ -114,7 +127,7 @@ jobs:
             dist/Baran-Download-Manager-Native-Setup-2.2.0-x64.exe
             dist/Baran-Download-Manager-Native-Portable-2.2.0-x64.zip
             dist/Baran-Browser-Extension-1.0.4.zip
-            dist/Baran-Firefox-Extension-1.0.3-signed.xpi
+            dist/Baran-Firefox-Extension-1.0.4-signed.xpi
             dist/Baran-Chrome-Store-Submission-1.0.4.zip
             dist/SHA256SUMS-Native-2.2.0.txt
             dist/Baran-Update-Manifest-v2.2.0.p7s
