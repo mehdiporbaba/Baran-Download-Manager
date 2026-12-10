@@ -66,7 +66,7 @@ for tool in git autoreconf autopoint automake make g++ pkg-config objdump strip;
 test "$(g++ -dumpmachine)" = x86_64-w64-mingw32
 g++ --version > "$BARAN_ARIA_BUNDLE/compiler.txt"
 ld --version >> "$BARAN_ARIA_BUNDLE/compiler.txt"
-pkg-config --modversion libcares expat zlib > "$BARAN_ARIA_BUNDLE/dependency-versions.txt"
+pkg-config --modversion libcares expat zlib gmp > "$BARAN_ARIA_BUNDLE/dependency-versions.txt"
 
 git init source
 git -C source remote add origin https://github.com/aria2/aria2.git
@@ -95,9 +95,33 @@ export CFLAGS="-O2 -g0 -DNDEBUG -ffile-prefix-map=$BARAN_ARIA_WORK=/baran-aria2"
 # standard header matches the upstream/MSYS2 compatibility fix without
 # modifying any transport source outside the hashed overlay.
 export CXXFLAGS="$CFLAGS -include iterator"
-export CPPFLAGS='-DCARES_STATICLIB -DXML_STATIC -D_WIN32_WINNT=0x0601'
+# MSYS2 gmp.h defaults to DLL imports; its GMP_STATICLIB override selects
+# static declarations (also advertised by gmp.pc in Cflags.private).
+export CPPFLAGS='-DCARES_STATICLIB -DXML_STATIC -DGMP_STATICLIB -D_WIN32_WINNT=0x0601'
 export LDFLAGS='-static -static-libgcc -static-libstdc++ -Wl,--no-insert-timestamp'
 export LIBS='-liphlpapi -lws2_32'
+# Exercise the installed header and archive before the full engine build.
+# A configure symbol-only link check does not include gmp.h and can miss
+# DLL import declarations that later fail when linking a2gmp.o.
+cat > gmp-static-check.cc <<'BARAN_GMP_CHECK'
+#include <gmp.h>
+#if __GMP_LIBGMP_DLL
+#error Static GMP declarations are required for the bundled transport
+#endif
+int main() {
+  gmp_randstate_t random;
+  mpz_t value;
+  gmp_randinit_default(random);
+  mpz_init(value);
+  mpz_clear(value);
+  gmp_randclear(random);
+  return 0;
+}
+BARAN_GMP_CHECK
+g++ $CXXFLAGS $CPPFLAGS gmp-static-check.cc $LDFLAGS -lgmp -o gmp-static-check.exe \
+  2>&1 | tee "$BARAN_ARIA_BUNDLE/gmp-static-link.log"
+./gmp-static-check.exe
+printf '%s\n' 'PASS static GMP header/link/runtime check' | tee -a "$BARAN_ARIA_BUNDLE/gmp-static-link.log"
 configure_args=(
   --build=x86_64-w64-mingw32 --host=x86_64-w64-mingw32
   --enable-static --disable-shared --disable-libaria2 --disable-nls

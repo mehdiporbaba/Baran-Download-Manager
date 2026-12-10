@@ -35,7 +35,18 @@ jobs:
           name: baran-firefox-1.0.5-unsigned-submission
           path: dist/Baran-Firefox-Extension-1.0.5-for-Mozilla.zip
           if-no-files-found: error
+  diagnostics:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test diagnostic correlation, privacy, rotation and export before the transport build
+        run: node tests/diagnostics.integration.mjs
   route_transport:
+    needs: diagnostics
     uses: ./.github/workflows/aria2-transport.yml
   native:
     needs: route_transport
@@ -72,9 +83,6 @@ jobs:
       - name: Test native downloads, migration, proxies, inbox and local torrent
         if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: npm run test:native
-      - name: Test diagnostic correlation, privacy, rotation and export
-        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
-        run: npm run test:diagnostics
       - name: Test connected services, pairing, provider contracts and VPN binding
         if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: npm run test:connected
@@ -162,7 +170,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [native, firefox_submission]
+    needs: [native, firefox_submission, diagnostics]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v2.2.1')
     runs-on: ubuntu-latest
     concurrency:

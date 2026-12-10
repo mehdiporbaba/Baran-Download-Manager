@@ -14,9 +14,20 @@
   "signerCertificateSha256": "044ae6397d3b365a006a0de69681e8b7aaaeb0a6254c0b014d3105de73952107",
   "coseBytesAuthenticatedByJar": true,
   "coseSignatureIndependentlyVerified": false,
-  "installedFirefoxAcceptance": false,
+  "installedFirefoxAcceptance": true,
   "verifiedDate": "2026-12-10",
   "distribution": "unlisted",
   "sourceCommit": "a4e1d55a3a8af0604d2b5788dd6fef6f7f873cad",
-  "verification": "Seven source files checked, including semantic manifest match. SHA-256 JAR coverage and detached PKCS7 verified against the pinned Mozilla production add-on root for the Baran extension ID."
+  "verification": "Seven source files checked, including semantic manifest match. SHA-256 JAR coverage and detached PKCS7 verified against the pinned Mozilla production add-on root for the Baran extension ID.",
+  "installedFirefoxEvidence": {
+    "workflowRun": "https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48534169212",
+    "commit": "d56ec8e8feade67f7b814393a5b3bc404afb73f5",
+    "browserVersion": "161.0",
+    "platform": "linux",
+    "permanentInstallAccepted": true,
+    "signedState": 2,
+    "unsignedRejected": true,
+    "tamperedRejected": true,
+    "sourceBytesUnchanged": true
+  }
 }
