@@ -410,7 +410,7 @@ export type MainEvent =
   | { type: 'toast'; level: 'info' | 'success' | 'error'; message: string }
   | { type: 'clipboard:url'; url: string }
   | { type: 'open-add'; url?: string }
-  | { type: 'navigate'; view: string }
+  | { type: 'navigate'; view: string; linkIds?: string[] }
   | { type: 'window:state'; maximized: boolean }
   | { type: 'settings'; settings: Settings }
 

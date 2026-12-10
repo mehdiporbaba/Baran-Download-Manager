@@ -244,12 +244,13 @@ await writeFile(join(profile, 'pulse-state.json'), JSON.stringify(state))
 const fixtureEnvironment = Object.fromEntries(Object.entries(process.env).filter(([key])=>key.toLowerCase()!=='path'))
 const child = spawn(resolve('dist/native/Baran Download Manager.exe'), ['--test-driver', '--profile', profile], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...fixtureEnvironment, PATH: `${fixtureDirectory};${process.env.WINDIR}\\System32`, BARAN_NATIVE_TEST_PIPE: nativePipeName, BARAN_AUTOMATION_TEST_PIPE: automationPipeName } })
 let tracker, seeder, occupiedPeerPort
-let serial = 0; const pending = new Map(); const tasks = new Map(); const phases = new Map(); const errors = []; const browserPrompts = []
+let serial = 0; const pending = new Map(); const tasks = new Map(); const phases = new Map(); const errors = []; const browserPrompts = []; const browserImports = []
 child.stderr.on('data', value => errors.push(value.toString()))
 createInterface({ input: child.stdout }).on('line', line => {
   let value; try { value = JSON.parse(line) } catch { errors.push(line); return }
   if (value.event?.task) { tasks.set(value.event.task.id, value.event.task); const seen=phases.get(value.event.task.id)||new Set(); seen.add(value.event.task.status); phases.set(value.event.task.id,seen) }
   if (value.event?.type === 'open-add') browserPrompts.push(value.event.url)
+  if (value.event?.type === 'navigate' && value.event.view === 'links') browserImports.push(value.event.linkIds)
   const request = pending.get(value.id); if (!request) return
   pending.delete(value.id); clearTimeout(request.timeout)
   if (value.error) request.reject(new Error(value.error)); else request.resolve(value.result)
@@ -299,9 +300,16 @@ try {
   assert.match(verificationReply.error, /browser session/);
   assert.equal((await invoke('linksList')).length, beforeVerification, 'session-bound file must not enter Inbox or acknowledge capture');
   assert.equal(ping.version, JSON.parse(await readFile('package.json', 'utf8')).version, 'browser handshake must identify the packaged desktop version')
-  assert.deepEqual(await sendBrowser({ action: 'import', urls: ['https://example.com/native-host-test.zip'] }), { ok: true, count: 1 })
+  const contextUrl = 'https://example.com/native-host-test.zip'
+  assert.deepEqual(await sendBrowser({ action: 'import', urls: [contextUrl] }), { ok: true, count: 1 })
   assert.equal(browserPrompts.length, 0, 'collecting links must not open a download prompt')
-  assert.ok((await invoke('linksList')).some(link => link.url === 'https://example.com/native-host-test.zip'))
+  const contextRow = (await invoke('linksList')).find(link => link.url === contextUrl)
+  assert.ok(contextRow)
+  const groupedUrls = ['https://example.com/group-one.rar?signature=a%2Bb', 'https://example.com/group-two.rar']
+  assert.deepEqual(await sendBrowser({ action: 'import', urls: groupedUrls }), { ok: true, count: 2 })
+  const groupedRows = (await invoke('linksList')).filter(link => groupedUrls.includes(link.url))
+  assert.equal(groupedRows.length, 2, 'grouped context-menu URLs must reach the durable Inbox unchanged')
+  assert.equal(browserImports.length, 0, 'cold-start import focus must wait for renderer readiness')
   const captureUrl = 'https://example.com/captured.zip'
   assert.deepEqual(await sendBrowser({ action: 'import', intent: 'download', urls: [captureUrl] }), { ok: true, count: 1, downloadPrompt: true })
   const capturedRow=(await invoke('linksList')).find(link=>link.url===captureUrl)
@@ -309,11 +317,20 @@ try {
   assert.ok(JSON.parse(await readFile(join(profile, 'baran-inbox.json'), 'utf8')).links.some(link => link.id===capturedRow.id && link._baranProtectedV1 && !('url' in link)))
   assert.equal(browserPrompts.length, 0, 'a cold-start prompt must wait for renderer readiness')
   await invoke('browserReady'); assert.deepEqual(browserPrompts, [captureUrl])
+  assert.equal(browserImports.length, 1, 'all pending context-menu imports must be delivered when the renderer is ready')
+  assert.deepEqual([...browserImports[0]].sort(), [contextRow.id, ...groupedRows.map(link => link.id)].sort())
+  await invoke('browserReady')
+  assert.equal(browserImports.length, 1, 'renderer readiness must not replay an already consumed import')
+  assert.deepEqual(await sendBrowser({ action: 'import', urls: [contextUrl, groupedUrls[0], contextUrl + '#same-link', 'not-a-url'] }), { ok: true, count: 0 })
+  await invoke('snapshot')
+  assert.equal(browserImports.length, 2)
+  assert.deepEqual([...browserImports[1]].sort(), [contextRow.id, groupedRows.find(link => link.url === groupedUrls[0]).id].sort(), 'duplicate URLs must focus their existing canonical Inbox rows')
   await sendBrowser({ action: 'import', intent: 'download', urls: [captureUrl] })
   await invoke('snapshot'); assert.deepEqual(browserPrompts, [captureUrl, captureUrl])
   assert.equal((await sendBrowser({ action: 'import', intent: 'download', urls: [] })).ok, false)
   console.log('PASS native: capture persists before acknowledgement, waits for renderer readiness, and opens New download even for an existing inbox URL')
   console.log('PASS native: compiled browser host forwards a framed request to the native engine and receives a durable inbox acknowledgement')
+  console.log('PASS native: single and grouped context-menu imports preserve URLs and focus canonical Inbox rows after cold start or duplicate sends')
   await invoke('resumeTask', 'legacy'); await waitTask('legacy', 'error')
   assert.deepEqual(await readFile(`${partialPath}.pulse-part`), partial)
   const saved = await readFile(`${partialPath}.pulse-meta`, 'utf8')

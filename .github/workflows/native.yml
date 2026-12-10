@@ -122,6 +122,9 @@ jobs:
       - name: Test keyboard access, RTL and reduced motion in Edge
         if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
         run: node tests/accessibility.integration.mjs
+      - name: Test browser single and grouped imports in the actual Link Grabber UI
+        if: ${{ !cancelled() && steps.native_build.outcome == 'success' }}
+        run: node tests/browser-inbox.integration.mjs
       - name: Package browser extensions
         shell: pwsh
         run: |

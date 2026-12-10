@@ -43,6 +43,12 @@
       "fa": "دکمهٔ `Analyze` و شروع دانلود اکنون از همان سرآیندهای واردشدهٔ `Referer`، `User-Agent` و `Cookie` استفاده می‌کنند. تحلیل خودکار فرم تازه با سرآیندهای خالی انجام می‌شود تا اطلاعات ورود فرم قبلی به آن راه پیدا نکند. شیوهٔ استفاده از مقادیر اطلاعات ورود `FTP` حفظ شده است. این تغییر یک ناسازگاری قطعی در درخواست‌ها را رفع می‌کند؛ علت شکست گزارش‌شده در CDN همچنان باید بررسی شود."
     },
     {
+      "id": "browser-context-inbox",
+      "type": "paragraph",
+      "en": "Single and grouped browser context-menu sends now populate the visible `Link Grabber` input and select their stored rows, including existing links sent again. Cold-start imports wait for the renderer; rapid imports are combined. Search and package/extension filters reset for incoming links, and older list responses cannot overwrite newer rows. Existing draft text and complete URL queries are preserved, and the review table appears before advanced tools.",
+      "fa": "ارسال تکی و گروهی از منوی راست‌کلیک مرورگر اکنون کادر قابل مشاهدهٔ `Link Grabber` را پر و ردیف‌های ذخیره‌شده را انتخاب می‌کند؛ ارسال دوبارهٔ لینک موجود نیز ردیف آن را نشان می‌دهد. ورود لینک هنگام شروع برنامه تا آماده‌شدن رابط نگه داشته و ارسال‌های سریع با هم ترکیب می‌شوند. جست‌وجو و فیلترهای بسته و پسوند برای لینک‌های تازه پاک می‌شوند و پاسخ قدیمی فهرست نمی‌تواند ردیف‌های جدید را بازنویسی کند. متن قبلی کادر و Query کامل لینک حفظ می‌شود و جدول بررسی پیش از ابزارهای پیشرفته نمایش داده می‌شود."
+    },
+    {
       "id": "diagnostics-heading",
       "type": "heading",
       "en": "Download errors and diagnostic reports",

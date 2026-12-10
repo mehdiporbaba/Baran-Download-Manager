@@ -520,8 +520,21 @@ namespace Baran {
         Save();
       }
     }
-    public void BrowserImported() { Emit(J.Obj("type", "navigate", "view", "links")); if (RevealBrowserImport != null) RevealBrowserImport(); Toast("info", "Browser links received. Review them in Link Grabber."); }
-    bool browserReady; string pendingBrowserUrl;
+    public void BrowserImported(IEnumerable<string> urls = null) {
+      var canonical=new HashSet<string>(StringComparer.Ordinal);
+      foreach(string url in urls??new string[0]) { try { canonical.Add(J.Url(url).AbsoluteUri); } catch { } }
+      // Include existing rows so sending an already imported URL reveals it
+      // even when a previous search or package filter would hide it.
+      string[] ids=Inbox.List().Where(row=>canonical.Contains(J.Str(row,"url"))).Select(row=>J.Str(row,"id")).ToArray();
+      lock(gate) {
+        if(browserReady)Emit(J.Obj("type","navigate","view","links","linkIds",ids));
+        else { pendingBrowserImport=true;pendingBrowserLinkIds.UnionWith(ids); }
+      }
+      if (RevealBrowserImport != null) RevealBrowserImport();
+      Toast("info", "Browser links received. Review them in Link Grabber.");
+    }
+    bool browserReady,pendingBrowserImport; string pendingBrowserUrl;
+    readonly HashSet<string> pendingBrowserLinkIds=new HashSet<string>(StringComparer.Ordinal);
     public void BrowserDownloadRequested(string url) {
       lock (gate) { if (browserReady) Emit(J.Obj("type", "open-add", "url", url)); else pendingBrowserUrl = url; }
       if (RevealBrowserImport != null) RevealBrowserImport();
@@ -544,7 +557,14 @@ namespace Baran {
       Func<int, string> str = index => Convert.ToString(arg(index)) ?? "";
       switch (method) {
         case "browserReady": {
-          lock (gate) { browserReady = true; if (pendingBrowserUrl != null) { Emit(J.Obj("type", "open-add", "url", pendingBrowserUrl)); pendingBrowserUrl = null; } } return null;
+          lock (gate) {
+            browserReady = true;
+            if(pendingBrowserImport) {
+              Emit(J.Obj("type","navigate","view","links","linkIds",pendingBrowserLinkIds.ToArray()));
+              pendingBrowserImport=false;pendingBrowserLinkIds.Clear();
+            }
+            if (pendingBrowserUrl != null) { Emit(J.Obj("type", "open-add", "url", pendingBrowserUrl)); pendingBrowserUrl = null; }
+          } return null;
         }
         case "connected": return await Connected(str(0), arg(1)).ConfigureAwait(false);
         case "snapshot": return Snapshot();

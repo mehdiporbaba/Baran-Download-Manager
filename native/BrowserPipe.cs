@@ -62,7 +62,7 @@ namespace Baran {
                   else if(action=="sessionImport"){
                     string url=J.Url(J.Str(request,"url")).AbsoluteUri;
                     var headers=BrowserSessionPolicy.SessionHeaders(url,J.Str(request,"cookie"),J.Num(request,"expiresAt"),J.Now());
-                    core.Inbox.AddSession(url,headers);core.BrowserImported();result=J.Obj("ok",true,"count",1,"sessionReview",true);
+                    core.Inbox.AddSession(url,headers);core.BrowserImported(new[]{url});result=J.Obj("ok",true,"count",1,"sessionReview",true);
                   }
                   else {
                   if (action != "import") throw new Exception("Unsupported browser command");
@@ -73,10 +73,14 @@ namespace Baran {
                   if (download) {
                     if (BrowserSessionPolicy.GoogleVerification(J.Url(Convert.ToString(values[0])))) throw new Exception("This Google verification file needs your browser session. Continue in the browser. / فایل تأیید گوگل باید در مرورگر واردشده دانلود شود.");
                   }
-                  int count = core.Inbox.Add(Array.ConvertAll(values, Convert.ToString), "browser");
+                  var urls=Array.ConvertAll(values, Convert.ToString);
+                  int valid=urls.Count(url=>{try{J.Url(url);return true;}catch{return false;}});
+                  int count = core.Inbox.Add(urls, "browser");
+                  core.Events.Log("browser","import.completed","info",null,J.Obj("received",urls.Length,"added",count,
+                    "duplicates",valid-count,"rejected",urls.Length-valid,"kind",download?"download_prompt":"collect"));
                   result = J.Obj("ok", true, "count", count);
                   if (download) { result = J.Obj("ok", true, "count", count, "downloadPrompt", true); core.BrowserDownloadRequested(Convert.ToString(values[0])); }
-                  else core.BrowserImported();
+                  else core.BrowserImported(urls);
                   }
                 } catch (Exception error) { core.Events.Error("browser","handoff_failed",null,error);result = J.Obj("ok", false, "error", error.Message); }
                 byte[] body = Encoding.UTF8.GetBytes(J.Encode(result)); byte[] header = BitConverter.GetBytes(body.Length);
