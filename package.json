@@ -18,6 +18,7 @@
     "test:network": "node tests/run-network.mjs",
     "build:native": "node scripts/build-native.cjs",
     "test:native": "node tests/native.integration.mjs",
+    "test:diagnostics": "node tests/diagnostics.integration.mjs",
     "dist:electron:win": "electron-vite build && electron-builder --win",
     "dist:electron:linux": "electron-vite build && electron-builder --linux",
     "start:electron": "electron-vite preview",

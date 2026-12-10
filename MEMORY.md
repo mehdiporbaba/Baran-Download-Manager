@@ -1,5 +1,19 @@
 # Baran project memory
 
+## Download diagnostics candidate (2026-12-10)
+
+The owner reported a public CDN download failing at zero bytes with no visible reason. This continuation adds automatic bounded JSONL events with session and task correlation, native command and browser handoff records, HTTP request/response/redirect/probe information, effective route flags, retries, disk and verification stages, sampled progress, and typed exception causes. Logs omit credential values, full URLs, personal paths and response bodies. Settings exports retained history; an individual task window exports its own events. The logger uses a bounded background queue and five files of at most 2 MiB each. Export reports dropped events and write failures. Error details and export controls are visible above the progress tabs.
+
+The bounded request from this execution environment returned an intermediary HTTP 503 with an upstream connection timeout. That is not evidence of the cause on the owner's Windows machine. No public archive was downloaded. HTTP request, retry, range integrity and TLS behavior are unchanged. After installing this candidate, retry the reported download once and inspect the resulting diagnostic export; previous events cannot be reconstructed. Windows compilation and the new diagnostic integration checks are pending. The signed Firefox 1.0.5 work below is included in this same candidate.
+
+## Signed Firefox 1.0.5 packaging (2026-12-10)
+
+The owner supplied the Mozilla-signed XPI for the 2.2.1 correction on PR #6. It is preserved as `browser-extension/signed/Baran-Firefox-Extension-1.0.5-signed.xpi` (53,444 bytes, SHA-256 `4269e78adced6427ed478064c8ac1789fbe1ad195da8971852768c8295606e61`). All seven submitted files match the source at `a4e1d55`, with semantic manifest comparison. The verifier checks the JAR hashes and detached PKCS7 against Mozilla's production add-on root and the fixed Baran extension ID. Signing metadata is in `browser-extension/signed/release.json`. The current packaging pins now include this file in Setup, Portable and the separate XPI download.
+
+The previous candidate at `a4e1d55` passed [native Windows CI](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500183176), [Firefox panel transfer](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500182893), validation 48500183192 and Gitleaks 48500182939. The new build verifies its changed XPI pins and permanent Firefox installation separately. The existing original-response tests use a temporary development extension and loopback accounts. They do not prove a signed-in production WordPress or cPanel installation. The signed Firefox test uses a disposable profile with normal signature enforcement and checks rejection of corrupted and unsigned packages.
+
+Main and public release stay at 2.2.0 while this package is prepared for delivery. Record the branch build and signed-installation evidence when they finish. Windows Authenticode and the signed in-app update envelope are separate from Mozilla's extension signature.
+
 ## Firefox response transfer candidate (2026-12-10)
 
 Branch `codex/fix-admin-download-handoff` starts at `7fc10f6`. Desktop 2.2.1 and Firefox source 1.0.5 pass supported WordPress/cPanel attachment bytes from the original request to a live Baran task. The URL alone cannot reproduce authenticated or one-time exports. No automatic cookie transfer, second probe, or resume against the saved origin. See the [candidate notes](docs/RELEASE-2.2.1.md) for scope.

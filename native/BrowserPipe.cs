@@ -38,6 +38,8 @@ namespace Baran {
                   if (length < 1 || length > 256 * 1024) throw new Exception("Browser message exceeds 256 KB");
                   var request = J.Decode(Encoding.UTF8.GetString(await Read(server, length, timeout.Token).ConfigureAwait(false)));
                   string action = J.Str(request, "action");
+                  if(action!="panelChunk" && action!="recentDownloads" && action!="ping")
+                    core.Events.Log("browser","command","info",null,J.Obj("action",action,"url",J.Str(request,"url")));
                   if (action == "ping") result = J.Obj("ok", true, "version", core.Version, "downloadPrompt", true, "browserReview", true, "panelTransfer", true);
                   else if(action=="panelStart" || action=="panelChunk" || action=="panelEnd" || action=="panelAbort"){
                     timeout.CancelAfter(90000);
@@ -76,7 +78,7 @@ namespace Baran {
                   if (download) { result = J.Obj("ok", true, "count", count, "downloadPrompt", true); core.BrowserDownloadRequested(Convert.ToString(values[0])); }
                   else core.BrowserImported();
                   }
-                } catch (Exception error) { result = J.Obj("ok", false, "error", error.Message); }
+                } catch (Exception error) { core.Events.Error("browser","handoff_failed",null,error);result = J.Obj("ok", false, "error", error.Message); }
                 byte[] body = Encoding.UTF8.GetBytes(J.Encode(result)); byte[] header = BitConverter.GetBytes(body.Length);
                 await server.WriteAsync(header, 0, 4, timeout.Token).ConfigureAwait(false); await server.WriteAsync(body, 0, body.Length, timeout.Token).ConfigureAwait(false);
               }
@@ -84,7 +86,7 @@ namespace Baran {
           }
           // A successful chunk immediately releases the pipe for the next frame.
           continue;
-        } catch { }
+        } catch (Exception error) { if(!stop.IsCancellationRequested)core.Events.Error("browser","pipe_failed",null,error); }
         // Keep the recovery delay outside catch for the .NET Framework compiler.
         if (!stop.IsCancellationRequested) await Task.Delay(250).ConfigureAwait(false);
       }

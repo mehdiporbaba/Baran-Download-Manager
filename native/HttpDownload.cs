@@ -235,14 +235,17 @@ namespace Baran {
     }
     static long Saved(object meta) { return J.List(J.Get(meta, "segments")).Sum(s => Math.Max(0, J.Num(s, "position") - J.Num(s, "start"))); }
     public async Task Start(DownloadRecord task, CancellationToken token) {
+      network.Trace("storage","prepare","info",J.Obj("phase","destination","downloaded",J.Num(task.Data,"downloaded")));
       string final = J.Str(task.Data, "filePath");
       if (String.IsNullOrEmpty(final)) final = Path.Combine(J.Str(task.Data, "dir"), J.SafeName(J.Str(task.Data, "fileName")));
       Directory.CreateDirectory(Path.GetDirectoryName(final));
+      network.Trace("storage","ready","info",J.Obj("phase","destination"));
       string part = final + ".pulse-part", sidecar = final + ".pulse-meta";
       Dictionary<string, object> meta = null;
       if (!String.IsNullOrEmpty(J.Str(task.Data, "filePath")) && File.Exists(part) && File.Exists(sidecar)) meta = ProtectedRequestState.LoadPart(J.Decode(File.ReadAllText(sidecar)),J.Str(task.Data,"id"));
       if (meta == null && J.Num(task.Data, "downloaded") > 0) throw new Exception("Partial metadata is missing. Your saved files were kept.");
       if (meta == null) {
+        network.Trace("download","probe","info",J.Obj("phase","probe","url",J.Str(task.Data,"url")));
         var probe = await network.Probe(J.Str(task.Data, "url"), J.Get(task.Data, "headers"), token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (IsWrongHtml(J.Str(probe, "contentType"), J.Str(task.Data, "fileName")))
@@ -269,10 +272,12 @@ namespace Baran {
         bool dateMode=!StrongETag(J.Str(probe,"etag"))&&ValidSha(dateDigest)&&HttpDate(J.Str(probe,"lastModified")).Length>0;
         bool resumable = J.Bool(probe, "resumable") && size > 0 && (StrongETag(J.Str(probe, "etag"))||dateMode);
         connections = resumable && size >= 2 * 1024 * 1024 ? Math.Min(32, Math.Max(1, connections)) : 1;
+        network.Trace("download","plan","info",J.Obj("size",size,"connections",connections,"resumable",resumable,"phase","allocation"));
         var segments = BlockPlan.Create(size,connections,resumable,J.Bool(store.Settings,"adaptiveBlocks",true));
         meta = J.Obj("version", 1, "finalUrl", J.Str(probe, "finalUrl"), "size", size, "etag", J.Get(probe, "etag"), "lastModified", J.Get(probe, "lastModified"), "dateSha256",resumable&&dateMode?dateDigest.ToLowerInvariant():"", "resumable", resumable, "sizeVerified", size > 0, "serverSha256", J.Str(probe,"serverSha256"), "segments", segments, "blockPlan", 1, "downloaded", 0, "savedAt", J.Now());
         part = final + ".pulse-part"; sidecar = final + ".pulse-meta";
         using (var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite)) { if (size > 0) output.SetLength(size); }
+        network.Trace("storage","allocated","info",J.Obj("size",size));
         J.Atomic(sidecar, ProtectedRequestState.SavePart(meta,J.Str(task.Data,"id")));
         }
       }
@@ -418,6 +423,7 @@ namespace Baran {
               if(splitBoundary)queue.Split(segment,()=>save(true));
               attempt = 0;
             } catch (Exception error) {
+              network.TraceError("download","segment_failed",error,J.Obj("attempt",attempt,"rangeStart",start,"rangeEnd",end,"downloaded",Saved(meta)));
               transfer.Token.ThrowIfCancellationRequested();
               if(error is DataBudgetReached)throw;
               if(source!=null&&!source.Primary&&(error is IOException||error is InvalidDataException||error is WebException||error is InvalidOperationException||error is OperationCanceledException)){
@@ -434,7 +440,11 @@ namespace Baran {
                 retry=true;
               }
             }
-            if (retry) await Task.Delay(Math.Min(5000, 350 * (1 << attempt)), transfer.Token).ConfigureAwait(false);
+            if (retry) {
+              int delay=Math.Min(5000,350*(1<<attempt));
+              network.Trace("download","retry","warning",J.Obj("attempt",attempt,"retryDelayMs",delay,"rangeStart",start,"rangeEnd",end));
+              await Task.Delay(delay,transfer.Token).ConfigureAwait(false);
+            }
           }
         };
         Exception failure = null;
@@ -453,6 +463,7 @@ namespace Baran {
       }
       token.ThrowIfCancellationRequested();
       if (new FileInfo(part).Length != J.Num(meta, "size") || Saved(meta) != J.Num(meta, "size")) throw new IOException("Downloaded file length does not match its source");
+      network.Trace("download","body_complete","info",J.Obj("size",J.Num(meta,"size"),"downloaded",Saved(meta)));
       // Only a drained, exact-length transfer may be retried at verification without
       // issuing a new whole-file request. Force durable file bytes before marking it.
       if (!finishedTransfer) {
@@ -466,6 +477,7 @@ namespace Baran {
       string dateDigestPinned=J.Str(meta,"dateSha256");
       if(dateBound&&expected.Length==0)expected=dateDigestPinned;
       if (expected.Length > 0 || serverDigest.Length > 0) {
+        network.Trace("integrity","hash_begin","info");
         patch(task, J.Obj("status", "verifying", "speed", 0, "eta", 0, "connections", 0));
         using (var sha = SHA256.Create()) using (var file = new FileStream(part, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true)) {
           var bytes = new byte[65536]; int count;
@@ -479,15 +491,19 @@ namespace Baran {
         }
       }
       if (ArchiveIntegrity.IsArchive(final)) {
+        network.Trace("integrity","archive_begin","info");
         patch(task, J.Obj("status", "verifying", "speed", 0, "eta", 0, "connections", 0));
         string verdict = await ArchiveIntegrity.Test(part, final, store.Settings, token).ConfigureAwait(false);
         patch(task, J.Obj("archiveVerification", verdict));
+        network.Trace("integrity","archive_result","info",J.Obj("reason",verdict));
         if (verdict == "damaged") throw new InvalidDataException("Archive integrity test failed. The partial file was kept; download a fresh copy or replace its source after review.");
       }
       token.ThrowIfCancellationRequested();
       if (File.Exists(final)) throw new IOException("A file with this destination already exists; the partial download was preserved");
       string mark=InternetMark.Apply(part);
+      network.Trace("storage","publish_begin","info",J.Obj("size",J.Num(meta,"size")));
       File.Move(part, final); File.Delete(sidecar);
+      network.Trace("storage","published","info",J.Obj("size",J.Num(meta,"size")));
       patch(task,J.Obj("webMarkStatus",mark));
       patch(task, J.Obj("status", "completed", "downloaded", J.Num(meta, "size"), "size", J.Num(meta, "size"), "speed", 0, "eta", 0, "connections", 0, "completedAt", J.Now()));
     }

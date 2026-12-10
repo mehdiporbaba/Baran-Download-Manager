@@ -1,7 +1,7 @@
 <!-- Generated from docs/releases/v2.2.1.json; edit paired translations there. -->
 <a id="en-v2-2-1"></a>
 
-# Baran Download Manager `2.2.1` — WordPress and cPanel downloads
+# Baran Download Manager `2.2.1` — WordPress, cPanel and download diagnostics
 
 [فارسی](#fa-v2-2-1)
 
@@ -15,15 +15,23 @@ In this release candidate, Baran can save supported WordPress admin exports and 
 
 - If the transfer is interrupted after it starts, click the download button in the panel again. Baran cannot recover a file when the original request returns an error or a login page. Private windows, `POST` forms, unsupported file types and custom panel paths may be outside this workflow. Public files such as those in `wp-content/uploads` still download normally.
 
+## Download errors and diagnostic reports
+
+The native Windows build automatically records download diagnostics in size-limited, rotating `JSONL` files. Each task records its stages, error categories, available HTTP status codes, connection routing mode, retries and transferred bytes. Sanitized server names identify the destination; complete links, URL queries, cookie contents and personal folder paths are omitted.
+
+The failure reason appears at the top of the download window and task details, and directly in the download list. Choose **Export diagnostics** beside the error to save a report for that task, or open **Settings → General → Export diagnostics** for a general report. Choose a local file in the save dialog. Baran confirms a successful save; cancelling does not produce an error. Reports are never sent automatically. Send the saved `JSONL` file yourself when requesting support.
+
+Diagnostics start with this update and cannot reconstruct events from older versions. After installing the candidate, repeat the failed download once, then export its report. Records already removed by log rotation are also unavailable. A missing detailed error is shown explicitly instead of leaving an unexplained Failed status.
+
 ## Install or upgrade on Windows
 
 Back up your profile. Pause active transfers and quit Baran from its tray menu. On Windows 10 or 11 x64, run `Baran-Download-Manager-Native-Setup-2.2.1-x64.exe` or extract `Baran-Download-Manager-Native-Portable-2.2.1-x64.zip` and run `Baran Download Manager.exe`. Use Repair connection after moving a Portable installation. The desktop app requires .NET Framework 4.6.2 or newer and Microsoft WebView2 Evergreen.
 
-The test builds still include the Mozilla-signed Firefox extension `1.0.4`. The transfer feature requires Firefox `142.0` or later and extension `1.0.5`. The new ZIP is for Mozilla review only. Public release requires a verified Mozilla signature. Install Windows builds manually and verify them against `SHA256SUMS-Native-2.2.1.txt`. The Windows installer lacks an Authenticode publisher signature.
+The Windows packages include `Baran-Firefox-Extension-1.0.5-signed.xpi`, verified against Mozilla’s production add-on root and the submitted source. Install this extension in Firefox `142.0` or later through Baran’s Browser integration settings. Install Windows builds manually and verify them against `SHA256SUMS-Native-2.2.1.txt`. The Windows installer lacks an Authenticode publisher signature.
 
 ## Checks and limitations
 
-The desktop supports up to four simultaneous panel transfers, up to 1 TiB per file, and cleans up transfers after 90 seconds of inactivity. Tests use simulated downloads. No live WordPress or cPanel account was used. Results depend on the browser permissions and the response sent by each site.
+The desktop supports up to four simultaneous panel transfers, up to 1 TiB per file, and cleans up transfers after 90 seconds of inactivity. [Windows CI](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500183176) passed 38 unit tests and native file-transfer checks. The [Firefox 161 test](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500182893) received 2,097,408 matching bytes from each local WordPress/cPanel fixture with a single authenticated request, including a compressed response. These tests used a temporary extension and synthetic sessions. Installation of the returned signed XPI and a live WordPress or cPanel account test remain separate checks. Results depend on browser permissions and the response sent by each site.
 
 ## Source and license
 
@@ -32,7 +40,7 @@ Baran is an independently maintained fork of [Pulse Download Manager](https://gi
 <a id="fa-v2-2-1"></a>
 
 <div dir="rtl" lang="fa" align="right">
-<h2 align="right">باران دانلود منیجر <span dir="ltr"><code>2.2.1</code></span> — دانلود از وردپرس و سی‌پنل</h2>
+<h2 align="right">باران دانلود منیجر <span dir="ltr"><code>2.2.1</code></span> — دانلود از وردپرس و سی‌پنل و گزارش عیب‌یابی</h2>
 <p align="right"><a href="#en-v2-2-1" dir="ltr">English</a></p>
 <p align="right">در این نسخهٔ آزمایشی، باران می‌تواند فایل‌های پشتیبانی‌شدهٔ پیشخوان وردپرس و سی‌پنل را مستقیم از فایرفاکس بگیرد و ذخیره کند. مرورگر با همان حسابی که واردش شده‌اید یک بار فایل را درخواست می‌کند و باران پاسخ اصلی را از طریق ارتباط محلی دریافت می‌کند. در نتیجه درخواست دومی در کار نیست که به‌خاطر نبودن نشست ورود یا یک‌بارمصرف بودن لینک با خطای <span dir="ltr"><code>HTTP 400</code></span> یا <span dir="ltr"><code>HTTP 404</code></span> روبه‌رو شود.</p>
 <h3 align="right">روش دریافت فایل خروجی</h3>
@@ -42,11 +50,15 @@ Baran is an independently maintained fork of [Pulse Download Manager](https://gi
 <li align="right">اگر انتقال پس از شروع قطع شد، دوباره در پنل روی دکمهٔ دانلود کلیک کنید. اگر پاسخ اولیهٔ سایت خطا یا صفحهٔ ورود باشد، باران نمی‌تواند فایل را دریافت کند. پنجره‌های خصوصی، فرم‌های <span dir="ltr"><code>POST</code></span>، انواع فایل پشتیبانی‌نشده و مسیرهای سفارشی پنل ممکن است مشمول این روش نشوند. فایل‌های عمومی مانند فایل‌های مسیر <span dir="ltr"><code>wp-content/uploads</code></span> همچنان به روش عادی دانلود می‌شوند.</li>
 </ul>
 
+<h3 align="right">خطاهای دانلود و گزارش عیب‌یابی</h3>
+<p align="right">نسخهٔ بومی ویندوز، رویدادهای عیب‌یابی دانلود را خودکار در فایل‌های <span dir="ltr"><code>JSONL</code></span> با حجم محدود ثبت می‌کند و فایل‌های قدیمی را به‌نوبت جایگزین می‌کند. برای هر دانلود، مرحله‌های اجرا، نوع خطا، کد وضعیت HTTP در صورت دریافت پاسخ، حالت مسیریابی اتصال، تلاش‌های مجدد و بایت‌های منتقل‌شده ثبت می‌شوند. نام پالایش‌شدهٔ سرور، مقصد را مشخص می‌کند؛ لینک کامل، پارامترهای نشانی، محتوای کوکی و مسیر پوشه‌های شخصی در گزارش قرار نمی‌گیرند.</p>
+<p align="right">علت خطا در بالای پنجرهٔ دانلود و بخش جزئیات وظیفه، و مستقیماً در فهرست دانلودها نمایش داده می‌شود. برای ذخیرهٔ گزارش همان دانلود، کنار خطا گزینهٔ <strong>ذخیرهٔ گزارش عیب‌یابی</strong> را بزنید؛ برای گزارش کلی به <strong>تنظیمات ← عمومی ← ذخیرهٔ گزارش عیب‌یابی</strong> بروید. در پنجرهٔ ذخیره، یک فایل روی رایانه انتخاب کنید. باران ذخیرهٔ موفق را تأیید می‌کند و لغو پنجره خطا محسوب نمی‌شود. گزارش خودکار ارسال نمی‌شود. هنگام درخواست پشتیبانی، فایل <span dir="ltr"><code>JSONL</code></span> ذخیره‌شده را خودتان بفرستید.</p>
+<p align="right">ثبت گزارش با این به‌روزرسانی شروع می‌شود و رویدادهای نسخه‌های قبلی قابل بازسازی نیستند. پس از نصب نسخهٔ آزمایشی، دانلود ناموفق را یک بار دوباره اجرا کنید و سپس گزارش آن را ذخیره کنید. رویدادهایی که با جایگزینی فایل‌های قدیمی حذف شده‌اند نیز در دسترس نیستند. اگر جزئیات خطا موجود نباشد، این موضوع صریحاً نمایش داده می‌شود و وضعیت «ناموفق» بدون توضیح باقی نمی‌ماند.</p>
 <h3 align="right">نصب یا ارتقا در ویندوز</h3>
 <p align="right">از پروفایل خود پشتیبان بگیرید. دانلودهای فعال را متوقف کنید و از منوی باران کنار ساعت ویندوز از برنامه خارج شوید. در ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی، فایل <span dir="ltr"><code>Baran-Download-Manager-Native-Setup-2.2.1-x64.exe</code></span> را اجرا کنید یا <span dir="ltr"><code>Baran-Download-Manager-Native-Portable-2.2.1-x64.zip</code></span> را استخراج و <span dir="ltr"><code>Baran Download Manager.exe</code></span> را اجرا کنید. پس از جابه‌جایی نسخهٔ قابل‌حمل، «تعمیر اتصال» را بزنید. برنامه به ‎.NET Framework نسخهٔ ۴٫۶٫۲ یا جدیدتر و Microsoft WebView2 Evergreen نیاز دارد.</p>
-<p align="right">نسخه‌های آزمایشی همچنان افزونهٔ فایرفاکس <span dir="ltr"><code>1.0.4</code></span> با امضای موزیلا را به همراه دارند. قابلیت انتقال فایل از پنل به فایرفاکس <span dir="ltr"><code>142.0</code></span> یا جدیدتر و افزونهٔ <span dir="ltr"><code>1.0.5</code></span> نیاز دارد. فایل زیپ جدید فقط برای بررسی موزیلا تهیه شده است. انتشار عمومی به تأیید صحت امضای موزیلا نیاز دارد. فایل‌های نسخهٔ ویندوز را با <span dir="ltr"><code>SHA256SUMS-Native-2.2.1.txt</code></span> تطبیق دهید و به‌صورت دستی نصب کنید. نصب‌کنندهٔ ویندوز امضای ناشر Authenticode ندارد.</p>
+<p align="right">بسته‌های ویندوز فایل <span dir="ltr"><code>Baran-Firefox-Extension-1.0.5-signed.xpi</code></span> را به همراه دارند. امضای آن با گواهی ریشهٔ رسمی افزونه‌های موزیلا و محتوای آن با کد ارسال‌شده تطبیق داده شده است. این افزونه را در فایرفاکس <span dir="ltr"><code>142.0</code></span> یا جدیدتر از بخش «اتصال مرورگرها» در تنظیمات باران نصب کنید. فایل‌های نسخهٔ ویندوز را با <span dir="ltr"><code>SHA256SUMS-Native-2.2.1.txt</code></span> تطبیق دهید و به‌صورت دستی نصب کنید. نصب‌کنندهٔ ویندوز امضای ناشر Authenticode ندارد.</p>
 <h3 align="right">آزمون‌ها و محدودیت‌ها</h3>
-<p align="right">برنامهٔ دسکتاپ هم‌زمان تا چهار فایل را از پنل دریافت می‌کند. سقف حجم هر فایل یک تبی‌بایت است و برنامه پس از ۹۰ ثانیه بی‌فعالیتی انتقال را پاک‌سازی می‌کند. در آزمون‌ها از دانلودهای شبیه‌سازی‌شده استفاده شده است. آزمایش با حساب واقعی وردپرس یا سی‌پنل انجام نشده است. نتیجه به مجوزهای مرورگر و پاسخ هر سایت بستگی دارد.</p>
+<p align="right">برنامهٔ دسکتاپ هم‌زمان تا چهار فایل را از پنل دریافت می‌کند. سقف حجم هر فایل یک تبی‌بایت است و برنامه پس از ۹۰ ثانیه بی‌فعالیتی انتقال را پاک‌سازی می‌کند. <a href="https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500183176">آزمون ویندوز</a> شامل ۳۸ تست واحد و بررسی انتقال فایل در برنامهٔ بومی موفق بود. <a href="https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500182893">آزمون فایرفاکس ۱۶۱</a> از هر نمونهٔ محلی وردپرس و سی‌پنل ۲٬۰۹۷٬۴۰۸ بایت منطبق را با یک درخواست احرازهویت‌شده دریافت کرد. پاسخ فشرده نیز آزموده شد. این آزمون‌ها با افزونهٔ موقت و نشست‌های ساختگی انجام شدند. نصب فایل XPI امضاشدهٔ برگشتی و آزمایش با حساب واقعی وردپرس یا سی‌پنل، بررسی‌های جداگانه‌ای هستند. نتیجه به مجوزهای مرورگر و پاسخ هر سایت بستگی دارد.</p>
 <h3 align="right">کد منبع و مجوز</h3>
 <p align="right">باران انشعابی مستقل از <a href="https://github.com/TheGreatAzizi/Pulse-Download-Manager">Pulse Download Manager</a> است و با <a href="https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/LICENSE">مجوز عمومی همگانی گنو نسخهٔ ۳ یا بالاتر</a> عرضه می‌شود. نام پدیدآورندگان اصلی و مجوزهای اجزای جانبی در <a href="https://github.com/mehdiporbaba/Baran-Download-Manager">مخزن کد منبع</a> حفظ شده‌اند.</p>
 

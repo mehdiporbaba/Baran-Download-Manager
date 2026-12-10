@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 namespace Baran {
   public sealed class Core : IDisposable {
     public readonly StateStore Store;
+    public readonly Diagnostics Events;
     public readonly NativeNetwork Network;
     public readonly Links Inbox;
     public readonly Media Media;
@@ -36,7 +37,7 @@ namespace Baran {
     readonly Timer timer;
     readonly Dictionary<string, long> previous = new Dictionary<string, long>();
     readonly List<object> history = new List<object>();
-    bool dirty; long saved; int ticking; bool closed, routingChanging;
+    bool dirty; long saved,diagnosticProgressAt; int ticking; bool closed, routingChanging;
     readonly object archiveGate=new object();
     readonly CancellationTokenSource archiveStop=new CancellationTokenSource();
     Task archiveWork; long archivePoll;
@@ -45,7 +46,8 @@ namespace Baran {
     public string Runtime = "WebView2", Version = "2.2.1";
     public Core(string profile, string root, Action<object> notify, bool testing = false) {
       this.testing = testing;
-      emit = notify; Store = new StateStore(profile); Network = new NativeNetwork(Store);
+      emit = notify; Store = new StateStore(profile); Events = new Diagnostics(profile); Network = new NativeNetwork(Store, Events);
+      Events.Log("app","started","info",null,J.Obj("version",Version,"buildId",typeof(Core).Assembly.ManifestModule.ModuleVersionId.ToString("N"),"osVersion",Environment.OSVersion.Version.ToString(),"runtime",Environment.Version.ToString(),"proxyMode",J.Str(Store.Settings,"proxyMode"),"vpn",Network.Vpn.Enabled,"fusion",Network.Fusion.Enabled));
       debrid = new DebridProviders(profile, Network);
       repositoryFiles=new RepositoryFiles(Network);
       wake = new WakeScheduler(Path.Combine(root, "Baran Download Manager.exe"), testing);
@@ -78,7 +80,7 @@ namespace Baran {
       subscriptions=new SubscriptionMonitor(Store,Network,EnqueueSubscription,SubscriptionsAllowed);
       rpc=new LocalRpc(this);rpcVault=new UserSecrets(profile,"local-rpc-secret");
       if(J.Bool(Store.Settings,"rpcEnabled")){try{rpc.Start((int)J.Num(Store.Settings,"rpcPort",6800),rpcVault.Read());}catch(Exception){Toast("error","Local RPC could not start; review its settings.");}}
-      timer = new Timer(state => { if (Interlocked.Exchange(ref ticking, 1) == 0) Task.Run(async () => { try { await Tick().ConfigureAwait(false); } catch (Exception error) { Toast("error", error.Message); } finally { Interlocked.Exchange(ref ticking, 0); } }); }, null, 1000, 1000);
+      timer = new Timer(state => { if (Interlocked.Exchange(ref ticking, 1) == 0) Task.Run(async () => { try { await Tick().ConfigureAwait(false); } catch (Exception error) { Events.Error("scheduler","tick.failed",null,error); Toast("error", error.Message); } finally { Interlocked.Exchange(ref ticking, 0); } }); }, null, 1000, 1000);
       SyncWake(); SyncAutomation();
     }
     void SyncAutomation(){lock(automationGate){
@@ -150,6 +152,8 @@ namespace Baran {
     public void Patch(DownloadRecord record, Dictionary<string, object> values) {
       Dictionary<string, object> data;
       lock (gate) { data = new Dictionary<string, object>(record.Data); foreach (var item in values) data[item.Key] = item.Value; record.Metrics.Update(record.Data,data,TransferMetrics.Clock); data["updatedAt"] = J.Now(); record.Data = data; dirty = true; }
+      if(values.ContainsKey("status") || values.ContainsKey("error"))
+        Events.Log("task","state",J.Str(data,"status")=="error"?"error":"info",J.Str(data,"id"),J.Obj("state",J.Str(data,"status"),"reason",J.Str(data,"error"),"size",J.Num(data,"size"),"downloaded",J.Num(data,"downloaded"),"resumable",J.Bool(data,"resumable")));
       if (values.ContainsKey("status") || values.ContainsKey("error") || J.Now() - record.LastEmit >= 120) { record.LastEmit = J.Now(); Emit(J.Obj("type", "task:update", "task", data)); }
     }
     void Save() { lock (gate) { Store.Tasks = records.Values.Select(row => row.Data).ToList(); Store.Save(); dirty = false; saved = J.Now(); SyncWake(); } }
@@ -237,6 +241,7 @@ namespace Baran {
         data["torrent"] = meta; data["fileIndices"] = Torrents.FileIndices(J.Get(input,"fileIndices"));data["seedMinutes"]=Torrents.SeedMinutes(input,Store.Settings);data["seedRatioPercent"]=Torrents.SeedRatio(input,Store.Settings);
       }
       lock (gate) { data["order"] = records.Count == 0 ? 1 : records.Values.Max(row => J.Num(row.Data, "order")) + 1; records[id] = new DownloadRecord(data); dirty = true; }
+      Events.Log("task","created","info",id,J.Obj("url",url,"kind",kind,"connections",J.Num(data,"maxConnections"),"state","queued"));
       Emit(J.Obj("type", "task:add", "task", data)); Save(); Schedule(); return data;
     }
     static bool MediaUrlSafe(string url) { try { return MediaUrl(url); } catch { return false; } }
@@ -275,6 +280,8 @@ namespace Baran {
       }
     }
     async Task Execute(DownloadRecord row) {
+      using(Events.Scope(J.Str(row.Data,"id"))){
+      Events.Log("task","start","info",null,J.Obj("kind",J.Str(row.Data,"kind"),"url",J.Str(row.Data,"url"),"proxyMode",J.Str(Store.Settings,"proxyMode"),"vpn",Network.Vpn.Enabled,"fusion",Network.Fusion.Enabled));
       try {
         string kind = J.Str(row.Data, "kind");
         if (kind == "http") { row.Limiter.Reset(J.Num(row.Data, "speedLimit")); if(FtpTransport.IsUrl(J.Str(row.Data,"url")))await ftp.Start(row,row.Cancel.Token).ConfigureAwait(false);else await http.Start(row, row.Cancel.Token).ConfigureAwait(false); }
@@ -285,7 +292,7 @@ namespace Baran {
         else if(J.Bool(row.Data,"resumable"))Patch(row,J.Obj("status","paused","quotaHeld",true,"error","HTTP data budget reached","speed",0,"eta",0,"connections",0));
         else Patch(row,J.Obj("status","error","quotaHeld",false,"error","HTTP budget reached; server does not support safe resume. Partial file kept.","speed",0,"eta",0,"connections",0));
       } catch (OperationCanceledException) { MarkPaused(row); }
-      catch (Exception error) { if (row.Cancel.IsCancellationRequested) MarkPaused(row); else Patch(row, J.Obj("status", "error", "error", error.Message, "speed", 0, "eta", 0, "connections", 0)); }
+      catch (Exception error) { Events.Error("task","failed",null,error,J.Obj("phase","execute")); if (row.Cancel.IsCancellationRequested) MarkPaused(row); else Patch(row, J.Obj("status", "error", "error", error.Message, "speed", 0, "eta", 0, "connections", 0)); }
       finally { Network.Usage.Flush(); Save(); }
       if (J.Str(row.Data, "status") == "completed") {
         string archive=J.Str(row.Data,"archiveVerification");
@@ -293,6 +300,7 @@ namespace Baran {
         Emit(J.Obj("type", "toast", "level", uncheckedFile ? "info" : "success", "message", (uncheckedFile ? "Downloaded (verification incomplete): " : "Completed: ") + J.Str(row.Data, "name")));
         Emit(J.Obj("type","download:finished","id",J.Str(row.Data,"id"),"outcome",uncheckedFile?"unchecked":"complete"));
       }else if(J.Str(row.Data,"status")=="error")Emit(J.Obj("type","download:finished","id",J.Str(row.Data,"id"),"outcome","error"));
+      }
     }
     void MarkPaused(DownloadRecord row) {
       var update = J.Obj("status", J.Get(row.Data, "completedAt") != null && J.Num(row.Data, "size") > 0 && J.Num(row.Data, "downloaded") >= J.Num(row.Data, "size") ? "completed" : "paused", "speed", 0, "eta", 0, "connections", 0);
@@ -435,6 +443,11 @@ namespace Baran {
     }
     async Task Tick() {
       if(closed)return;
+      if(J.Now()-diagnosticProgressAt>=5000){
+        diagnosticProgressAt=J.Now();
+        lock(gate){foreach(var row in records.Values.Where(Active))
+          Events.Log("task","progress","info",J.Str(row.Data,"id"),J.Obj("state",J.Str(row.Data,"status"),"size",J.Num(row.Data,"size"),"downloaded",J.Num(row.Data,"downloaded"),"speed",J.Num(row.Data,"speed"),"connections",J.Num(row.Data,"connections")));}
+      }
       subscriptions.Tick();
       galleries.Tick();
       long sessionNow=J.Now();
@@ -488,6 +501,7 @@ namespace Baran {
         try{Save();}catch{records.Remove(id);throw;}
       }
       Emit(J.Obj("type","task:add","task",data));
+      Events.Log("browser","transfer.started","info",id,J.Obj("url",url,"size",size,"browserStream",true,"state","downloading"));
       if(RevealBrowserImport!=null)RevealBrowserImport();
       return id;
     }
@@ -513,6 +527,19 @@ namespace Baran {
       if (RevealBrowserImport != null) RevealBrowserImport();
     }
     public async Task<object> Invoke(string method, object[] args) {
+      if(new[]{"snapshot","readClipboard","browserReady"}.Contains(method))return await InvokeCore(method,args).ConfigureAwait(false);
+      string taskId=args.Length>0 && new[]{"pauseTask","cancelTask","resumeTask","retryTask","removeTask","openProgressWindow","exportDiagnostics","replaceUrl","scheduleTask","setTaskSpeedLimit","setTaskChecksum","setTaskCloseOnComplete","openTask","revealTask"}.Contains(method)?Convert.ToString(args[0]):null;
+      using(Events.Scope(taskId)){
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();
+        Events.Log("command","begin","info",taskId,J.Obj("action",method));
+        try {
+          object result=await InvokeCore(method,args).ConfigureAwait(false);
+          Events.Log("command","complete","info",taskId,J.Obj("action",method,"elapsedMs",elapsed.ElapsedMilliseconds));
+          return result;
+        }catch(Exception error){Events.Error("command","failed",taskId,error,J.Obj("action",method,"elapsedMs",elapsed.ElapsedMilliseconds));throw;}
+      }
+    }
+    async Task<object> InvokeCore(string method, object[] args) {
       Func<int, object> arg = index => index < args.Length ? args[index] : null;
       Func<int, string> str = index => Convert.ToString(arg(index)) ?? "";
       switch (method) {
@@ -825,6 +852,7 @@ namespace Baran {
       foreach (var row in values) if (row.Cancel != null) row.Cancel.Cancel();
       await Task.WhenAll(values.Where(row => row.Work != null).Select(row => row.Work)).ConfigureAwait(false);
       Save(); Inbox.Dispose(); Torrent.Dispose(); Network.Dispose(); archiveStop.Dispose();
+      Events.Log("app","stopped","info",null);Events.Dispose();
     }
     public void Dispose() { Stop().GetAwaiter().GetResult(); }
   }

@@ -29,6 +29,7 @@ import { Logo, Toggle } from './primitives'
 import { cn } from '../lib/format'
 import { proxyConfiguration } from '@shared/network-policy'
 import { ConnectedServices } from './ConnectedServices'
+import { DiagnosticsExport } from './DiagnosticsExport'
 
 type Tab = 'general' | 'speed' | 'network' | 'browsers' | 'connected' | 'appearance' | 'tools' | 'about'
 
@@ -78,6 +79,19 @@ export function SettingsModal(): React.JSX.Element {
   const chooseCookies = async (): Promise<void> => {
     const chosen = await window.pulse.chooseCookiesFile()
     if (chosen) set('cookiesFile', chosen)
+  }
+
+  const installFirefox = async (): Promise<void> => {
+    if (connectingBrowser || !window.pulse.installFirefoxExtension) return
+    setConnectingBrowser(true)
+    try {
+      await window.pulse.installFirefoxExtension()
+      pushToast('info', fa ? 'فایل امضاشده با فایرفاکس باز شد؛ برای تکمیل نصب، Add را در مرورگر تأیید کن.' : 'The signed package was opened in Firefox. Confirm Add in the browser to finish installation.')
+    } catch (error) {
+      pushToast('error', error instanceof Error ? error.message : String(error))
+    } finally {
+      setConnectingBrowser(false)
+    }
   }
 
   const installYtdlp = async (): Promise<void> => {
@@ -148,10 +162,7 @@ export function SettingsModal(): React.JSX.Element {
                   <select aria-label={fa ? 'مرورگر' : 'Browser'} className="field px-3 py-2" value={browser} onChange={e => setBrowser(e.target.value as typeof browser)}>
                     <option value="firefox">Firefox</option><option value="chrome">Chrome</option><option value="edge">Edge</option>{window.pulse.connected&&<><option value="brave">Brave</option><option value="vivaldi">Vivaldi</option><option value="opera">Opera</option></>}
                   </select>
-                  {browser === 'firefox' && <button type="button" className="btn btn-primary" disabled={connectingBrowser || !window.pulse.installFirefoxExtension || system?.platform !== 'win32'} onClick={() => {
-                    setConnectingBrowser(true)
-                    void window.pulse.installFirefoxExtension!().then(() => pushToast('info', fa ? 'فایل امضاشده با فایرفاکس باز شد؛ برای تکمیل نصب، Add را در مرورگر تأیید کن.' : 'The signed package was opened in Firefox. Confirm Add in the browser to finish installation.')).catch(error => pushToast('error', error.message)).finally(() => setConnectingBrowser(false))
-                  }}>{connectingBrowser ? <Loader2 className="animate-spin" size={14} /> : <Download size={14} />}{fa ? 'نصب و اتصال Firefox' : 'Install & connect Firefox'}</button>}
+                  {browser === 'firefox' && <button type="button" className="btn btn-primary" disabled={connectingBrowser || !window.pulse.installFirefoxExtension || system?.platform !== 'win32'} onClick={() => void installFirefox()}>{connectingBrowser ? <Loader2 className="animate-spin" size={14} /> : <Download size={14} />}{fa ? 'نصب و اتصال Firefox' : 'Install & connect Firefox'}</button>}
                   {browser !== 'firefox' && <input className="field min-w-0 flex-1 px-3 py-2" dir="ltr" aria-label="Extension ID" placeholder="Extension ID" value={extensionId} onChange={e => setExtensionId(e.target.value.trim())} />}
                   {browser !== 'firefox' && window.pulse.connected && <button type="button" className="btn btn-ghost" onClick={() => void window.pulse.connected!('openChromiumExtensionFolder').catch(error => pushToast('error', error.message))}>{fa ? 'بازکردن پوشهٔ آمادهٔ افزونه' : 'Open prepared extension folder'}</button>}
                   <button type="button" className="btn btn-primary" disabled={connectingBrowser || system?.platform !== 'win32' || (browser !== 'firefox' && !/^[a-p]{32}$/.test(extensionId))} onClick={() => {
@@ -164,16 +175,17 @@ export function SettingsModal(): React.JSX.Element {
                 {browser === 'chrome' && <p className="rounded-lg border border-line p-3 text-[11px] leading-7 text-muted">{fa ? 'نصب عمومی Chrome پس از انتشار در Chrome Web Store فعال می‌شود. امضای شخصی CRX برای کاربران عادی ویندوز کافی نیست؛ اتصال دستی بالا فعلاً مخصوص نسخهٔ توسعه است.' : 'Ordinary Chrome installation requires publication in Chrome Web Store. Self-signing a CRX is insufficient on Windows; manual connection above is currently for development builds.'}</p>}
               </Group>
               <Group title={fa ? 'سپردن دانلودهای مرورگر به باران' : 'Handle browser downloads in Baran'} hint={fa ? 'این گزینه را در پنجرهٔ خود افزونه فعال کن و اجازهٔ دانلود را بده. برای هر مرورگر جداست.' : 'Enable this in the extension popup and grant its downloads permission, separately for each browser.'}>
-                <p className="text-[12px] leading-7 text-muted">{fa ? 'لینک دانلودهای جدید HTTP و HTTPS برای بررسی به لینک‌گیر باران می‌رود. اگر برنامه در دسترس نباشد، مرورگر دانلود را ادامه می‌دهد. دانلودهای خصوصی، blob و دانلودهای افزونه‌های دیگر منتقل نمی‌شوند. سایت‌هایی که به ورود یا درخواست POST نیاز دارند ممکن است در مرورگر بهتر کار کنند؛ در این موارد گزینه را خاموش کن.' : 'New HTTP(S) downloads are staged for review in Link Grabber. If Baran is unavailable, your browser continues downloading. Private downloads, blob URLs and downloads started by other extensions are excluded. Login-dependent or POST downloads may require leaving handoff off.'}</p>
+                <p className="text-[12px] leading-7 text-muted">{fa ? 'لینک دانلودهای جدید HTTP و HTTPS برای بررسی به لینک‌گیر باران می‌رود. لینک‌های پشتیبانی‌شدهٔ وردپرس و cPanel مستقیماً با نشست همان صفحه دانلود و به باران منتقل می‌شوند؛ صفحهٔ واردشده را تا پایان دانلود باز نگه دار. اگر برنامه در دسترس نباشد، مرورگر دانلود را ادامه می‌دهد. دانلودهای خصوصی، blob، فرم‌های POST و دانلودهای افزونه‌های دیگر در این مسیر پشتیبانی نمی‌شوند.' : 'New HTTP(S) downloads are staged for review in Link Grabber. Supported WordPress and cPanel links download through the signed-in page and transfer directly to Baran; keep that tab open until the transfer finishes. If Baran is unavailable, your browser continues downloading. Private downloads, blob URLs, POST forms and downloads started by other extensions are outside this workflow.'}</p>
               </Group>
               <Group title={fa ? 'نصب سادهٔ افزونه' : 'Simple extension installation'} hint={fa ? 'نسخهٔ فروشگاهی هنوز منتشر نشده است.' : 'Store listings are not published yet.'}>
-                <button type="button" className="btn btn-primary mb-3" onClick={() => void window.pulse.openExternal('https://github.com/mehdiporbaba/Baran-Download-Manager/releases/download/firefox-v1.0.1/Baran-Firefox-Extension-1.0.1-signed.xpi')}><Download size={14} />{fa ? 'دانلود افزونهٔ فایرفاکس با امضای موزیلا' : 'Download Mozilla-signed Firefox extension'}</button>
+                {window.pulse.installFirefoxExtension && <button type="button" className="btn btn-primary mb-3" disabled={connectingBrowser || system?.platform !== 'win32'} onClick={() => void installFirefox()}>{connectingBrowser ? <Loader2 className="animate-spin" size={14} /> : <Download size={14} />}{fa ? 'نصب افزونهٔ فایرفاکس همراه باران' : 'Install bundled Firefox extension'}</button>}
                 <p className="text-[12px] leading-7 text-muted">{fa ? 'فایرفاکس به فایل XPI امضاشده توسط Mozilla نیاز دارد. نصب عمومی Chrome و Edge از فروشگاه رسمی انجام می‌شود. اتصال باران به معنی غیرفعال‌کردن افزونه‌های IDM یا FDM نیست؛ اگر تداخل دارند، افزونهٔ دانلودمنیجر دیگر را خودت خاموش کن.' : 'Firefox requires a Mozilla-signed XPI. Public Chrome/Edge installation uses their stores. Connecting Baran does not disable IDM or FDM extensions; turn the other integration off if they conflict.'}</p>
               </Group>
             </div>
           )}
           {tab === 'general' ? (
             <div className="space-y-5">
+              {window.pulse.exportDiagnostics && <Group title={fa ? 'گزارش عیب‌یابی دانلود' : 'Download diagnostics'}><DiagnosticsExport/></Group>}
               <Group title={t.settings.general.dir} hint={t.settings.general.dirHint}>
                 <div className="flex gap-1.5">
                   <input

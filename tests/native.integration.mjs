@@ -50,6 +50,7 @@ let modifiedDate='Tue, 01 Dec 2026 00:00:00 GMT';
 const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
 const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
 const requests = []
+let diagnosticSuccessId, diagnosticErrorId
 let remoteTorrentMetadata, origin, redirectReceived = [], budgetActive=0, budgetPeak=0, refusedAt=0, retriedAt=0;
 const redirectTarget=createServer((req,res)=>{redirectReceived.push(req.headers);res.writeHead(200,{'Content-Length':payload.length,'Content-Type':'application/octet-stream'});res.end(payload)})
 await new Promise(done=>redirectTarget.listen(0,'127.0.0.1',done))
@@ -941,6 +942,7 @@ try {
   const verifiedDone = await waitTask(verified.id); assert.equal(verifiedDone.checksum,digest)
   const mismatch = await invoke('addDownload', { url: `${origin}/hash-bad`, kind: 'http', fileName: 'hash-bad.bin', expectedSha256: '0'.repeat(64) })
   const failedHash = await waitTask(mismatch.id,'error'); assert.match(failedHash.error,/SHA-256 mismatch/)
+  diagnosticSuccessId = verified.id; diagnosticErrorId = mismatch.id
   await assert.rejects(stat(failedHash.filePath), { code: 'ENOENT' }); assert.deepEqual(await readFile(`${failedHash.filePath}.pulse-part`),payload)
   await invoke('pauseTask',mismatch.id); await invoke('setTaskChecksum',mismatch.id,digest); await invoke('resumeTask',mismatch.id)
   assert.equal((await waitTask(mismatch.id)).checksum,digest)
@@ -1073,6 +1075,20 @@ try {
   if (occupiedPeerPort) await new Promise(done => occupiedPeerPort.close(done))
   assert.equal(code, 0, errors.join('\n'))
 }
+const diagnosticFolder = join(profile, 'diagnostics')
+const diagnosticFiles = (await readdir(diagnosticFolder)).filter(name => /^events(?:\.[1-4])?\.jsonl$/.test(name))
+assert.ok(diagnosticFiles.length > 0 && diagnosticFiles.length <= 5)
+const diagnosticText = (await Promise.all(diagnosticFiles.map(name => readFile(join(diagnosticFolder, name), 'utf8')))).join('\n')
+const diagnosticRows = diagnosticText.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
+const successfulEvents = diagnosticRows.filter(row => row.taskId === diagnosticSuccessId)
+const failedEvents = diagnosticRows.filter(row => row.taskId === diagnosticErrorId)
+assert.ok(successfulEvents.some(row => row.component === 'http' && row.event === 'request.begin' && row.fields.requestId))
+assert.ok(successfulEvents.some(row => row.component === 'http' && row.event === 'response' && [200, 206].includes(row.fields.status)))
+assert.ok(successfulEvents.some(row => row.component === 'storage' && row.event === 'published'))
+assert.ok(failedEvents.some(row => row.event === 'failed' && row.fields.exceptions?.length > 0))
+assert.ok(failedEvents.some(row => row.event === 'state' && row.fields.state === 'error' && /SHA-256 mismatch/.test(row.fields.reason)))
+for (const sensitive of [profile, 'fixture=private', 'Bearer fixture-only', 'local-test-only', 'sig=a%2Bb']) assert.ok(!diagnosticText.includes(sensitive), 'diagnostic history excludes private request data')
+console.log('PASS native: real download phases and typed failures correlate by task with sanitized bounded JSONL')
 const restart = spawnSync(resolve('dist/native/Baran Download Manager.exe'), ['--test-driver', '--profile', profile], {
   input: JSON.stringify({ id: 'restored', method: 'linksList', args: [] }) + '\n', encoding: 'utf8', timeout: 10000
 })

@@ -97,6 +97,30 @@
       "fa": "اشتراک تورنت RSS/Atom و پوشهٔ پایش غیرتودرتو، فیلتر صریح، انتخاب صف و حذف تکرار پایدار دارند و هنگام اجرای باران در حالت مستقیمِ پشتیبانی‌شده کار می‌کنند. قواعد مقصد فقط برای دانلود مستقیم جدیدی اعمال می‌شوند که کاربر آن را انتخاب کرده باشد. خروجی بستهٔ لینک، ردیف دارای اطلاعات ورود را کنار می‌گذارد؛ خروجی تنظیمات قابل‌انتقال فقط تنظیمات معمول را با پیش‌نمایش و تأیید می‌پذیرد. هیچ‌کدام پشتیبان کامل پروفایل نیستند."
     },
     {
+      "id": "diagnostics-heading",
+      "type": "heading",
+      "en": "Download errors and diagnostic reports",
+      "fa": "خطاهای دانلود و گزارش عیب‌یابی"
+    },
+    {
+      "id": "diagnostics-log",
+      "type": "paragraph",
+      "en": "The native Windows build automatically records download diagnostics in size-limited, rotating `JSONL` files. Each task records its stages, error categories, available HTTP status codes, connection routing mode, retries and transferred bytes. Sanitized server names identify the destination; complete links, URL queries, cookie contents and personal folder paths are omitted.",
+      "fa": "نسخهٔ بومی ویندوز، رویدادهای عیب‌یابی دانلود را خودکار در فایل‌های `JSONL` با حجم محدود ثبت می‌کند و فایل‌های قدیمی را به‌نوبت جایگزین می‌کند. برای هر دانلود، مرحله‌های اجرا، نوع خطا، کد وضعیت HTTP در صورت دریافت پاسخ، حالت مسیریابی اتصال، تلاش‌های مجدد و بایت‌های منتقل‌شده ثبت می‌شوند. نام پالایش‌شدهٔ سرور، مقصد را مشخص می‌کند؛ لینک کامل، پارامترهای نشانی، محتوای کوکی و مسیر پوشه‌های شخصی در گزارش قرار نمی‌گیرند."
+    },
+    {
+      "id": "diagnostics-export",
+      "type": "paragraph",
+      "en": "The failure reason appears at the top of the download window and task details, and directly in the download list. Choose **Export diagnostics** beside the error to save a report for that task, or open **Settings → General → Export diagnostics** for a general report. Choose a local file in the save dialog. Baran confirms a successful save; cancelling does not produce an error. Reports are never sent automatically. Send the saved `JSONL` file yourself when requesting support.",
+      "fa": "علت خطا در بالای پنجرهٔ دانلود و بخش جزئیات وظیفه، و مستقیماً در فهرست دانلودها نمایش داده می‌شود. برای ذخیرهٔ گزارش همان دانلود، کنار خطا گزینهٔ **ذخیرهٔ گزارش عیب‌یابی** را بزنید؛ برای گزارش کلی به **تنظیمات ← عمومی ← ذخیرهٔ گزارش عیب‌یابی** بروید. در پنجرهٔ ذخیره، یک فایل روی رایانه انتخاب کنید. باران ذخیرهٔ موفق را تأیید می‌کند و لغو پنجره خطا محسوب نمی‌شود. گزارش خودکار ارسال نمی‌شود. هنگام درخواست پشتیبانی، فایل `JSONL` ذخیره‌شده را خودتان بفرستید."
+    },
+    {
+      "id": "diagnostics-history",
+      "type": "paragraph",
+      "en": "Diagnostics start with this update and cannot reconstruct events from older versions. After installing the candidate, repeat the failed download once, then export its report. Records already removed by log rotation are also unavailable. A missing detailed error is shown explicitly instead of leaving an unexplained Failed status.",
+      "fa": "ثبت گزارش با این به‌روزرسانی شروع می‌شود و رویدادهای نسخه‌های قبلی قابل بازسازی نیستند. پس از نصب نسخهٔ آزمایشی، دانلود ناموفق را یک بار دوباره اجرا کنید و سپس گزارش آن را ذخیره کنید. رویدادهایی که با جایگزینی فایل‌های قدیمی حذف شده‌اند نیز در دسترس نیستند. اگر جزئیات خطا موجود نباشد، این موضوع صریحاً نمایش داده می‌شود و وضعیت «ناموفق» بدون توضیح باقی نمی‌ماند."
+    },
+    {
       "id": "routes-heading",
       "type": "heading",
       "en": "Connections and torrents",
@@ -177,8 +201,8 @@
     {
       "id": "firefox",
       "type": "paragraph",
-      "en": "Baran `2.2.1` test builds still bundle the Mozilla-signed extension `1.0.4` for Firefox `142.0` or later. Choose Settings → Browser integration → Install & connect Firefox, approve the Firefox prompt and select Check connection in the extension. The new panel transfer feature requires extension `1.0.5`. Its unsigned ZIP is for Mozilla review only. [Signing record](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md).",
-      "fa": "نسخه‌های آزمایشی باران `2.2.1` هنوز افزونهٔ `1.0.4` با امضای موزیلا را برای فایرفاکس `142.0` یا جدیدتر به همراه دارند. در تنظیمات باران به «اتصال مرورگرها» بروید و «نصب و اتصال Firefox» را انتخاب کنید. درخواست فایرفاکس را تأیید کنید و در افزونه «بررسی اتصال» را بزنید. دریافت فایل از پنل مدیریت به افزونهٔ `1.0.5` نیاز دارد. فایل زیپ بدون امضای این نسخه فقط برای بررسی موزیلا تهیه شده است. [سابقهٔ امضا](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md)."
+      "en": "Baran `2.2.1` bundles the Mozilla-signed extension `1.0.5` for Firefox `142.0` or later. Choose Settings → Browser integration → Install & connect Firefox, approve the Firefox prompt and select Check connection in the extension. This version supports the panel transfer workflow below. The returned XPI matches the submitted source and its signature was verified against Mozilla’s production add-on root. [Signing record](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md).",
+      "fa": "باران `2.2.1` افزونهٔ `1.0.5` با امضای موزیلا را برای فایرفاکس `142.0` یا جدیدتر به همراه دارد. در تنظیمات باران به «اتصال مرورگرها» بروید و «نصب و اتصال Firefox» را انتخاب کنید. درخواست فایرفاکس را تأیید کنید و در افزونه «بررسی اتصال» را بزنید. این نسخه روش دریافت فایل از پنل را که در ادامه آمده است پشتیبانی می‌کند. فایل XPI برگشتی با کد ارسال‌شده مطابقت دارد و امضای آن با گواهی ریشهٔ رسمی افزونه‌های موزیلا بررسی شده است. [سابقهٔ امضا](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md)."
     },
     {
       "id": "chromium",
@@ -239,6 +263,12 @@
       "type": "paragraph",
       "en": "Implementation `3594151229bdbafba513c70f58f6fecefb070fdb` passed [native Windows CI](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939024), [source validation](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939248) and [Gitleaks](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392938923): 36 Windows unit tests, 2,247 closure assertions, 44 route-parser checks, 46 app route-policy checks and every integration group. Tests include actual yt-dlp/FFmpeg subtitles/chapters, exact-byte private swarms, HTTP/FTP, bound DNS/TCP/UDP/DHT, TLS without certificate retrieval, real mobile TLS/expiry, browser handoff, rollback and Edge accessibility. Release packages have their own versioned build and checksums.",
       "fa": "پیاده‌سازی `3594151229bdbafba513c70f58f6fecefb070fdb`، [CI بومی ویندوز](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939024)، [بررسی سورس](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392939248) و [Gitleaks](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48392938923) را گذرانده است: ۳۶ تست واحد ویندوز، ۲۲۴۷ بررسی تکمیلی، ۴۴ بررسی تجزیه‌گر مسیر، ۴۶ بررسی سیاست مسیر برنامه و همهٔ گروه‌های یکپارچه‌سازی. آزمون‌ها زیرنویس و فصل با yt-dlp/FFmpeg واقعی، تورنت خصوصی با تطبیق بایت، HTTP/FTP، DNS/TCP/UDP/DHT متصل به رابط، TLS بدون دریافت گواهی، TLS واقعی موبایل و انقضا، تحویل مرورگر، بازگشت به‌روزرسانی و دسترس‌پذیری Edge را شامل می‌شوند. بستهٔ انتشار، ساخت شماره‌دار و چک‌سام خودش را دارد."
+    },
+    {
+      "id": "panel-ci-evidence",
+      "type": "paragraph",
+      "en": "The panel transfer implementation at `a4e1d55` passed [Windows CI](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500183176), including 38 unit tests and native file checks, and a [Firefox 161 test](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500182893). Each local WordPress/cPanel fixture delivered 2,097,408 matching bytes using a single authenticated request, including a compressed response. These isolated tests used a temporary extension and synthetic sessions. Installation of the returned signed XPI and testing against the owner’s live account remain separate acceptance checks.",
+      "fa": "پیاده‌سازی دریافت فایل از پنل در `a4e1d55`، [آزمون ویندوز](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500183176) شامل ۳۸ تست واحد و بررسی فایل‌های برنامهٔ بومی، و [آزمون فایرفاکس ۱۶۱](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500182893) را گذراند. هر نمونهٔ محلی وردپرس و سی‌پنل، ۲٬۰۹۷٬۴۰۸ بایت منطبق را با یک درخواست احرازهویت‌شده تحویل داد. پاسخ فشرده نیز آزموده شد. این آزمون‌های جداگانه با افزونهٔ موقت و نشست‌های ساختگی انجام شدند. نصب فایل XPI امضاشدهٔ برگشتی و آزمایش با حساب واقعی مالک، بررسی‌های پذیرش جداگانه‌ای هستند."
     },
     {
       "id": "render-baseline",

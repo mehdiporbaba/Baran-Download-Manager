@@ -415,6 +415,8 @@ export type MainEvent =
   | { type: 'settings'; settings: Settings }
 
 export interface PulseAPI {
+  /** Native diagnostic report chosen and saved locally by the user. */
+  exportDiagnostics?(taskId?: string): Promise<{ path: string } | null>
   openProgressWindow?(id: string): Promise<void>
   setTaskSpeedLimit?(id: string, bytesPerSecond: number): Promise<void>
   setTaskChecksum?(id: string, sha256: string): Promise<void>

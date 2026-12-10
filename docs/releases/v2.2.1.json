@@ -2,8 +2,8 @@
   "schema": 1,
   "tag": "v2.2.1",
   "title": {
-    "en": "Baran Download Manager `2.2.1` — WordPress and cPanel downloads",
-    "fa": "باران دانلود منیجر `2.2.1` — دانلود از وردپرس و سی‌پنل"
+    "en": "Baran Download Manager `2.2.1` — WordPress, cPanel and download diagnostics",
+    "fa": "باران دانلود منیجر `2.2.1` — دانلود از وردپرس و سی‌پنل و گزارش عیب‌یابی"
   },
   "blocks": [
     {
@@ -37,6 +37,30 @@
       "fa": "اگر انتقال پس از شروع قطع شد، دوباره در پنل روی دکمهٔ دانلود کلیک کنید. اگر پاسخ اولیهٔ سایت خطا یا صفحهٔ ورود باشد، باران نمی‌تواند فایل را دریافت کند. پنجره‌های خصوصی، فرم‌های `POST`، انواع فایل پشتیبانی‌نشده و مسیرهای سفارشی پنل ممکن است مشمول این روش نشوند. فایل‌های عمومی مانند فایل‌های مسیر `wp-content/uploads` همچنان به روش عادی دانلود می‌شوند."
     },
     {
+      "id": "diagnostics-heading",
+      "type": "heading",
+      "en": "Download errors and diagnostic reports",
+      "fa": "خطاهای دانلود و گزارش عیب‌یابی"
+    },
+    {
+      "id": "diagnostics-log",
+      "type": "paragraph",
+      "en": "The native Windows build automatically records download diagnostics in size-limited, rotating `JSONL` files. Each task records its stages, error categories, available HTTP status codes, connection routing mode, retries and transferred bytes. Sanitized server names identify the destination; complete links, URL queries, cookie contents and personal folder paths are omitted.",
+      "fa": "نسخهٔ بومی ویندوز، رویدادهای عیب‌یابی دانلود را خودکار در فایل‌های `JSONL` با حجم محدود ثبت می‌کند و فایل‌های قدیمی را به‌نوبت جایگزین می‌کند. برای هر دانلود، مرحله‌های اجرا، نوع خطا، کد وضعیت HTTP در صورت دریافت پاسخ، حالت مسیریابی اتصال، تلاش‌های مجدد و بایت‌های منتقل‌شده ثبت می‌شوند. نام پالایش‌شدهٔ سرور، مقصد را مشخص می‌کند؛ لینک کامل، پارامترهای نشانی، محتوای کوکی و مسیر پوشه‌های شخصی در گزارش قرار نمی‌گیرند."
+    },
+    {
+      "id": "diagnostics-export",
+      "type": "paragraph",
+      "en": "The failure reason appears at the top of the download window and task details, and directly in the download list. Choose **Export diagnostics** beside the error to save a report for that task, or open **Settings → General → Export diagnostics** for a general report. Choose a local file in the save dialog. Baran confirms a successful save; cancelling does not produce an error. Reports are never sent automatically. Send the saved `JSONL` file yourself when requesting support.",
+      "fa": "علت خطا در بالای پنجرهٔ دانلود و بخش جزئیات وظیفه، و مستقیماً در فهرست دانلودها نمایش داده می‌شود. برای ذخیرهٔ گزارش همان دانلود، کنار خطا گزینهٔ **ذخیرهٔ گزارش عیب‌یابی** را بزنید؛ برای گزارش کلی به **تنظیمات ← عمومی ← ذخیرهٔ گزارش عیب‌یابی** بروید. در پنجرهٔ ذخیره، یک فایل روی رایانه انتخاب کنید. باران ذخیرهٔ موفق را تأیید می‌کند و لغو پنجره خطا محسوب نمی‌شود. گزارش خودکار ارسال نمی‌شود. هنگام درخواست پشتیبانی، فایل `JSONL` ذخیره‌شده را خودتان بفرستید."
+    },
+    {
+      "id": "diagnostics-history",
+      "type": "paragraph",
+      "en": "Diagnostics start with this update and cannot reconstruct events from older versions. After installing the candidate, repeat the failed download once, then export its report. Records already removed by log rotation are also unavailable. A missing detailed error is shown explicitly instead of leaving an unexplained Failed status.",
+      "fa": "ثبت گزارش با این به‌روزرسانی شروع می‌شود و رویدادهای نسخه‌های قبلی قابل بازسازی نیستند. پس از نصب نسخهٔ آزمایشی، دانلود ناموفق را یک بار دوباره اجرا کنید و سپس گزارش آن را ذخیره کنید. رویدادهایی که با جایگزینی فایل‌های قدیمی حذف شده‌اند نیز در دسترس نیستند. اگر جزئیات خطا موجود نباشد، این موضوع صریحاً نمایش داده می‌شود و وضعیت «ناموفق» بدون توضیح باقی نمی‌ماند."
+    },
+    {
       "id": "upgrade",
       "type": "heading",
       "en": "Install or upgrade on Windows",
@@ -51,8 +75,8 @@
     {
       "id": "signing",
       "type": "paragraph",
-      "en": "The test builds still include the Mozilla-signed Firefox extension `1.0.4`. The transfer feature requires Firefox `142.0` or later and extension `1.0.5`. The new ZIP is for Mozilla review only. Public release requires a verified Mozilla signature. Install Windows builds manually and verify them against `SHA256SUMS-Native-2.2.1.txt`. The Windows installer lacks an Authenticode publisher signature.",
-      "fa": "نسخه‌های آزمایشی همچنان افزونهٔ فایرفاکس `1.0.4` با امضای موزیلا را به همراه دارند. قابلیت انتقال فایل از پنل به فایرفاکس `142.0` یا جدیدتر و افزونهٔ `1.0.5` نیاز دارد. فایل زیپ جدید فقط برای بررسی موزیلا تهیه شده است. انتشار عمومی به تأیید صحت امضای موزیلا نیاز دارد. فایل‌های نسخهٔ ویندوز را با `SHA256SUMS-Native-2.2.1.txt` تطبیق دهید و به‌صورت دستی نصب کنید. نصب‌کنندهٔ ویندوز امضای ناشر Authenticode ندارد."
+      "en": "The Windows packages include `Baran-Firefox-Extension-1.0.5-signed.xpi`, verified against Mozilla’s production add-on root and the submitted source. Install this extension in Firefox `142.0` or later through Baran’s Browser integration settings. Install Windows builds manually and verify them against `SHA256SUMS-Native-2.2.1.txt`. The Windows installer lacks an Authenticode publisher signature.",
+      "fa": "بسته‌های ویندوز فایل `Baran-Firefox-Extension-1.0.5-signed.xpi` را به همراه دارند. امضای آن با گواهی ریشهٔ رسمی افزونه‌های موزیلا و محتوای آن با کد ارسال‌شده تطبیق داده شده است. این افزونه را در فایرفاکس `142.0` یا جدیدتر از بخش «اتصال مرورگرها» در تنظیمات باران نصب کنید. فایل‌های نسخهٔ ویندوز را با `SHA256SUMS-Native-2.2.1.txt` تطبیق دهید و به‌صورت دستی نصب کنید. نصب‌کنندهٔ ویندوز امضای ناشر Authenticode ندارد."
     },
     {
       "id": "validation",
@@ -63,8 +87,8 @@
     {
       "id": "tests",
       "type": "paragraph",
-      "en": "The desktop supports up to four simultaneous panel transfers, up to 1 TiB per file, and cleans up transfers after 90 seconds of inactivity. Tests use simulated downloads. No live WordPress or cPanel account was used. Results depend on the browser permissions and the response sent by each site.",
-      "fa": "برنامهٔ دسکتاپ هم‌زمان تا چهار فایل را از پنل دریافت می‌کند. سقف حجم هر فایل یک تبی‌بایت است و برنامه پس از ۹۰ ثانیه بی‌فعالیتی انتقال را پاک‌سازی می‌کند. در آزمون‌ها از دانلودهای شبیه‌سازی‌شده استفاده شده است. آزمایش با حساب واقعی وردپرس یا سی‌پنل انجام نشده است. نتیجه به مجوزهای مرورگر و پاسخ هر سایت بستگی دارد."
+      "en": "The desktop supports up to four simultaneous panel transfers, up to 1 TiB per file, and cleans up transfers after 90 seconds of inactivity. [Windows CI](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500183176) passed 38 unit tests and native file-transfer checks. The [Firefox 161 test](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500182893) received 2,097,408 matching bytes from each local WordPress/cPanel fixture with a single authenticated request, including a compressed response. These tests used a temporary extension and synthetic sessions. Installation of the returned signed XPI and a live WordPress or cPanel account test remain separate checks. Results depend on browser permissions and the response sent by each site.",
+      "fa": "برنامهٔ دسکتاپ هم‌زمان تا چهار فایل را از پنل دریافت می‌کند. سقف حجم هر فایل یک تبی‌بایت است و برنامه پس از ۹۰ ثانیه بی‌فعالیتی انتقال را پاک‌سازی می‌کند. [آزمون ویندوز](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500183176) شامل ۳۸ تست واحد و بررسی انتقال فایل در برنامهٔ بومی موفق بود. [آزمون فایرفاکس ۱۶۱](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500182893) از هر نمونهٔ محلی وردپرس و سی‌پنل ۲٬۰۹۷٬۴۰۸ بایت منطبق را با یک درخواست احرازهویت‌شده دریافت کرد. پاسخ فشرده نیز آزموده شد. این آزمون‌ها با افزونهٔ موقت و نشست‌های ساختگی انجام شدند. نصب فایل XPI امضاشدهٔ برگشتی و آزمایش با حساب واقعی وردپرس یا سی‌پنل، بررسی‌های جداگانه‌ای هستند. نتیجه به مجوزهای مرورگر و پاسخ هر سایت بستگی دارد."
     },
     {
       "id": "license",

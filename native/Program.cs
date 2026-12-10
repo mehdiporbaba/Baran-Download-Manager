@@ -242,6 +242,16 @@ namespace Baran {
             case "applySettings": ApplySettings(); break;
             case "windowControl": if (first == "close") Close(); else if (first == "hide") Hide(); else if (first == "minimize") WindowState = FormWindowState.Minimized; else if (first == "maximize") WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; break;
             case "readClipboard": value = Clipboard.ContainsText() ? Clipboard.GetText() : ""; break;
+            case "exportDiagnostics": {
+              using(var dialog=new SaveFileDialog{Title="Export diagnostics / خروجی گزارش عیب‌یابی",Filter="Diagnostic log|*.jsonl",DefaultExt="jsonl",AddExtension=true,OverwritePrompt=true,FileName="Baran-diagnostics-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".jsonl"}){
+                if(dialog.ShowDialog(this)==DialogResult.OK){
+                  string selected=dialog.FileName;
+                  await Task.Run(()=>core.Events.Export(selected,core.Version,core.Store.Settings,first));
+                  value=J.Obj("path",selected);
+                }
+              }
+              break;
+            }
             case "chooseDir": using (var dialog = new FolderBrowserDialog { SelectedPath = first, Description = "Choose download folder" }) { if (dialog.ShowDialog(this) == DialogResult.OK) value = dialog.SelectedPath; } break;
             case "chooseTorrentFile": case "chooseCookiesFile": using (var dialog = new OpenFileDialog { Filter = method == "chooseTorrentFile" ? "Torrent files|*.torrent" : "Cookies text|*.txt|All files|*.*" }) {
               if (dialog.ShowDialog(this) == DialogResult.OK) value = dialog.FileName;

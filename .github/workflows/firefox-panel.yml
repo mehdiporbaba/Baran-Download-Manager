@@ -4,11 +4,24 @@ on:
     paths:
       - 'browser-extension/**'
       - 'tests/firefox-panel.py'
+      - 'tests/firefox-signed.py'
       - '.github/workflows/firefox-panel.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  signed-installation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the signed extension with normal Firefox signature enforcement
+        run: python3 tests/firefox-signed.py browser-extension/signed/Baran-Firefox-Extension-1.0.5-signed.xpi --report firefox-signed-installation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baran-firefox-1.0.5-installed-acceptance
+          path: firefox-signed-installation.json
+          if-no-files-found: error
   original-response:
     runs-on: ubuntu-latest
     timeout-minutes: 5

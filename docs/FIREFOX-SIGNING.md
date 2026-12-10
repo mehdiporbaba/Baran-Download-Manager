@@ -1,32 +1,43 @@
-# Firefox installation: actual Mozilla signing
+# Firefox installation and Mozilla signing
 
-## Unsigned 1.0.5 candidate for Baran 2.2.1
+## Signed 1.0.5 for Baran 2.2.1
 
-The Windows test builds still carry the verified 1.0.4 XPI. Version 1.0.5 uses the signed-in tab to request supported same-origin WordPress and cPanel attachments. When automatic capture is enabled, Firefox sends the original response in chunks to the local desktop app. Review [the privacy notice](../browser-extension/PRIVACY.md) before submitting.
+On 2026-12-10 the project owner supplied Mozilla’s signed extension `1.0.5`. Baran `2.2.1` bundles the original 53,444-byte [`Baran-Firefox-Extension-1.0.5-signed.xpi`](../browser-extension/signed/Baran-Firefox-Extension-1.0.5-signed.xpi). Its SHA-256 is `4269e78adced6427ed478064c8ac1789fbe1ad195da8971852768c8295606e61`. It requires Firefox `142.0` or later. In Baran, open Settings → Browser integration → Install & connect Firefox, approve the Firefox installation prompt, then use Check connection in the extension.
 
-Run these commands from the candidate checkout with Node.js 24 and Python 3. They prepare and lint the unsigned ZIP locally. They do not submit it.
+The returned package matches the submitted source at `a4e1d55`. All six source assets match byte for byte and the manifest matches semantically, giving seven checked files. The verifier checked complete SHA-256 JAR coverage and the detached PKCS7 signature against Mozilla’s pinned production add-on root for `baran-download-manager@mehdiporbaba`. The authenticated JAR also covers the COSE bytes. Independent COSE verification and installation acceptance of this returned XPI remain separate checks. The [machine-readable record](../browser-extension/signed/release.json) contains the package and certificate digests.
+
+Version `1.0.5` uses the signed-in tab to request supported same-origin WordPress and cPanel exports. With capture enabled, it sends file contents to the local desktop app in bounded chunks and keeps the login cookies in Firefox. Keep the tab open during transfer. Read the [privacy notice](../browser-extension/PRIVACY.md) for scope. [Windows CI](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500183176) and the [Firefox 161 test](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500182893) passed before signing. These tests use isolated local fixtures and a temporary extension. They do not establish live-account behavior or acceptance of the returned signature by installed Firefox.
+
+<div dir="rtl" lang="fa" align="right">
+<h2>افزونهٔ امضاشدهٔ ۱٫۰٫۵ برای باران ۲٫۲٫۱</h2>
+<p>مالک پروژه در ۱۰ دسامبر ۲۰۲۶ افزونهٔ نسخهٔ ۱٫۰٫۵ با امضای موزیلا را تحویل داد. باران ۲٫۲٫۱ همان فایل ۵۳٬۴۴۴ بایتی را بدون تغییر با نام <a href="../browser-extension/signed/Baran-Firefox-Extension-1.0.5-signed.xpi"><span dir="ltr">Baran-Firefox-Extension-1.0.5-signed.xpi</span></a> همراه دارد. هش <span dir="ltr">SHA-256</span> آن برابر با <span dir="ltr">4269e78adced6427ed478064c8ac1789fbe1ad195da8971852768c8295606e61</span> است. افزونه به فایرفاکس ۱۴۲ یا جدیدتر نیاز دارد. در تنظیمات باران بخش «اتصال مرورگرها» را باز کنید و «نصب و اتصال Firefox» را بزنید. درخواست نصب فایرفاکس را تأیید کنید و سپس در افزونه «بررسی اتصال» را انتخاب کنید.</p>
+<p>بستهٔ برگشتی با کد ارسال‌شده در <span dir="ltr">a4e1d55</span> مطابقت دارد. شش فایل منبع بایت‌به‌بایت یکسان‌اند و محتوای مانیفست پس از خواندن با نسخهٔ ارسالی برابر است؛ در مجموع هفت فایل بررسی شدند. ابزار بررسی، پوشش کامل هش‌های <span dir="ltr">SHA-256</span> در مانیفست <span dir="ltr">JAR</span> و امضای جداشدهٔ <span dir="ltr">PKCS7</span> را با گواهی ریشهٔ رسمی افزونه‌های موزیلا برای شناسهٔ <span dir="ltr">baran-download-manager@mehdiporbaba</span> تأیید کرد. امضای معتبر JAR، بایت‌های COSE را نیز پوشش می‌دهد. بررسی مستقل امضای COSE و پذیرش نصب این فایل برگشتی، بررسی‌های جداگانه‌ای هستند. <a href="../browser-extension/signed/release.json">گزارش قابل‌خواندن برای ماشین</a> هش بسته و گواهی‌ها را ثبت کرده است.</p>
+<p>نسخهٔ ۱٫۰٫۵ خروجی‌های پشتیبانی‌شدهٔ وردپرس و سی‌پنل را از همان مبدأ در تب واردشده به حساب درخواست می‌کند. با فعال بودن دریافت دانلود، محتوای فایل در قطعه‌های محدود به برنامهٔ محلی فرستاده می‌شود و کوکی‌های ورود در فایرفاکس می‌مانند. تا پایان انتقال، تب را باز نگه دارید. دامنهٔ پشتیبانی در <a href="../browser-extension/PRIVACY.md">توضیحات حریم خصوصی</a> آمده است. <a href="https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500183176">آزمون ویندوز</a> و <a href="https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48500182893">آزمون فایرفاکس ۱۶۱</a> پیش از امضا موفق بودند. این آزمون‌ها از نمونه‌های محلی جداگانه و افزونهٔ موقت استفاده می‌کنند و عملکرد با حساب واقعی یا پذیرش امضای برگشتی توسط فایرفاکس نصب‌شده را اثبات نمی‌کنند.</p>
+</div>
+
+## Reproducing source and verification
+
+Developers can reproduce the submitted source ZIP from the matching checkout using Node.js 24 and Python 3. This ZIP remains an unsigned source artifact for review. Users install the signed XPI above.
 
 ```sh
 python3 scripts/package-firefox-submission.py
 npx --yes web-ext@10.5.0 lint --source-dir dist/firefox-submission --warnings-as-errors
 ```
 
-The submission file is `dist/Baran-Firefox-Extension-1.0.5-for-Mozilla.zip`. The native CI artifact `baran-firefox-1.0.5-unsigned-submission` contains this same ZIP. Extract the outer CI archive first. Submit the inner ZIP as a new self-distributed version of the existing Baran add-on. Keep the submitted source commit for verification.
-
-After Mozilla returns an XPI, run this check from that same commit with OpenSSL 3 installed. Replace `returned.xpi` with the actual path.
+The output is `dist/Baran-Firefox-Extension-1.0.5-for-Mozilla.zip`. Native CI preserves the same source ZIP as `baran-firefox-1.0.5-unsigned-submission`. It does not submit the package. Verify the signed package against that source with OpenSSL 3 installed.
 
 ```sh
 node scripts/prepare-firefox.cjs
-python3 scripts/verify-firefox-signed.py returned.xpi --source-dir dist/firefox-submission --version 1.0.5
+python3 scripts/verify-firefox-signed.py browser-extension/signed/Baran-Firefox-Extension-1.0.5-signed.xpi --source-dir dist/firefox-submission --version 1.0.5
 ```
 
-Keep the returned XPI intact. Public release requires the verified signed package, matching native and CI package pins, and an explicit release request on main. Update the candidate documentation when those pins change.
+Keep the signed package intact. A later source change requires a new extension version and its corresponding Mozilla-signed XPI. Match the filename and digest in native installation, packaging and CI before publication.
 
 <div dir="rtl" lang="fa" align="right">
-<h2>نسخهٔ آزمایشی ۱٫۰٫۵ بدون امضا برای باران ۲٫۲٫۱</h2>
-<p>بسته‌های آزمایشی ویندوز همچنان فایل تأییدشدهٔ نسخهٔ ۱٫۰٫۴ را به همراه دارند. نسخهٔ ۱٫۰٫۵ فایل‌های پیوست پشتیبانی‌شدهٔ وردپرس و سی‌پنل را از همان مبدأ در تب واردشده به حساب درخواست می‌کند. اگر دریافت خودکار دانلودها فعال باشد، فایرفاکس پاسخ اصلی سایت را به‌تدریج به برنامهٔ محلی می‌فرستد. پیش از ارسال، <a href="../browser-extension/PRIVACY.md">توضیحات حریم خصوصی</a> را بخوانید.</p>
-<p>دو دستور اول را با <span dir="ltr">Node.js 24</span> و پایتون ۳ از ریشهٔ همین نسخهٔ مخزن اجرا کنید. این کار زیپ بدون امضا را روی رایانهٔ خودتان می‌سازد و بررسی می‌کند. چیزی برای موزیلا ارسال نمی‌شود. فایل آمادهٔ ارسال <span dir="ltr">dist/Baran-Firefox-Extension-1.0.5-for-Mozilla.zip</span> است. اگر از خروجی <span dir="ltr">baran-firefox-1.0.5-unsigned-submission</span> در گیت‌هاب استفاده می‌کنید، ابتدا بایگانی بیرونی را استخراج کنید. زیپ داخل آن را به‌عنوان نسخهٔ جدید همان افزونهٔ باران برای توزیع مستقل به موزیلا بدهید. شناسهٔ کامیت کد ارسالی را برای بررسی امضا نگه دارید.</p>
-<p>پس از دریافت فایل امضاشده از موزیلا، دو دستور بعدی را با <span dir="ltr">OpenSSL 3</span> در همان کامیت اجرا کنید و مسیر واقعی فایل را به‌جای <span dir="ltr">returned.xpi</span> قرار دهید. فایل برگشتی را تغییر ندهید. انتشار عمومی به بستهٔ امضاشده و تأییدشده، تطابق نام و هش بسته در برنامه و فرایند ساخت و درخواست صریح انتشار در شاخهٔ اصلی نیاز دارد. هنگام به‌روزرسانی نام و هش بسته، مستندات نسخهٔ آزمایشی را هم به‌روز کنید.</p>
+<h2>بازسازی سورس و بررسی امضا</h2>
+<p>توسعه‌دهندگان می‌توانند با <span dir="ltr">Node.js 24</span> و پایتون ۳، فایل زیپ سورس ارسال‌شده را از همان نسخهٔ کد بازسازی کنند. این زیپ، خروجی بدون امضای کد برای بازبینی است. کاربران فایل XPI امضاشدهٔ بالا را نصب می‌کنند.</p>
+<p>دو دستور اول، فایل <span dir="ltr">dist/Baran-Firefox-Extension-1.0.5-for-Mozilla.zip</span> را تولید و بررسی می‌کنند. فرایند ساخت بومی، همین زیپ سورس را با نام <span dir="ltr">baran-firefox-1.0.5-unsigned-submission</span> نگه می‌دارد. بسته برای موزیلا ارسال نمی‌شود. پس از نصب <span dir="ltr">OpenSSL 3</span>، با دو دستور بعدی فایل امضاشده را با این سورس تطبیق دهید.</p>
+<p>فایل امضاشده را دست‌نخورده نگه دارید. تغییر بعدی کد به شماره نسخهٔ جدید افزونه و فایل XPI با امضای موزیلای همان نسخه نیاز دارد. پیش از انتشار، نام فایل و هش آن را در نصب افزونه، بسته‌بندی و فرایند ساخت هماهنگ کنید.</p>
 </div>
 
 ## Signed 1.0.4 for Baran 2.2.0
