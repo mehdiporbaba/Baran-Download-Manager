@@ -32,6 +32,7 @@ def host(folder):
     while prefix := sys.stdin.buffer.read(4):
         raw = sys.stdin.buffer.read(struct.unpack("<I", prefix)[0])
         message = json.loads(raw)
+        print("Frame", len(raw), file=sys.stderr, flush=True)
         assert b"only-in-firefox" not in raw
         action = message["action"]
         if action == "panelStart":
@@ -54,6 +55,11 @@ def host(folder):
 
 
 class Site(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        print("TEST EVENT", self.rfile.read(int(self.headers["Content-Length"]))[:1000], flush=True)
+        self.send_response(200)
+        self.end_headers()
+
     def do_GET(self):
         if self.path == "/":
             self.send_response(200)
@@ -95,14 +101,37 @@ def exercise(folder, server, base):
     manifest["permissions"].extend(["webRequest", "webRequestBlocking", "downloads"])
     manifest["optional_permissions"] = ["cookies"]
     manifest["host_permissions"] = manifest.pop("optional_host_permissions")
-    manifest["background"]["scripts"].append("enable.js")
+    manifest["background"]["scripts"].insert(0, "enable.js")
     package = folder / "fixture.xpi"
     with zipfile.ZipFile(package, "w") as out:
         for entry in source.iterdir():
-            if entry.name != "manifest.json":
+            if entry.name not in ("manifest.json","background.js"):
                 out.write(entry, entry.name)
         out.writestr("manifest.json", json.dumps(manifest))
-        out.writestr("enable.js", "browser.storage.local.set({captureDownloads:true})")
+        harness = """
+        function trace(...args) {
+          fetch("http://127.0.0.1:PORT/trace", {method:"POST", body:JSON.stringify(args)}).catch(console.error)
+        }
+        browser.storage.local.set({captureDownloads:true}).then(async () => {
+          trace("capture enabled", await browser.permissions.getAll(),
+              browser.webRequest.onHeadersReceived.hasListener(captureAttachment))
+        }).catch(e=>trace(e.message))
+        browser.webRequest.onHeadersReceived.addListener(d=>{
+          trace("navigation", d.type, d.tabId, d.method, d.statusCode, d.incognito)
+        },{urls:["http://127.0.0.1/*"],types:["main_frame"]})
+        """.replace("PORT",str(server.server_port))
+        out.writestr("enable.js", harness)
+        code = (source / "background.js").read_text()
+        code = code.replace("async function captureAttachment(details) {",
+          "async function captureAttachment(details) { trace('capture',details.requestId,isDownloadResponse(details));")
+        code = code.replace("async function streamPanel(details) {",
+          "async function streamPanel(details) { trace('stream', details.requestId);")
+        code = code.replace("port.onDisconnect.addListener(fail)",
+          "port.onDisconnect.addListener(() => {trace('port closed',port.error?.message);fail()})")
+        code = code.replace("filter.onerror = () => finish(false)",
+          "filter.onerror = () => {trace('filter error',filter.error);finish(false)}")
+        code = code.replace("try { filter?.disconnect()", "trace('failed to connect'); try { filter?.disconnect()")
+        out.writestr("background.js",code)
     native = folder / ".mozilla/native-messaging-hosts"
     native.mkdir(parents=True, exist_ok=True)
     script = folder / "bridge"
@@ -121,7 +150,7 @@ def exercise(folder, server, base):
         time.sleep(.1)
     session = webdriver(base + "/session", "POST", {"capabilities": {"alwaysMatch": {
         "browserName": "firefox", "moz:firefoxOptions": {"args": ["-headless"],
-            "prefs": {"browser.download.folderList": 2, "browser.download.dir": str(folder / "downloads")}}
+            "prefs": {"devtools.console.stdout.content": True, "browser.download.folderList": 2, "browser.download.dir": str(folder / "downloads")}}
     }}})
     print("Firefox", session["capabilities"]["browserVersion"], flush=True)
     endpoint = base + "/session/" + session["sessionId"]
@@ -138,6 +167,7 @@ def exercise(folder, server, base):
                     break
                 time.sleep(.1)
             assert server.attempts == 1, server.attempts
+            print("Transfer markers", [p.name for p in folder.iterdir()], flush=True)
             assert (folder / "done").exists(), "Did not receive the complete original response"
             assert (folder / "received").read_bytes() == DATA
             for _ in range(40):

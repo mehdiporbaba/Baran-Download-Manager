@@ -82,11 +82,11 @@ namespace Baran {
               }
             }
           }
-        } catch {
-          // Back off on pipe errors only. A successful chunk immediately
-          // releases the pipe for the next frame or an unrelated command.
-          if (!stop.IsCancellationRequested) await Task.Delay(250).ConfigureAwait(false);
-        }
+          // A successful chunk immediately releases the pipe for the next frame.
+          continue;
+        } catch { }
+        // Keep the recovery delay outside catch for the .NET Framework compiler.
+        if (!stop.IsCancellationRequested) await Task.Delay(250).ConfigureAwait(false);
       }
     }
     public void Dispose() { stop.Cancel(); if (pipe != null) pipe.Dispose(); transfers.Dispose(); }
