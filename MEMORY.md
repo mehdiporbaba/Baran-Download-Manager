@@ -1,5 +1,13 @@
 # Baran project memory
 
+## Owner retry: Firefox direct versus Baran system proxy (2026-12-10)
+
+The next owner report matches the exact delivered 2.2.2 build and includes both older and current-session events. In the new session the ranged probe times out, the ordinary-GET recovery actually executes, and that request also times out. Both attempts use the same local HTTP system-proxy endpoint; approximately 60 seconds pass with no HTTP response and zero bytes. Timeout classification is correct and no log events are dropped. Therefore 2.2.2's recovery did not resolve this particular CDN transfer; rejection of Range alone is not a sufficient explanation.
+
+The owner then explicitly confirmed Firefox is set to **No proxy**, while the native report shows **system proxy**. The next controlled step is to align Baran itself with Firefox: Settings → Network & proxy → Web connection routing → Direct connection, Save, then Resume the existing failed CDN task. The source UI confirms these labels and that changes apply to new requests. This does not yet prove the direct native transfer succeeds; record the owner's result. WordPress fresh-click success remains confirmed. Do not infer a proxy protocol from its port or change global Windows settings. Keep original reports, endpoint details and owner identifiers outside Git.
+
+Read-only review also found that the native HTTP path reduces the Windows system-proxy object to a single URI/FixedProxy, losing automatic proxy-chain behavior; this is not established as the cause here. Existing native proxy fixtures use HTTP destinations, so they do not prove native HTTPS-over-HTTP CONNECT coverage; aria2/mobile TLS tests cover different paths. No new runtime patch, version bump or installer was made in this intake. The current runtime remains the tested 2.2.2 below, PR #6 is still unmerged, and public latest remains 2.2.0.
+
 ## Delivered 2.2.2 probe recovery and owner feedback (2026-12-10)
 
 The owner's two task exports match the exact delivered 2.2.1 assembly build. They show an approximately 30-second header timeout on a ranged HTTP probe and HTTP 400 HTML on another resumed URL-only task. Both used a resolved Windows system proxy, with VPN/fusion disabled; no events were dropped. These facts identify the failed stages, not the underlying proxy/site cause. The owner subsequently confirmed that a fresh WordPress click downloads successfully in the installed 2.2.1 build. The URL-only Resume failure is therefore not evidence of failure of that fresh-click path. Keep the owner reports, identities, private paths and URL hashes outside Git.
