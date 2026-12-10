@@ -4,7 +4,7 @@ import { deflateRawSync } from 'node:zlib'
 import { createServer, get } from 'node:http'
 import { spawn, spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile, stat } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import WebTorrent from 'webtorrent'
 import { Server as TrackerServer } from 'bittorrent-tracker'
@@ -282,7 +282,7 @@ try {
   async function sendBrowser(message) {
   const host = spawn(hostPath, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, BARAN_NATIVE_TEST_PIPE: nativePipeName } })
   const hostBytes = []; host.stdout.on('data', bytes => hostBytes.push(bytes))
-  const hostDone = new Promise(done => host.once('exit', done))
+  const hostDone = new Promise(done => host.once('close', done))
   const nativeMessage = Buffer.from(JSON.stringify(message))
   const nativeHeader = Buffer.alloc(4); nativeHeader.writeUInt32LE(nativeMessage.length); host.stdin.end(Buffer.concat([nativeHeader, nativeMessage]))
   assert.equal(await hostDone, 0)
@@ -290,6 +290,7 @@ try {
   return JSON.parse(reply.subarray(4).toString())
   }
   const ping = await sendBrowser({ action: 'ping' }); assert.equal(ping.ok, true); assert.equal(ping.downloadPrompt, true)
+  assert.equal(ping.panelTransfer, true)
   const verificationUrl = 'https://search.google.com/u/2/search-console/verification-download?resource_id=https%3A%2F%2Fexample.com%2F';
   const beforeVerification = (await invoke('linksList')).length;
   const verificationReply = await sendBrowser({ action: 'import', intent: 'download', urls: [verificationUrl] });
@@ -345,6 +346,98 @@ try {
   assert.ok(requests.some(req => req.range === 'bytes=65536-131071'))
   assert.ok(requests.some(req => req.range === `bytes=163840-${payload.length - 1}`))
   console.log('PASS native: expired links preserve data; wrong files and missing Range rejected; refreshed multi-segment download completes byte-for-byte')
+  // Any attempt to fetch the authenticated URLs again will open a TCP connection,
+  // even if the client rejects the local endpoint before a TLS handshake.
+  let replayAttempts = 0
+  const panelServer = createTcpServer(socket => { replayAttempts++; socket.destroy() })
+  await new Promise(done => panelServer.listen(0, '127.0.0.1', done))
+  try {
+    const panelOrigin = 'https://127.0.0.1:' + panelServer.address().port
+    const wordpress = panelOrigin + '/wp-admin/admin-post.php?action=export&_wpnonce=fixture'
+    const cpanel = panelOrigin + '/cpsess1234567890/frontend/theme/filemanager/download?file=backup.bin'
+    const priorInbox = (await invoke('linksList')).length
+    const priorPrompts = browserPrompts.length
+    const panelStart = (fileName, size, options = {}) => sendBrowser({
+      action: 'panelStart', url: wordpress, fileName, size, contentType: 'application/octet-stream', ...options
+    })
+    async function beginPanel(fileName, size, options) {
+      const response = await panelStart(fileName, size, options)
+      assert.equal(response.ok, true, response.error)
+      assert.ok(typeof response.token === 'string' && response.token.length > 0)
+      assert.equal(response.offset, 0)
+      return response.token
+    }
+    const panelChunk = (token, offset, bytes) => sendBrowser({ action: 'panelChunk', token, offset, data: bytes.toString('base64') })
+    const panelEnd = (token, offset) => sendBrowser({ action: 'panelEnd', token, offset })
+    const checkUnpublished = fileName => assert.rejects(stat(join(downloads, fileName)), { code: 'ENOENT' })
+    const report = Buffer.from('id,result\r\n1,success\r\n')
+    for (const { fileName, bytes, size, options } of [
+      { fileName: 'browser-report.csv', bytes: report, size: report.length, options: { contentType: 'text/csv' } },
+      { fileName: 'browser-backup.bin', bytes: payload, size: -1, options: { url: cpanel } }
+    ]) {
+      const token = await beginPanel(fileName, size, options)
+      const live = (await invoke('snapshot')).tasks.find(task => task.fileName === fileName)
+      assert.equal(live.status, 'downloading')
+      assert.equal(live.resumable, false)
+      assert.equal(new URL(live.url).href, panelOrigin + '/')
+      for (let offset = 0; offset < bytes.length; offset += 96 * 1024) {
+        const block = bytes.subarray(offset, offset + 96 * 1024)
+        const receipt = await panelChunk(token, offset, block)
+        assert.equal(receipt.ok, true, receipt.error)
+        assert.equal(receipt.offset, offset + block.length)
+      }
+      await checkUnpublished(fileName)
+      const end = await panelEnd(token, bytes.length)
+      assert.equal(end.ok, true, end.error)
+      assert.equal(end.complete, true)
+      assert.equal(end.offset, bytes.length)
+      assert.equal((await panelEnd(token, bytes.length)).ok, false, 'completed token must not be reusable')
+      const matches = (await invoke('snapshot')).tasks.filter(task => task.fileName === fileName)
+      assert.equal(matches.length, 1)
+      const [task] = matches
+      assert.equal(task.id, live.id)
+      assert.equal(task.status, 'completed')
+      assert.equal(task.size, bytes.length)
+      assert.equal(task.downloaded, bytes.length)
+      assert.equal(new URL(task.url).href, panelOrigin + '/')
+      assert.deepEqual(await readFile(task.filePath), bytes)
+    }
+    const badStarts = [
+      { url: panelOrigin + '/wp-content/uploads/public.bin' },
+      { contentType: 'text/html; charset=utf-8' },
+      { finalUrl: 'https://other.example/wp-admin/admin-post.php?action=export' }
+    ]
+    for (const [index, options] of badStarts.entries()) {
+      const name = 'browser-rejected-' + index + '.bin'
+      assert.equal((await panelStart(name, report.length, options)).ok, false)
+      await checkUnpublished(name)
+    }
+    for (const { failure, size = -1, offset = 0, bytes = report, rejectChunk = false } of [
+      { failure: 'truncated', size: report.length + 1 },
+      { failure: 'aborted', size: report.length },
+      { failure: 'out-of-order', offset: 1, rejectChunk: true },
+      { failure: 'oversize', bytes: payload.subarray(0, 96 * 1024 + 1), rejectChunk: true },
+      { failure: 'disguised-html', bytes: Buffer.from('<!DOCTYPE html><html><body>Log in</body></html>'), rejectChunk: true }
+    ]) {
+      const name = 'browser-' + failure + '.bin'
+      const token = await beginPanel(name, size)
+      assert.equal((await panelChunk(token, offset, bytes)).ok, !rejectChunk, failure)
+      if (failure === 'aborted') assert.equal((await sendBrowser({ action: 'panelAbort', token })).ok, true)
+      assert.equal((await panelEnd(token, bytes.length)).ok, false, failure)
+      await checkUnpublished(name)
+      const failed = (await invoke('snapshot')).tasks.find(task => task.fileName === name)
+      assert.equal(failed.status, 'error')
+      await assert.rejects(invoke('resumeTask', failed.id))
+    }
+    assert.ok(!(await readdir(downloads)).some(name => name.startsWith('.baran-panel-')), 'temporary data must be discarded')
+    assert.doesNotMatch(JSON.stringify((await invoke('snapshot')).tasks), /_wpnonce=fixture|cpsess1234567890/)
+    assert.equal((await invoke('linksList')).length, priorInbox)
+    assert.equal(browserPrompts.length, priorPrompts)
+    assert.equal(replayAttempts, 0, 'desktop must consume Firefox bytes without replaying the private URL')
+    console.log('PASS native: authenticated WordPress and cPanel bytes saved exactly once, no URL replay, incomplete or unsafe transfers rejected')
+  } finally {
+    await new Promise(done => panelServer.close(done))
+  }
   const future = await invoke('addDownload', { url: `${origin}/scheduled`, kind: 'http', fileName: 'scheduled.bin', startAt: Date.now() + 1500 })
   const before = requests.length; await new Promise(done => setTimeout(done, 250)); assert.equal(requests.length, before)
   const completed = await waitTask(future.id); assert.deepEqual(await readFile(completed.filePath), payload)

@@ -8,7 +8,7 @@ async function publishNativeRelease({ github, context, core, loadReleaseNotes })
   const repo = context.repo
   const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version
   const tag = `v${version}`
-  if (version !== '2.2.0' || context.eventName !== 'push' || context.ref !== 'refs/heads/main' || !String(context.payload.head_commit?.message).startsWith(`Release ${tag}`)) {
+  if (version !== '2.2.1' || context.eventName !== 'push' || context.ref !== 'refs/heads/main' || !String(context.payload.head_commit?.message).startsWith(`Release ${tag}`)) {
     throw new Error('Public publication requires the explicit merged-main release request')
   }
   const currentMain = (await github.rest.git.getRef({ ...repo, ref: 'heads/main' })).data.object.sha
@@ -33,7 +33,7 @@ async function publishNativeRelease({ github, context, core, loadReleaseNotes })
   const firefoxVersion = JSON.parse(fs.readFileSync('browser-extension/manifest.firefox.json', 'utf8')).version
   const signed = JSON.parse(fs.readFileSync('browser-extension/signed/release.json', 'utf8'))
   const firefoxName = `Baran-Firefox-Extension-${firefoxVersion}-signed.xpi`
-  if (firefoxVersion !== '1.0.4' || signed.version !== firefoxVersion || signed.file !== firefoxName || signed.status !== 'signed-package-verified') {
+  if (firefoxVersion !== '1.0.5' || signed.version !== firefoxVersion || signed.file !== firefoxName || signed.status !== 'signed-package-verified') {
     throw new Error('The public Firefox source needs its corresponding genuinely signed package')
   }
   const installSource = fs.readFileSync('native/BrowserInstallation.cs', 'utf8')

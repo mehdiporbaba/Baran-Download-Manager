@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "tag": "v2.2.0",
+  "tag": "v2.2.1",
   "title": {
     "en": "Baran Download Manager",
     "fa": "باران دانلود منیجر"
@@ -9,14 +9,14 @@
     {
       "id": "intro",
       "type": "paragraph",
-      "en": "**Collect links. Plan your queue. Control your connection.** Baran `2.2.0` is a native download workspace for Windows 10/11 x64, with a compact file list, blue identity, Persian RTL and light/dark themes. Its C# backend uses shared WebView2; the native package contains no Electron, Node.js, bundled Chromium runtime or WebTorrent. Optional media tools and a missing shared runtime are separate downloads.",
-      "fa": "**لینک‌ها را جمع کنید. صف دانلودتان را برنامه‌ریزی کنید. اتصال را در اختیار بگیرید.** باران `2.2.0` فضای کاری بومی دانلود برای ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی است؛ با فهرست فشردهٔ فایل، ظاهر آبی، فارسی راست‌چین و تم روشن و تیره. بخش پشتی C# از WebView2 مشترک استفاده می‌کند؛ بستهٔ بومی، Electron، Node.js، محیط اجرای Chromium یا WebTorrent را همراه ندارد. ابزار اختیاری رسانه و محیط اجرای مشترک، در صورت نبودن، جداگانه دانلود می‌شوند."
+      "en": "**Collect links. Plan your queue. Control your connection.** The Baran `2.2.1` release candidate is a native download workspace for Windows 10/11 x64, with a compact file list, blue identity, Persian RTL and light/dark themes. Its C# backend uses shared WebView2; the native package contains no Electron, Node.js, bundled Chromium runtime or WebTorrent. Optional media tools and a missing shared runtime are separate downloads.",
+      "fa": "**لینک‌ها را جمع کنید. صف دانلودتان را برنامه‌ریزی کنید. اتصال را در اختیار بگیرید.** نسخهٔ آزمایشی باران `2.2.1` فضای کاری بومی دانلود برای ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی است؛ با فهرست فشردهٔ فایل، ظاهر آبی، فارسی راست‌چین و تم روشن و تیره. بخش پشتی C# از WebView2 مشترک استفاده می‌کند؛ بستهٔ بومی، Electron، Node.js، محیط اجرای Chromium یا WebTorrent را همراه ندارد. ابزار اختیاری رسانه و محیط اجرای مشترک، در صورت نبودن، جداگانه دانلود می‌شوند."
     },
     {
       "id": "links",
       "type": "paragraph",
-      "en": "[Download the latest release](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [2.2.0 changes, checks and limits](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.0.md) · [Setup guide](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [Privacy](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md).",
-      "fa": "[دانلود آخرین انتشار](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [تغییرات، آزمون‌ها و محدودیت‌های ۲٫۲٫۰](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.0.md) · [راهنمای راه‌اندازی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [حریم خصوصی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md)."
+      "en": "[Download the latest release](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [2.2.1 changes, checks and limits](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.1.md) · [Setup guide](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [Privacy](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md).",
+      "fa": "[دانلود آخرین انتشار](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [تغییرات، آزمون‌ها و محدودیت‌های ۲٫۲٫۱](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.1.md) · [راهنمای راه‌اندازی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [حریم خصوصی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md)."
     },
     {
       "id": "install-heading",
@@ -27,8 +27,8 @@
     {
       "id": "setup",
       "type": "paragraph",
-      "en": "Finish or pause active transfers, then Quit Baran from its tray menu. Run `Baran-Download-Manager-Native-Setup-2.2.0-x64.exe`, or extract `Baran-Download-Manager-Native-Portable-2.2.0-x64.zip` and open `Baran Download Manager.exe`. Windows x64 requires .NET Framework 4.6.2 or later, preferably 4.8, and Microsoft WebView2 Evergreen. Check release files against `SHA256SUMS-Native-2.2.0.txt` with `Get-FileHash`. Setup refreshes browser-host registration; after moving the Portable folder, use Repair connection.",
-      "fa": "انتقال‌های فعال را تمام یا متوقف کنید و سپس از منوی کنار ساعت ویندوز، گزینهٔ Quit باران را بزنید. `Baran-Download-Manager-Native-Setup-2.2.0-x64.exe` را اجرا کنید یا `Baran-Download-Manager-Native-Portable-2.2.0-x64.zip` را از حالت فشرده خارج و `Baran Download Manager.exe` را باز کنید. ویندوز ۶۴ بیتی به .NET Framework نسخهٔ ۴٫۶٫۲ یا جدیدتر، ترجیحاً ۴٫۸، و Microsoft WebView2 Evergreen نیاز دارد. فایل‌های انتشار را با `SHA256SUMS-Native-2.2.0.txt` و دستور `Get-FileHash` بررسی کنید. نصب‌کننده ثبت میزبان مرورگر را تازه می‌کند؛ پس از جابه‌جایی پوشهٔ قابل‌حمل، «تعمیر اتصال» را بزنید."
+      "en": "Finish or pause active transfers, then Quit Baran from its tray menu. Run `Baran-Download-Manager-Native-Setup-2.2.1-x64.exe`, or extract `Baran-Download-Manager-Native-Portable-2.2.1-x64.zip` and open `Baran Download Manager.exe`. Windows x64 requires .NET Framework 4.6.2 or later, preferably 4.8, and Microsoft WebView2 Evergreen. Check release files against `SHA256SUMS-Native-2.2.1.txt` with `Get-FileHash`. Setup refreshes browser-host registration; after moving the Portable folder, use Repair connection.",
+      "fa": "انتقال‌های فعال را تمام یا متوقف کنید و سپس از منوی کنار ساعت ویندوز، گزینهٔ Quit باران را بزنید. `Baran-Download-Manager-Native-Setup-2.2.1-x64.exe` را اجرا کنید یا `Baran-Download-Manager-Native-Portable-2.2.1-x64.zip` را از حالت فشرده خارج و `Baran Download Manager.exe` را باز کنید. ویندوز ۶۴ بیتی به .NET Framework نسخهٔ ۴٫۶٫۲ یا جدیدتر، ترجیحاً ۴٫۸، و Microsoft WebView2 Evergreen نیاز دارد. فایل‌های انتشار را با `SHA256SUMS-Native-2.2.1.txt` و دستور `Get-FileHash` بررسی کنید. نصب‌کننده ثبت میزبان مرورگر را تازه می‌کند؛ پس از جابه‌جایی پوشهٔ قابل‌حمل، «تعمیر اتصال» را بزنید."
     },
     {
       "id": "profile-migration",
@@ -177,8 +177,8 @@
     {
       "id": "firefox",
       "type": "paragraph",
-      "en": "Baran `2.2.0` includes Firefox extension `1.0.4` signed by Mozilla. It requires Firefox `142.0` or later. To install or upgrade, open Settings → Browser integration → Install & connect Firefox in Baran. Confirm the prompt in Firefox, then open the extension and select Check connection. To send new downloads to Baran automatically, enable capture and grant the requested permissions. [Signing record](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md).",
-      "fa": "باران `2.2.0` افزونهٔ فایرفاکس `1.0.4` را با امضای موزیلا به همراه دارد. این افزونه به فایرفاکس `142.0` یا جدیدتر نیاز دارد. برای نصب یا ارتقا، در تنظیمات باران به بخش «اتصال مرورگرها» بروید و «نصب و اتصال Firefox» را انتخاب کنید. درخواست فایرفاکس را تأیید کنید، سپس افزونه را باز کنید و «بررسی اتصال» را بزنید. برای ارسال خودکار دانلودهای جدید به باران، دریافت دانلودها را فعال کنید و مجوزهای درخواستی را بدهید. [سابقهٔ امضا](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md)."
+      "en": "Baran `2.2.1` test builds still bundle the Mozilla-signed extension `1.0.4` for Firefox `142.0` or later. Choose Settings → Browser integration → Install & connect Firefox, approve the Firefox prompt and select Check connection in the extension. The new panel transfer feature requires extension `1.0.5`. Its unsigned ZIP is for Mozilla review only. [Signing record](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md).",
+      "fa": "نسخه‌های آزمایشی باران `2.2.1` هنوز افزونهٔ `1.0.4` با امضای موزیلا را برای فایرفاکس `142.0` یا جدیدتر به همراه دارند. در تنظیمات باران به «اتصال مرورگرها» بروید و «نصب و اتصال Firefox» را انتخاب کنید. درخواست فایرفاکس را تأیید کنید و در افزونه «بررسی اتصال» را بزنید. دریافت فایل از پنل مدیریت به افزونهٔ `1.0.5` نیاز دارد. فایل زیپ بدون امضای این نسخه فقط برای بررسی موزیلا تهیه شده است. [سابقهٔ امضا](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md)."
     },
     {
       "id": "chromium",
@@ -189,8 +189,14 @@
     {
       "id": "browser-new-controls",
       "type": "paragraph",
-      "en": "The matching new extension adds exact-origin one-link session import, filename/host/type/size exclusions, single-use expired-link recapture and an opt-in visible video/audio overlay with HLS/DASH preview. Credential expiry, private-request checks, renderer readiness and durable Inbox acknowledgement are enforced. Search Console verification remains in the signed-in browser; known Google login HTML is not saved as a successful file. Installed permission and competing-extension behavior still need acceptance on the browser you use.",
-      "fa": "نسخهٔ جدید و متناظر افزونه، ورود نشست یک لینک برای مبدأ دقیق، استثنای نام فایل، میزبان، نوع و حجم، دریافت دوبارهٔ یک‌بارمصرف لینک منقضی و لایهٔ اختیاری ویدئو و صدای قابل‌مشاهده با پیش‌نمایش HLS/DASH را اضافه می‌کند. انقضای اطلاعات ورود، بررسی درخواست خصوصی، آمادگی رابط و تأیید ذخیره‌شدهٔ صندوق رعایت می‌شوند. تأیید Search Console در مرورگر واردشده به حساب می‌ماند؛ HTML شناخته‌شدهٔ ورود گوگل به‌عنوان فایل موفق ذخیره نمی‌شود. رفتار مجوز و افزونهٔ رقیب باید روی مرورگر نصب‌شدهٔ خودتان نیز تأیید شود."
+      "en": "The extension supports exact-origin one-link session import, filename/host/type/size exclusions, single-use expired-link recapture and an opt-in visible video/audio overlay with HLS/DASH preview. Credential expiry, private-request checks, renderer readiness and durable Inbox acknowledgement are enforced. Search Console verification remains in the signed-in browser; known Google login HTML is not saved as a successful file. Installed permission and competing-extension behavior still need acceptance on the browser you use.",
+      "fa": "افزونه، ورود نشست یک لینک برای مبدأ دقیق، استثنای نام فایل، میزبان، نوع و حجم، دریافت دوبارهٔ یک‌بارمصرف لینک منقضی و لایهٔ اختیاری ویدئو و صدای قابل‌مشاهده با پیش‌نمایش HLS/DASH را پشتیبانی می‌کند. انقضای اطلاعات ورود، بررسی درخواست خصوصی، آمادگی رابط و تأیید ذخیره‌شدهٔ صندوق رعایت می‌شوند. تأیید Search Console در مرورگر واردشده به حساب می‌ماند؛ HTML شناخته‌شدهٔ ورود گوگل به‌عنوان فایل موفق ذخیره نمی‌شود. رفتار مجوز و افزونهٔ رقیب باید روی مرورگر نصب‌شدهٔ خودتان نیز تأیید شود."
+    },
+    {
+      "id": "admin-downloads",
+      "type": "paragraph",
+      "en": "**WordPress and cPanel exports in Firefox.** With extension `1.0.5` connected, enable **Use Baran for new downloads** and grant the requested permissions. Click Export or Download in your signed-in tab. For supported attachments Firefox sends the file directly to Baran as it arrives. Baran shows progress and saves it in your configured download folder without requesting the URL again or copying login cookies. Pasting a link alone cannot start this transfer. Public files such as images under `wp-content/uploads` still use ordinary downloads.",
+      "fa": "**دریافت خروجی وردپرس و سی‌پنل در فایرفاکس** پس از اتصال افزونهٔ `1.0.5` گزینهٔ **Use Baran for new downloads** را فعال کنید و مجوزهای درخواستی را بدهید. در همان تبی که وارد حساب شده‌اید روی «خروجی گرفتن» یا «دانلود» کلیک کنید. فایرفاکس فایل‌های پیوست پشتیبانی‌شده را هم‌زمان با دریافت به باران می‌فرستد. باران پیشرفت دانلود را نشان می‌دهد و فایل را در پوشهٔ دانلود انتخابی شما ذخیره می‌کند، بدون اینکه دوباره به سایت درخواست بدهد یا کوکی‌های ورود را کپی کند. چسباندن لینک به‌تنهایی این انتقال را شروع نمی‌کند. فایل‌های عمومی مانند عکس‌های مسیر `wp-content/uploads` همچنان به روش عادی دانلود می‌شوند."
     },
     {
       "id": "trust-heading",

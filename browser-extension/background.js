@@ -278,6 +278,9 @@ async function captureDownload(item) {
   } catch { return }
   const settings = await api.storage.local.get(['captureDownloads','excludedHosts','excludedExtensions','minimumBytes'])
   if (!settings.captureDownloads || !captureAllowed(settings,url.href,item.totalBytes,item.filename) || !await api.permissions.contains({ permissions: ['downloads'] })) return
+  // A panel click is handled at the response stage. Never start a second GET
+  // via downloads.onCreated when a site cannot reproduce its export.
+  if (globalThis.browser && panelLink(url.href)) return
   let paused = false
   try {
     await api.downloads.pause(item.id)
@@ -322,6 +325,128 @@ function attachmentFileName(headers) {
   const plain = /(?:^|;)\s*filename\s*=\s*(?:"([^"\r\n]*)"|([^;\s]+))/i.exec(value)
   return plain ? plain[1] || plain[2] || '' : ''
 }
+// Session-bound downloads are live responses, not replayable URLs.
+// Keep aligned with native/BrowserSessionPolicy.cs.
+function panelLink(value) {
+  try {
+    const url = new URL(value)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return false
+    if (['2082','2083','2086','2087','2095','2096'].includes(url.port)) return true
+    let path = url.pathname
+    try { path = decodeURIComponent(path) } catch { /* Keep literal markers. */ }
+    if (/\/cpsess\d+(?:\/|$)|\/wp-admin(?:\/?$|\/.*\.php(?:\/|$))/i.test(path)) return true
+    for (const [name, v] of url.searchParams) {
+      if (/^_(?:wpnonce|ajax_nonce)$/i.test(name)) return true
+      if (/^_wp_http_referer$/i.test(name) && /\/wp-admin(?:\/|$|\?)/i.test(v)) return true
+    }
+  } catch { /* Invalid input is never a stream. */ }
+  return false
+}
+
+function panelPort() {
+  const port = api.runtime.connectNative(HOST)
+  let pending, closed = false
+  const fail = () => {
+    closed = true
+    if (pending) { clearTimeout(pending.timer); pending.reject(new Error('Baran disconnected')); pending = null }
+  }
+  port.onDisconnect.addListener(fail)
+  port.onMessage.addListener(reply => {
+    if (!pending) return
+    const current = pending
+    pending = null
+    clearTimeout(current.timer)
+    if (reply?.ok === true) current.resolve(reply)
+    else current.reject(new Error('Baran rejected this transfer'))
+  })
+  return {
+    request(message) {
+      return new Promise((resolve, reject) => {
+        if (pending || closed) return reject(new Error('Baran is unavailable'))
+        pending = { resolve, reject, timer: setTimeout(fail, 30000) }
+        try { port.postMessage(message) } catch { fail() }
+      })
+    },
+    close() { fail(); try { port.disconnect() } catch { /* Already closed. */ } }
+  }
+}
+
+async function streamPanel(details) {
+  const header = key => (details.responseHeaders || []).find(h => h.name.toLowerCase() === key)?.value || ''
+  const contentType = header('content-type').split(';')[0].trim().toLowerCase() || 'application/octet-stream'
+  if (['text/html','application/xhtml+xml'].includes(contentType) || header('content-range')) return {}
+  if (!details.requestId || !api.webRequest?.filterResponseData || !api.runtime.connectNative) return {}
+  const rawSize = header('content-length')
+  const size = (!header('content-encoding') || /^identity$/i.test(header('content-encoding'))) &&
+    /^\d+$/.test(rawSize) ? Number(rawSize) : -1
+  const ext = ({'text/csv':'csv','application/zip':'zip','application/json':'json','text/plain':'txt','application/pdf':'pdf'})[contentType] || 'bin'
+  const fileName = attachmentFileName(details.responseHeaders) || 'export.' + ext
+  let bridge, token, filter
+  let offset = 0, queued = 0, stopped = false, finished = false, tail = Promise.resolve()
+  const abort = async () => {
+    if (token) await bridge.request({ action:'panelAbort', token }).catch(() => {})
+    bridge?.close()
+  }
+  const finish = ok => {
+    if (finished) return
+    finished = true
+    const result = ok ? 'Saved in Baran Download Manager. / فایل در باران ذخیره شد.' :
+      'Transfer interrupted. Click the download again. / انتقال قطع شد. دوباره روی دانلود کلیک کنید.'
+    try { filter.write(new TextEncoder().encode(result)) } catch { /* Tab closed. */ }
+    try { filter.close() } catch { /* Request already closed. */ }
+    if (ok) bridge.close()
+    else void abort()
+    void captureStatus(ok, result).catch(() => {})
+  }
+  try {
+    bridge = panelPort()
+    const start = await bridge.request({ action:'panelStart', url:details.url, fileName, size, contentType })
+    if (!/^[a-f0-9]{32}$/i.test(start.token) || start.offset !== 0) throw new Error('Stream not acknowledged')
+    token = start.token
+    filter = api.webRequest.filterResponseData(details.requestId)
+    filter.onerror = () => finish(false)
+    // The host accepts 256 KiB frames. Wait for each acknowledged offset.
+    filter.ondata = event => {
+      if (finished || stopped) return
+      const bytes = new Uint8Array(event.data)
+      queued += bytes.length
+      if (queued > 8 * 1024 * 1024) { finish(false); return }
+      try { if (filter.status === 'transferringdata') filter.suspend() } catch { finish(false); return }
+      tail = tail.then(async () => {
+        for (let at = 0; at < bytes.length && !finished; at += 96 * 1024) {
+          const chunk = bytes.subarray(at, at + 96 * 1024)
+          let binary = ''
+          for (let i = 0; i < chunk.length; i += 8192) binary += String.fromCharCode(...chunk.subarray(i, i + 8192))
+          const ack = await bridge.request({ action:'panelChunk', token, offset, data:btoa(binary) })
+          if (ack.offset !== offset + chunk.length) throw new Error('Unexpected stream position')
+          offset = ack.offset
+        }
+        queued -= bytes.length
+        if (!finished && !stopped && queued === 0 && filter.status === 'suspended') filter.resume()
+      }).catch(() => finish(false))
+    }
+    filter.onstop = () => {
+      stopped = true
+      tail.then(async () => {
+        if (finished) return
+        if (size >= 0 && offset !== size) throw new Error('Short response')
+        const end = await bridge.request({ action:'panelEnd', token, offset })
+        finish(end.complete === true && end.offset === offset)
+      }).catch(() => finish(false))
+    }
+    // Replace only this attachment with an inert receipt to avoid a duplicate file.
+    const responseHeaders = details.responseHeaders.filter(h => !/^(content-(disposition|length|type|range|security-policy)|cache-control|etag|last-modified|refresh|x-content-type-options)$/i.test(h.name))
+    responseHeaders.push({name:'Content-Type',value:'text/plain; charset=utf-8'},
+      {name:'Content-Disposition',value:'inline'}, {name:'Cache-Control',value:'no-store'},
+      {name:'X-Content-Type-Options',value:'nosniff'}, {name:'Content-Security-Policy',value:"default-src 'none'; sandbox"})
+    return { responseHeaders }
+  } catch {
+    try { filter?.disconnect() } catch { /* No response consumed. */ }
+    void abort()
+    return {}
+  }
+}
+
 async function captureAttachment(details) {
   if (details.incognito || details.tabId < 0 || details.method !== 'GET' || details.statusCode !== 200 || !['main_frame', 'sub_frame'].includes(details.type)) return {}
   if (/^(moz|chrome)-extension:/i.test(details.originUrl || details.initiator || '')) return {}
@@ -331,6 +456,7 @@ async function captureAttachment(details) {
   if(!captureAllowed(setting,details.url,length&&/^\d+$/.test(length)?Number(length):-1,attachmentFileName(details.responseHeaders)))return {}
   if (!setting.captureDownloads || !await api.permissions.contains({permissions: ['webRequest', 'webRequestBlocking'], origins: ['http://*/*', 'https://*/*']})) return {}
   try {
+    if (panelLink(details.url)) return await streamPanel(details)
     const result = await handoff(details.url)
     await captureStatus(true, result.recaptured ? 'Existing task link verified. Resume it in Baran.' : 'Attachment received by Baran. Confirm its New download window.')
     return { cancel: true }

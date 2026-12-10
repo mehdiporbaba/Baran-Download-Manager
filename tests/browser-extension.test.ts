@@ -20,9 +20,9 @@ function extension(options: { enabled?: boolean; offline?: boolean; pauseFails?:
       async resume() { calls.push('resume') }
     }
   }
-  const scope: any = { URL, TextEncoder, ...(options.firefox ? { browser: api } : { chrome: api }) }
+  const scope: any = { URL, TextEncoder, btoa, setTimeout, clearTimeout, ...(options.firefox ? { browser: api } : { chrome: api }) }
   runInNewContext(readFileSync('browser-extension/background.js', 'utf8'), scope)
-  return { calls, capture: scope.captureDownload as (item: object) => Promise<void>, attachment: scope.captureAttachment as (details: object) => Promise<object>, cookieHeader: scope.cookieHeader as (cookies:object[],url:URL)=>string }
+  return { api: api as any, calls, capture: scope.captureDownload as (item: object) => Promise<void>, attachment: scope.captureAttachment as (details: object) => Promise<object>, cookieHeader: scope.cookieHeader as (cookies:object[],url:URL)=>string }
 }
 const item = { id: 1, state: 'in_progress', url: 'https://example.com/file' }
 
@@ -96,4 +96,82 @@ test('authorized session cookie selection checks exact domain, path, expiry and 
   const base={name:'session',value:'fixture',domain:'.example.com',path:'/files',secure:true,hostOnly:false}
   const header=ext.cookieHeader([base,{...base,name:'wrong',domain:'.evil-example.com'},{...base,name:'path',path:'/file'},{...base,name:'private',partitionKey:{topLevelSite:'https://example.com'}},{...base,name:'expired',expirationDate:1},{...base,name:'inject',value:'x;y'}],new URL('https://cdn.example.com/files/archive.zip'))
   assert.equal(header,'session=fixture')
+})
+
+const streamInput = { ...attachment, requestId: '54', url: 'https://example.test/wp-admin/admin-post.php?action=export&_wpnonce=fixture',
+  responseHeaders: [{ name: 'Content-Disposition', value: "attachment; filename*=UTF-8''report%20log.csv" },
+    { name: 'Content-Type', value: 'text/csv' }, { name: 'Set-Cookie', value: 'fixture-must-not-transfer' }] }
+
+function panelFixture(mode = '') {
+  const ext = extension({ firefox: true })
+  const requests: any[] = []
+  let receipt = '', closed = false, reply: (r: object) => void
+  const filter: any = {
+    status: 'transferringdata',
+    suspend() { this.status = 'suspended' },
+    resume() { this.status = 'transferringdata' },
+    write(value: Uint8Array) { receipt = new TextDecoder().decode(value) },
+    close() { closed = true }
+  }
+  ext.api.webRequest = { filterResponseData: () => filter }
+  ext.api.runtime.connectNative = () => ({
+    onDisconnect: { addListener() {} },
+    onMessage: { addListener(fn: typeof reply) { reply = fn } },
+    disconnect() {},
+    postMessage(message: any) {
+      requests.push(message)
+      const { action, offset = 0, data = '' } = message
+      queueMicrotask(() => reply({
+        ok: mode !== 'offline', token: 'a'.repeat(32), complete: action === 'panelEnd',
+        offset: offset + Buffer.from(data, 'base64').length + (mode === 'bad' && action === 'panelChunk' ? 1 : 0)
+      }))
+    }
+  })
+  return { ...ext, requests, filter, result: () => ({ receipt, closed }) }
+}
+
+test('Firefox streams the live WordPress and cPanel response without cookies, replay or duplicate downloads', async () => {
+  for (const url of [streamInput.url, 'https://example.test:2083/cpsess4567/download']) {
+    const ext = panelFixture()
+    const response: any = await ext.attachment({ ...streamInput, url })
+    assert.equal(response.cancel, undefined)
+    assert.ok(response.responseHeaders.some((h: any) => h.value === 'inline'))
+    const body = Buffer.alloc(195 * 1024, 213)
+    ext.filter.ondata({ data: body })
+    assert.equal(ext.filter.status, 'suspended')
+    await new Promise(done => setImmediate(done))
+    assert.equal(ext.filter.status, 'transferringdata')
+    ext.filter.ondata({ data: Buffer.from('tail') })
+    ext.filter.onstop()
+    await new Promise(done => setImmediate(done))
+    await ext.capture({ ...item, url })
+    assert.deepEqual(ext.calls, [])
+    assert.equal(ext.requests[0].fileName, 'report log.csv')
+    assert.equal(ext.requests[0].size, -1)
+    assert.doesNotMatch(JSON.stringify(ext.requests), /fixture-must-not-transfer/)
+    assert.deepEqual(ext.requests.map(m => m.action), ['panelStart', 'panelChunk', 'panelChunk', 'panelChunk', 'panelChunk', 'panelEnd'])
+    assert.deepEqual(Buffer.concat(ext.requests.slice(1,-1).map(m => Buffer.from(m.data, 'base64'))), Buffer.concat([body, Buffer.from('tail')]))
+    assert.equal(ext.result().closed, true)
+    assert.match(ext.result().receipt, /Saved in Baran/)
+  }
+})
+
+test('Firefox refuses unsafe interception and aborts mismatched or incomplete panel transfers', async () => {
+  const offline = panelFixture('offline')
+  assert.equal(Object.keys(await offline.attachment(streamInput)).length, 0)
+  for (const patch of [{ method: 'POST' }, { incognito: true }, { statusCode: 404 },
+    { responseHeaders: [...streamInput.responseHeaders.slice(0, 1), { name:'Content-Type', value:'text/html' }] }]) {
+    const ext = panelFixture()
+    await ext.attachment({ ...streamInput, ...patch })
+    assert.equal(ext.requests.length, 0)
+  }
+  for (const mode of ['bad', 'short']) {
+    const ext = panelFixture(mode)
+    await ext.attachment({ ...streamInput, responseHeaders: [...streamInput.responseHeaders, { name:'Content-Length', value:'42' }] })
+    ext.filter.ondata({ data: Buffer.from('short') })
+    ext.filter.onstop()
+    await new Promise(done => setImmediate(done))
+    assert.deepEqual(ext.requests.map(m => m.action), ['panelStart','panelChunk','panelAbort'])
+    assert.match(ext.result().receipt, /interrupted/)
+  }
 })

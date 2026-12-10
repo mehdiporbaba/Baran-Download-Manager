@@ -1,5 +1,11 @@
 # Baran project memory
 
+## Firefox response transfer candidate (2026-12-10)
+
+Branch `codex/fix-admin-download-handoff` starts at `7fc10f6`. Desktop 2.2.1 and Firefox source 1.0.5 pass supported WordPress/cPanel attachment bytes from the original request to a live Baran task. The URL alone cannot reproduce authenticated or one-time exports. No automatic cookie transfer, second probe, or resume against the saved origin. See the [candidate notes](docs/RELEASE-2.2.1.md) for scope.
+
+Local type checks and 37 tests passed, with the compiled Windows host fixture left to Windows CI. Firefox lint completed without warnings. The submission ZIP is unsigned. The verified 1.0.4 binary and its pins remain unchanged and do not provide streaming. Check Windows CI on the branch PR, obtain Mozilla's matching signed 1.0.5, align the Windows bundle and publication checks, and verify actual file content in a signed-in Firefox session before release. The live site and private accounts were not accessed.
+
 ## Published 2.2.0 (2026-12-10)
 
 PR #4 merged the 15-target implementation and documentation checkpoint `a09cd5a` into main at `b1089a178a120e7c3fdd642700200923d22c6f24`. The post-merge [Windows build](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48412431963), source validation 48412432126 and Gitleaks 48412432374 all passed. The earlier implementation evidence for `3594151` is recorded below.

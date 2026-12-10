@@ -12,8 +12,9 @@ using System.Threading.Tasks;
 namespace Baran {
   public sealed class BrowserPipe : IDisposable {
     readonly CancellationTokenSource stop = new CancellationTokenSource();
+    readonly PanelTransfer transfers;
     readonly Core core; readonly string pipeName; NamedPipeServerStream pipe;
-    public BrowserPipe(Core app, string testName = null) { core = app; pipeName = testName ?? "baran-download-manager-" + Regex.Replace(Environment.UserName, "[^a-zA-Z0-9_-]", "_"); Task.Run((Func<Task>)Run); }
+    public BrowserPipe(Core app, string testName = null) { core = app; transfers = new PanelTransfer(app); pipeName = testName ?? "baran-download-manager-" + Regex.Replace(Environment.UserName, "[^a-zA-Z0-9_-]", "_"); Task.Run((Func<Task>)Run); }
     static async Task<byte[]> Read(Stream stream, int length, CancellationToken token) {
       var bytes = new byte[length]; int offset = 0;
       while (offset < length) { int count = await stream.ReadAsync(bytes, offset, length - offset, token).ConfigureAwait(false); if (count == 0) throw new EndOfStreamException(); offset += count; }
@@ -37,7 +38,11 @@ namespace Baran {
                   if (length < 1 || length > 256 * 1024) throw new Exception("Browser message exceeds 256 KB");
                   var request = J.Decode(Encoding.UTF8.GetString(await Read(server, length, timeout.Token).ConfigureAwait(false)));
                   string action = J.Str(request, "action");
-                  if (action == "ping") result = J.Obj("ok", true, "version", core.Version, "downloadPrompt", true, "browserReview", true);
+                  if (action == "ping") result = J.Obj("ok", true, "version", core.Version, "downloadPrompt", true, "browserReview", true, "panelTransfer", true);
+                  else if(action=="panelStart" || action=="panelChunk" || action=="panelEnd" || action=="panelAbort"){
+                    timeout.CancelAfter(90000);
+                    result=await transfers.Handle(request).ConfigureAwait(false);
+                  }
                   else if(action=="recentDownloads"){
                     var snapshot=core.MobileSnapshot();
                     result=J.Obj("ok",true,"tasks",J.List(J.Get(snapshot,"tasks")).Take(20).ToArray(),"recaptures",BrowserRecapture.List(J.Now()));
@@ -64,8 +69,7 @@ namespace Baran {
                   bool download = J.Str(request, "intent") == "download";
                   if (download && values.Length != 1) throw new Exception("A download request must contain exactly one URL");
                   if (download) {
-                    J.Url(Convert.ToString(values[0]));
-                    if (BrowserSessionPolicy.RequiresBrowser(Convert.ToString(values[0]))) throw new Exception("This Google verification file needs your browser session. Continue in the browser. / فایل تأیید گوگل باید در مرورگر واردشده دانلود شود.");
+                    if (BrowserSessionPolicy.GoogleVerification(J.Url(Convert.ToString(values[0])))) throw new Exception("This Google verification file needs your browser session. Continue in the browser. / فایل تأیید گوگل باید در مرورگر واردشده دانلود شود.");
                   }
                   int count = core.Inbox.Add(Array.ConvertAll(values, Convert.ToString), "browser");
                   result = J.Obj("ok", true, "count", count);
@@ -78,10 +82,13 @@ namespace Baran {
               }
             }
           }
-        } catch { }
-        if (!stop.IsCancellationRequested) await Task.Delay(250).ConfigureAwait(false);
+        } catch {
+          // Back off on pipe errors only. A successful chunk immediately
+          // releases the pipe for the next frame or an unrelated command.
+          if (!stop.IsCancellationRequested) await Task.Delay(250).ConfigureAwait(false);
+        }
       }
     }
-    public void Dispose() { stop.Cancel(); if (pipe != null) pipe.Dispose(); }
+    public void Dispose() { stop.Cancel(); if (pipe != null) pipe.Dispose(); transfers.Dispose(); }
   }
 }
