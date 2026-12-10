@@ -22,7 +22,7 @@ function extension(options: { enabled?: boolean; offline?: boolean; pauseFails?:
   }
   const scope: any = { URL, TextEncoder, btoa, setTimeout, clearTimeout, ...(options.firefox ? { browser: api } : { chrome: api }) }
   runInNewContext(readFileSync('browser-extension/background.js', 'utf8'), scope)
-  return { api: api as any, calls, capture: scope.captureDownload as (item: object) => Promise<void>, attachment: scope.captureAttachment as (details: object) => Promise<object>, cookieHeader: scope.cookieHeader as (cookies:object[],url:URL)=>string }
+  return { bind: scope.bindPanel, api: api as any, calls, capture: scope.captureDownload as (item: object) => Promise<void>, attachment: scope.captureAttachment as (details: object) => Promise<object>, cookieHeader: scope.cookieHeader as (cookies:object[],url:URL)=>string }
 }
 const item = { id: 1, state: 'in_progress', url: 'https://example.com/file' }
 
@@ -127,7 +127,7 @@ function panelFixture(mode = '') {
       }))
     }
   })
-  return { ...ext, requests, filter, result: () => ({ receipt, closed }) }
+  return { ...ext, attachment(details: object) { ext.bind(details); return ext.attachment(details) }, requests, filter, result: () => ({ receipt, closed }) }
 }
 
 test('Firefox streams the live WordPress and cPanel response without cookies, replay or duplicate downloads', async () => {

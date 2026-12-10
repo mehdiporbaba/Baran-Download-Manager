@@ -32,7 +32,6 @@ def host(folder):
     while prefix := sys.stdin.buffer.read(4):
         raw = sys.stdin.buffer.read(struct.unpack("<I", prefix)[0])
         message = json.loads(raw)
-        print("Frame", len(raw), file=sys.stderr, flush=True)
         assert b"only-in-firefox" not in raw
         action = message["action"]
         if action == "panelStart":
@@ -105,7 +104,7 @@ def exercise(folder, server, base):
     package = folder / "fixture.xpi"
     with zipfile.ZipFile(package, "w") as out:
         for entry in source.iterdir():
-            if entry.name not in ("manifest.json","background.js"):
+            if entry.name != "manifest.json":
                 out.write(entry, entry.name)
         out.writestr("manifest.json", json.dumps(manifest))
         harness = """
@@ -114,24 +113,15 @@ def exercise(folder, server, base):
         }
         browser.storage.local.set({captureDownloads:true}).then(async () => {
           trace("capture enabled", await browser.permissions.getAll(),
-              browser.webRequest.onHeadersReceived.hasListener(captureAttachment))
+              browser.webRequest.onHeadersReceived.hasListener(captureAttachment), browser.webRequest.onBeforeRequest.hasListener(bindPanel))
         }).catch(e=>trace(e.message))
         browser.webRequest.onHeadersReceived.addListener(d=>{
-          trace("navigation", d.type, d.tabId, d.method, d.statusCode, d.incognito)
+          trace("navigation",d.method,d.statusCode,panelFilters.get(d.requestId)?.status)
+          const f=panelFilters.get(d.requestId)
+          if (f) setTimeout(()=>trace("filter",f.status,f.error),4000)
         },{urls:["http://127.0.0.1/*"],types:["main_frame"]})
         """.replace("PORT",str(server.server_port))
         out.writestr("enable.js", harness)
-        code = (source / "background.js").read_text()
-        code = code.replace("async function captureAttachment(details) {",
-          "async function captureAttachment(details) { trace('capture',details.requestId,isDownloadResponse(details));")
-        code = code.replace("async function streamPanel(details) {",
-          "async function streamPanel(details) { trace('stream', details.requestId);")
-        code = code.replace("port.onDisconnect.addListener(fail)",
-          "port.onDisconnect.addListener(() => {trace('port closed',port.error?.message);fail()})")
-        code = code.replace("filter.onerror = () => finish(false)",
-          "filter.onerror = () => {trace('filter error',filter.error);finish(false)}")
-        code = code.replace("try { filter?.disconnect()", "trace('failed to connect'); try { filter?.disconnect()")
-        out.writestr("background.js",code)
     native = folder / ".mozilla/native-messaging-hosts"
     native.mkdir(parents=True, exist_ok=True)
     script = folder / "bridge"

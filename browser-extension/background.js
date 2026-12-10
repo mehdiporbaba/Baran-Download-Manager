@@ -371,11 +371,36 @@ function panelPort() {
   }
 }
 
+// Firefox invalidates the channel ID by the time an attachment has waited
+// for a native acknowledgement. Bind synchronously before the request starts.
+// Pass through untouched unless the blocking headers listener selects the file.
+const panelFilters = new Map()
+function releasePanel(details) {
+  const filter = panelFilters.get(details.requestId)
+  if (!filter) return
+  panelFilters.delete(details.requestId)
+  try { filter.disconnect() } catch { /* Channel already closed. */ }
+}
+function bindPanel(details) {
+  if (details.incognito || details.tabId < 0 || details.method !== 'GET' ||
+      /^(moz|chrome)-extension:/i.test(details.originUrl || details.initiator || '') ||
+      !panelLink(details.url) || !api.webRequest?.filterResponseData) return
+  releasePanel(details)
+  try {
+    const filter = api.webRequest.filterResponseData(details.requestId)
+    panelFilters.set(details.requestId, filter)
+    const forget = () => { if (panelFilters.get(details.requestId) === filter) panelFilters.delete(details.requestId) }
+    filter.onerror = forget
+    filter.ondata = event => { forget(); filter.write(event.data); filter.disconnect() }
+    filter.onstop = () => { forget(); filter.close() }
+  } catch { /* Original channel stays intact. */ }
+}
+
 async function streamPanel(details) {
   const header = key => (details.responseHeaders || []).find(h => h.name.toLowerCase() === key)?.value || ''
   const contentType = header('content-type').split(';')[0].trim().toLowerCase() || 'application/octet-stream'
   if (['text/html','application/xhtml+xml'].includes(contentType) || header('content-range')) return {}
-  if (!details.requestId || !api.webRequest?.filterResponseData || !api.runtime.connectNative) return {}
+  if (!panelFilters.has(details.requestId) || !api.runtime.connectNative) return {}
   const rawSize = header('content-length')
   const size = (!header('content-encoding') || /^identity$/i.test(header('content-encoding'))) &&
     /^\d+$/.test(rawSize) ? Number(rawSize) : -1
@@ -403,7 +428,9 @@ async function streamPanel(details) {
     const start = await bridge.request({ action:'panelStart', url:details.url, fileName, size, contentType })
     if (!/^[a-f0-9]{32}$/i.test(start.token) || start.offset !== 0) throw new Error('Stream not acknowledged')
     token = start.token
-    filter = api.webRequest.filterResponseData(details.requestId)
+    filter = panelFilters.get(details.requestId)
+    if (!filter || filter.status === 'failed') throw new Error('Firefox channel unavailable')
+    panelFilters.delete(details.requestId)
     filter.onerror = () => finish(false)
     // The host accepts 256 KiB frames. Wait for each acknowledged offset.
     filter.ondata = event => {
@@ -448,6 +475,10 @@ async function streamPanel(details) {
 }
 
 async function captureAttachment(details) {
+  try { return await selectAttachment(details) }
+  finally { releasePanel(details) }
+}
+async function selectAttachment(details) {
   if (details.incognito || details.tabId < 0 || details.method !== 'GET' || details.statusCode !== 200 || !['main_frame', 'sub_frame'].includes(details.type)) return {}
   if (/^(moz|chrome)-extension:/i.test(details.originUrl || details.initiator || '')) return {}
   if (!isDownloadResponse(details)) return {}
@@ -467,6 +498,14 @@ async function captureAttachment(details) {
 }
 function registerAttachmentListener() {
   if (!globalThis.browser || !api.webRequest?.onHeadersReceived) return
+  const frames = {urls: ['http://*/*', 'https://*/*'], types: ['main_frame', 'sub_frame']}
+  try {
+    if (!api.webRequest.onBeforeRequest.hasListener(bindPanel)) {
+      api.webRequest.onBeforeRequest.addListener(bindPanel, frames, ['blocking'])
+      api.webRequest.onErrorOccurred.addListener(releasePanel, frames)
+      api.webRequest.onBeforeRedirect.addListener(releasePanel, frames)
+    }
+  } catch { /* Optional permissions may not have been granted yet. */ }
   try { if (!api.webRequest.onHeadersReceived.hasListener(captureAttachment)) api.webRequest.onHeadersReceived.addListener(captureAttachment, {urls: ['http://*/*', 'https://*/*'], types: ['main_frame', 'sub_frame']}, ['blocking', 'responseHeaders']) } catch { /* Optional permissions are granted during setup. */ }
 }
 registerAttachmentListener()
