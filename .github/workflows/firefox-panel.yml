@@ -1,0 +1,20 @@
+name: Firefox panel transfer
+on:
+  pull_request:
+    paths:
+      - 'browser-extension/**'
+      - 'tests/firefox-panel.py'
+      - '.github/workflows/firefox-panel.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  original-response:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test authenticated downloads in an isolated Firefox profile
+        run: |
+          node scripts/prepare-firefox.cjs
+          python3 tests/firefox-panel.py

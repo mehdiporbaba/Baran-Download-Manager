@@ -22,12 +22,20 @@ test('compiled Windows native host stages a framed browser request and returns a
     header.writeUInt32LE(body.length)
     const parts: Buffer[] = []
     child.stdout.on('data', chunk => parts.push(chunk))
-    const exited = new Promise<number | null>((resolveExit, reject) => { child.once('error', reject); child.once('exit', resolveExit) })
-    child.stdin.end(Buffer.concat([header, body]))
+    const exited = new Promise<number | null>((resolveExit, reject) => { child.once('error', reject); child.once('close', resolveExit) })
+    // connectNative reuses its host process across frames. The second
+    // request must reach a new desktop pipe without an extra reply at EOF.
+    child.stdin.end(Buffer.concat([header, body, header, body]))
     assert.equal(await exited, 0)
     const response = Buffer.concat(parts)
-    assert.equal(response.readUInt32LE(), response.length - 4)
-    assert.deepEqual(JSON.parse(response.subarray(4).toString()), { ok: true, count: 1 })
+    let offset = 0
+    for (const count of [1, 0]) {
+      const size = response.readUInt32LE(offset)
+      offset += 4
+      assert.deepEqual(JSON.parse(response.subarray(offset, offset + size).toString()), { ok: true, count })
+      offset += size
+    }
+    assert.equal(response.length, offset)
     assert.equal(inbox.list()[0].url, 'https://example.com/test.zip')
     assert.equal(inbox.list()[0].status, 'new')
   } finally { await new Promise<void>(done => server!.close(() => done())) }
