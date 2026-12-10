@@ -21,14 +21,14 @@
     {
       "id": "retry",
       "type": "bullet",
-      "en": "Connect Firefox extension `1.0.5` to Baran `2.2.1`. Enable **Use Baran for new downloads** and grant the requested permissions, including `webRequestFilterResponse`. Open a normal tab, sign in and click Export or Download in the panel. Pasting the URL into Baran cannot transfer the existing browser response.",
-      "fa": "افزونهٔ `1.0.5` فایرفاکس را به باران `2.2.1` وصل کنید. گزینهٔ **Use Baran for new downloads** را فعال کنید و مجوزهای درخواستی از جمله `webRequestFilterResponse` را بدهید. در یک تب عادی وارد حساب شوید و در پنل روی «خروجی گرفتن» یا «دانلود» کلیک کنید. با چسباندن لینک در باران نمی‌توان پاسخی را که مرورگر دریافت کرده است به برنامه منتقل کرد."
+      "en": "Connect Firefox extension `1.0.5` to Baran `2.2.1`. Enable **Use Baran for new downloads** and grant the requested permissions. Open a normal tab, sign in and click Export or Download in the panel. Pasting the URL into Baran cannot transfer the existing browser response.",
+      "fa": "افزونهٔ `1.0.5` فایرفاکس را به باران `2.2.1` وصل کنید. گزینهٔ **Use Baran for new downloads** را فعال کنید و مجوزهای درخواستی را بدهید. در یک تب عادی وارد حساب شوید و در پنل روی «خروجی گرفتن» یا «دانلود» کلیک کنید. با چسباندن لینک در باران نمی‌توان پاسخی را که مرورگر دریافت کرده است به برنامه منتقل کرد."
     },
     {
       "id": "handoff",
       "type": "bullet",
-      "en": "For recognized panel links, the extension streams supported `GET` attachments with status `HTTP 200` to Baran without copying login cookies. Follow progress in Baran. The file goes directly into your configured download folder. If the name is taken, Baran adds a number. Firefox displays a short message in the tab.",
-      "fa": "برای لینک‌های شناسایی‌شدهٔ پنل، افزونه فایل‌های پیوست پشتیبانی‌شده را که با درخواست `GET` و پاسخ `HTTP 200` دریافت شده‌اند، بدون کپی کردن کوکی‌های ورود به‌تدریج به باران می‌فرستد. پیشرفت دانلود را در باران ببینید. فایل مستقیماً در پوشهٔ دانلودی که تعیین کرده‌اید ذخیره می‌شود. اگر فایلی به همین نام وجود داشته باشد، باران عددی به نام فایل جدید اضافه می‌کند. فایرفاکس پیام کوتاهی در تب نشان می‌دهد."
+      "en": "For recognized same-origin panel links, the extension streams supported `GET` attachments with status `HTTP 200` to Baran without copying login cookies. Follow progress in Baran. The file goes directly into your configured download folder. If the name is taken, Baran adds a number. Keep the signed-in tab open while the transfer is in progress.",
+      "fa": "برای لینک‌های شناسایی‌شده از همان مبدأ پنل، افزونه فایل‌های پیوست پشتیبانی‌شده را که با درخواست `GET` و پاسخ `HTTP 200` دریافت شده‌اند، بدون کپی کردن کوکی‌های ورود به‌تدریج به باران می‌فرستد. پیشرفت دانلود را در باران ببینید. فایل مستقیماً در پوشهٔ دانلودی که تعیین کرده‌اید ذخیره می‌شود. اگر فایلی به همین نام وجود داشته باشد، باران عددی به نام فایل جدید اضافه می‌کند. تا پایان انتقال، تب پنل را باز نگه دارید."
     },
     {
       "id": "scope",

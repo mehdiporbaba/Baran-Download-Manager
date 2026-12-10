@@ -2,7 +2,7 @@
 
 ## Unsigned 1.0.5 candidate for Baran 2.2.1
 
-The Windows test builds still carry the verified 1.0.4 XPI. Version 1.0.5 adds the `webRequestFilterResponse` permission for supported WordPress and cPanel attachments. When automatic capture is enabled, Firefox sends the original response in chunks to the local desktop app. Review [the privacy notice](../browser-extension/PRIVACY.md) before submitting.
+The Windows test builds still carry the verified 1.0.4 XPI. Version 1.0.5 uses the signed-in tab to request supported same-origin WordPress and cPanel attachments. When automatic capture is enabled, Firefox sends the original response in chunks to the local desktop app. Review [the privacy notice](../browser-extension/PRIVACY.md) before submitting.
 
 Run these commands from the candidate checkout with Node.js 24 and Python 3. They prepare and lint the unsigned ZIP locally. They do not submit it.
 
@@ -24,7 +24,7 @@ Keep the returned XPI intact. Public release requires the verified signed packag
 
 <div dir="rtl" lang="fa" align="right">
 <h2>نسخهٔ آزمایشی ۱٫۰٫۵ بدون امضا برای باران ۲٫۲٫۱</h2>
-<p>بسته‌های آزمایشی ویندوز همچنان فایل تأییدشدهٔ نسخهٔ ۱٫۰٫۴ را به همراه دارند. نسخهٔ ۱٫۰٫۵ مجوز <span dir="ltr">webRequestFilterResponse</span> را برای فایل‌های پیوست پشتیبانی‌شدهٔ وردپرس و سی‌پنل اضافه می‌کند. اگر دریافت خودکار دانلودها فعال باشد، فایرفاکس پاسخ اصلی سایت را به‌تدریج به برنامهٔ محلی می‌فرستد. پیش از ارسال، <a href="../browser-extension/PRIVACY.md">توضیحات حریم خصوصی</a> را بخوانید.</p>
+<p>بسته‌های آزمایشی ویندوز همچنان فایل تأییدشدهٔ نسخهٔ ۱٫۰٫۴ را به همراه دارند. نسخهٔ ۱٫۰٫۵ فایل‌های پیوست پشتیبانی‌شدهٔ وردپرس و سی‌پنل را از همان مبدأ در تب واردشده به حساب درخواست می‌کند. اگر دریافت خودکار دانلودها فعال باشد، فایرفاکس پاسخ اصلی سایت را به‌تدریج به برنامهٔ محلی می‌فرستد. پیش از ارسال، <a href="../browser-extension/PRIVACY.md">توضیحات حریم خصوصی</a> را بخوانید.</p>
 <p>دو دستور اول را با <span dir="ltr">Node.js 24</span> و پایتون ۳ از ریشهٔ همین نسخهٔ مخزن اجرا کنید. این کار زیپ بدون امضا را روی رایانهٔ خودتان می‌سازد و بررسی می‌کند. چیزی برای موزیلا ارسال نمی‌شود. فایل آمادهٔ ارسال <span dir="ltr">dist/Baran-Firefox-Extension-1.0.5-for-Mozilla.zip</span> است. اگر از خروجی <span dir="ltr">baran-firefox-1.0.5-unsigned-submission</span> در گیت‌هاب استفاده می‌کنید، ابتدا بایگانی بیرونی را استخراج کنید. زیپ داخل آن را به‌عنوان نسخهٔ جدید همان افزونهٔ باران برای توزیع مستقل به موزیلا بدهید. شناسهٔ کامیت کد ارسالی را برای بررسی امضا نگه دارید.</p>
 <p>پس از دریافت فایل امضاشده از موزیلا، دو دستور بعدی را با <span dir="ltr">OpenSSL 3</span> در همان کامیت اجرا کنید و مسیر واقعی فایل را به‌جای <span dir="ltr">returned.xpi</span> قرار دهید. فایل برگشتی را تغییر ندهید. انتشار عمومی به بستهٔ امضاشده و تأییدشده، تطابق نام و هش بسته در برنامه و فرایند ساخت و درخواست صریح انتشار در شاخهٔ اصلی نیاز دارد. هنگام به‌روزرسانی نام و هش بسته، مستندات نسخهٔ آزمایشی را هم به‌روز کنید.</p>
 </div>

@@ -1,4 +1,4 @@
-"""Exercise Firefox's real StreamFilter against a loopback-only, one-use export.
+"""Exercise a real Firefox same-origin tab against a loopback-only, one-use export.
 
 Run in the disposable Linux CI account. Uses a temporary development extension
 with the capture switch and its optional permissions enabled in the test copy.
@@ -147,7 +147,7 @@ def exercise(folder, server, base):
     try:
         webdriver(endpoint + "/moz/addon/install", "POST", {"path": str(package), "temporary": True})
         time.sleep(1)
-        for path in ["/wp-admin/admin-post.php?action=export", "/cpsess1234/backup"]:
+        for path in ["/wp-admin/admin-post.php?action=fixture_export_logs&type=seo&_wpnonce=test", "/cpsess1234/backup"]:
             server.attempts = 0
             webdriver(endpoint + "/url", "POST", {"url": "http://127.0.0.1:%d/" % server.server_port})
             webdriver(endpoint + "/execute/sync", "POST", {
@@ -157,7 +157,6 @@ def exercise(folder, server, base):
                     break
                 time.sleep(.1)
             assert server.attempts == 1, server.attempts
-            print("Transfer markers", [p.name for p in folder.iterdir()], flush=True)
             assert (folder / "done").exists(), "Did not receive the complete original response"
             assert (folder / "received").read_bytes() == DATA
             time.sleep(.5)
