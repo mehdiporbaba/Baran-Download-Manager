@@ -1,16 +1,18 @@
 # Baran project memory
 
-## Public 2.2.0 release preparation (2026-12-10)
+## Published 2.2.0 (2026-12-10)
 
 PR #4 merged the 15-target implementation and documentation checkpoint `a09cd5a` into main at `b1089a178a120e7c3fdd642700200923d22c6f24`. The post-merge [Windows build](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48412431963), source validation 48412432126 and Gitleaks 48412432374 all passed. The earlier implementation evidence for `3594151` is recorded below.
 
-[PR #5](https://github.com/mehdiporbaba/Baran-Download-Manager/pull/5) prepares the native 2.2.0 release. Its initial candidate at `595d7be` passed [Windows CI](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48487256196), validation 48487256132 and Gitleaks 48487256160 with the former Firefox package.
+[PR #5](https://github.com/mehdiporbaba/Baran-Download-Manager/pull/5) merged the native 2.2.0 release at `8ff8d67a4e858eedfc8b455ba823e8c37496729a`. Its initial candidate at `595d7be` passed [Windows CI](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48487256196), validation 48487256132 and Gitleaks 48487256160 with the former Firefox package.
 
 The owner provided the Mozilla-signed Firefox 1.0.4 XPI on 2026-12-10. The native package and release asset now use its unmodified bytes (49,214 bytes, SHA-256 `f1062537f68065a2eb66843b0b773c219941af7dba38a047fbba547630dd2877`). [Signing evidence](browser-extension/signed/release.json) records the seven source files, manifest and extension identity, SHA-256 JAR coverage and detached PKCS7 verification against Mozilla's pinned production add-on root. Installed Firefox acceptance remains separate. The old 1.0.3 binary remains intact. No API credentials are needed to use this returned package.
 
-Release publication runs on a main push with a commit title starting with `Release v2.2.0`. It verifies the build, the matching source and signed package, source/security checks and uploaded digests before marking the release stable. At the time of preparation v2.1.4 was the latest public release. Verify the merged run and GitHub release before reporting 2.2.0 as published. The Mozilla signature covers the Firefox extension only. Manual Windows Setup remains available without Windows publisher signing. Trusted in-app installation requires matching publisher and CMS signatures.
+[v2.2.0](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/tag/v2.2.0) was published as stable/latest at 2026-12-10 07:17:23 UTC, release ID 476297554. The tag resolves to the merge commit above. The [merged Windows build and publication](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48493424690), validation 48493424605, Gitleaks 48493424662 and description sync 48493424640 passed. GitHub returned the expected bilingual body and all six uploaded assets with SHA-256 digests. The XPI matches the supplied bytes including in Portable. Setup is 8,248,330 bytes (SHA-256 `2f5fdd24c4591dc01e17c1c778985a5e44b9b561d24dd1a010c5693f35af07ad`). Portable is 9,741,508 bytes (SHA-256 `735aab97ea8e037f3d382392e6e5ade7ec3f0034259c5b15b551d85093d986c5`). This follow-up records the outcome without changing the release or binaries.
 
-## Current continuation — fifteen partial targets (2026-12-09)
+The Mozilla signature covers the Firefox extension only. Use manual Windows Setup. Trusted in-app installation requires matching publisher and CMS signatures. Back up the profile before migrating protected task data. Next acceptance on an installed system includes Firefox 142+ connection and capture, real device and interface behavior, and the limits in the 15-target matrix. The earlier source-only and pending signature notes below are historical.
+
+## Implementation history — fifteen partial targets (2026-12-09)
 
 Scope: finish I10, B01, B02, B03, B05, L02, M01, M04, M05, M06, T01, R01, D02, D03 and D04 from baseline `192cdb660f4c832f6ff821a4199cdfb94d0b27c7`, on `codex/roadmap-network-engine`, [PR #4](https://github.com/mehdiporbaba/Baran-Download-Manager/pull/4). The nine planned catalogue targets are outside this continuation. The exact implementation, evidence and external acceptance boundaries are in [the 15-target matrix](docs/ROADMAP-15-PARTIAL-CLOSURE.md).
 
