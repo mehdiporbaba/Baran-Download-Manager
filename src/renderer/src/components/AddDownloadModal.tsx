@@ -22,6 +22,7 @@ import { useApp } from '../state'
 import { Modal } from './Modal'
 import { ScheduleField, scheduledTime } from './ScheduleField'
 import { cn, formatBytes, formatDuration, hostOf } from '../lib/format'
+import { downloadHeaders, type DownloadHeaderFields } from '../lib/downloadHeaders'
 
 type Tab = 'link' | 'video' | 'torrent'
 
@@ -133,12 +134,14 @@ export function AddDownloadModal(): React.JSX.Element {
     setUrl(initialUrl)
     setMagnet(isMagnet ? initialUrl : '')
     setSelectedFormat('best')
-    if (initialUrl && nextTab === 'link') void analyzeLink(initialUrl)
+    // State resets above apply on the next render. Do not reuse the previous
+    // form's headers in the first probe of a newly opened link.
+    if (initialUrl && nextTab === 'link') void analyzeLink(initialUrl, {})
     if (initialUrl && nextTab === 'video') void analyzeVideo(initialUrl)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addOpen])
 
-  const analyzeLink = async (raw?: string): Promise<void> => {
+  const analyzeLink = async (raw?: string, fields: DownloadHeaderFields = { referer, ua, cookie, ftpUser, ftpPassword }): Promise<void> => {
     const target = (raw ?? url).trim()
     if (!/^(?:https?|ftps?):\/\//i.test(target)) {
       setError(t.add.errorUrl)
@@ -147,7 +150,7 @@ export function AddDownloadModal(): React.JSX.Element {
     setAnalyzing(true)
     setError(null)
     try {
-      const result = await window.pulse.probe(target,/^ftps?:\/\//i.test(target)?{ftpUser,ftpPassword}:undefined)
+      const result = await window.pulse.probe(target, downloadHeaders(target, fields))
       setProbe(result)
       setFileName(result.fileName)
       // Keep the original URL; native redirect scoping depends on its origin.
@@ -320,10 +323,8 @@ export function AddDownloadModal(): React.JSX.Element {
           setBusy(false)
           return
         }
-        const headers: Record<string, string> = {}
         const isFtp=/^ftps?:\/\//i.test(target)
-        if(isFtp){headers.ftpUser=ftpUser;headers.ftpPassword=ftpPassword}
-        else {if (referer.trim()) headers.Referer = referer.trim();if (ua.trim()) headers['User-Agent'] = ua.trim();if (cookie.trim()) headers.Cookie = cookie.trim()}
+        const headers = downloadHeaders(target, { referer, ua, cookie, ftpUser, ftpPassword })
         const task = await window.pulse.addDownload({
           startAt: scheduledTime(scheduleAt),
             queueId, priority,
@@ -333,7 +334,7 @@ export function AddDownloadModal(): React.JSX.Element {
           dir,
           useDestinationRules: !isFtp&&useDestinationRules,
           connections,
-          headers: Object.keys(headers).length ? headers : undefined,
+          headers,
           expectedSha256: expectedSha256.trim() || undefined,
           mirrors: !isFtp&&mirrorText.trim() ? mirrorText.split(/\r?\n/).map(s=>s.trim()).filter(Boolean) : undefined
         })

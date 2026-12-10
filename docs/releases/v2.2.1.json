@@ -37,6 +37,12 @@
       "fa": "اگر انتقال پس از شروع قطع شد، دوباره در پنل روی دکمهٔ دانلود کلیک کنید. اگر پاسخ اولیهٔ سایت خطا یا صفحهٔ ورود باشد، باران نمی‌تواند فایل را دریافت کند. پنجره‌های خصوصی، فرم‌های `POST`، انواع فایل پشتیبانی‌نشده و مسیرهای سفارشی پنل ممکن است مشمول این روش نشوند. فایل‌های عمومی مانند فایل‌های مسیر `wp-content/uploads` همچنان به روش عادی دانلود می‌شوند."
     },
     {
+      "id": "http-probe-headers",
+      "type": "paragraph",
+      "en": "`Analyze` and download start now use the same entered `Referer`, `User-Agent` and `Cookie` headers. A newly opened form probes with an empty header snapshot so an earlier form cannot supply its credentials. `FTP` credential values retain their existing handling. This fixes a definite request inconsistency; it does not establish the cause of the reported CDN failure.",
+      "fa": "دکمهٔ `Analyze` و شروع دانلود اکنون از همان سرآیندهای واردشدهٔ `Referer`، `User-Agent` و `Cookie` استفاده می‌کنند. تحلیل خودکار فرم تازه با سرآیندهای خالی انجام می‌شود تا اطلاعات ورود فرم قبلی به آن راه پیدا نکند. شیوهٔ استفاده از مقادیر اطلاعات ورود `FTP` حفظ شده است. این تغییر یک ناسازگاری قطعی در درخواست‌ها را رفع می‌کند؛ علت شکست گزارش‌شده در CDN همچنان باید بررسی شود."
+    },
+    {
       "id": "diagnostics-heading",
       "type": "heading",
       "en": "Download errors and diagnostic reports",
