@@ -1,5 +1,13 @@
 # Baran project memory
 
+## Owner acceptance and authorized stable 2.2.2 publication (2026-12-11)
+
+The owner confirmed that the reported CDN failure was caused by the proxy and is now resolved, after the Firefox **No proxy** versus Baran **system proxy** mismatch was identified. This is owner-reported acceptance of the corrected connection route; do not attribute that CDN result to the bounded range-probe recovery alone. Fresh WordPress-click success was already confirmed on the delivered 2.2.1 package. Production cPanel acceptance remains separate. No owner endpoint, original report or private URL is included in this repository.
+
+The owner explicitly requested all changes pushed/merged to `main` and an official public release. The prepared release is **2.2.2**, including the exact Mozilla-signed Firefox **1.0.5** and the complete diagnostics, browser-import, authenticated-response and HTTP-probe changes in [PR #6](https://github.com/mehdiporbaba/Baran-Download-Manager/pull/6). Runtime commit `4e247d16fe93419fa56cb3cd19563423f404d0b4` already passed the four workflow runs recorded below; this checkpoint changes documentation only. Paired English/Persian release notes and README are being updated for stable publication.
+
+At this checkpoint, GitHub still reports main `7fc10f603641f4ee3d280d70c810b672bf117a59` and public latest `v2.2.0`; 2.2.2 is not yet public. Merge PR #6 with a title starting `Release v2.2.2`, keep main at that merge commit while its required push validation/build/publication runs, then verify the stable release tag, exact asset inventory/digests and bilingual body. Record the observed final release and main-build identity in a new checkpoint after publication. Candidate package hashes below identify the earlier delivered build and must not be presented as the final main-build hashes.
+
 ## Owner retry: Firefox direct versus Baran system proxy (2026-12-10)
 
 The next owner report matches the exact delivered 2.2.2 build and includes both older and current-session events. In the new session the ranged probe times out, the ordinary-GET recovery actually executes, and that request also times out. Both attempts use the same local HTTP system-proxy endpoint; approximately 60 seconds pass with no HTTP response and zero bytes. Timeout classification is correct and no log events are dropped. Therefore 2.2.2's recovery did not resolve this particular CDN transfer; rejection of Range alone is not a sufficient explanation.
