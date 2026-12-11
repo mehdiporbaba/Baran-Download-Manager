@@ -1,5 +1,20 @@
 # Baran project memory
 
+## Stable 2.2.2 published and verified (2026-12-11)
+
+[PR #6](https://github.com/mehdiporbaba/Baran-Download-Manager/pull/6) merged all prepared changes into `main` as `b571dd2d216e5b06084744b326c321d8a747e07d`. [Stable v2.2.2](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/tag/v2.2.2) (release ID `477752685`) was published at `2026-12-11T06:20:44Z` and verified as GitHub's latest, non-draft, non-prerelease release. The `v2.2.2` tag and release target both point to that exact main merge/build commit. The live release body exactly matches the complete paired English/Persian source and generated RTL notes. This follow-up checkpoint records publication only; it changes no runtime, tag, signed package or release asset.
+
+The final main commit passed [native Windows build, integration tests and publication](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48724903763), [Windows/Linux source validation](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48724903873), [Gitleaks](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48724903744) and [bilingual description synchronization](https://github.com/mehdiporbaba/Baran-Download-Manager/actions/runs/48724903896). The native workflow includes all 3,521 diagnostic assertions, exact transport validation, actual bounded HTTP recovery/file SHA-256, cancellation and credential-scope tests, provenance, and actual React/Edge single/group/duplicate/cold-start browser imports. Its Firefox job and prepublication verifier rechecked the unchanged genuine Mozilla-signed 1.0.5 and corresponding source. Earlier permanent Firefox-install acceptance remains linked below; that separate workflow is not triggered by a main push.
+
+Final artifact `16492618307` was downloaded and independently verified: 18,167,622 bytes, SHA-256 `1f2764e4df4823a91dd650f0a2e530dec8546199ad54f4fa72e983f62566dddf`. All six published assets match its exact inventory, lengths, SHA-256 values and checksum file. Outer/Portable CRCs, native version `2.2.2.0`, diagnostics/import/recovery code presence and the exact signed XPI inside Portable passed. The final executable build ID is `cd7955b1-b55a-48c9-a0f3-1b7678b7fb18`, SHA-256 `a918a8dcec96887e7f46429540d8a03918440ae3536c03a9406121ec2c615914`. These are the official main-build identifiers; earlier delivered candidate identifiers below are historical.
+
+- Official Setup: 8,271,969 bytes; SHA-256 `8c54539ebc6f1df23c3d6c610695e96a2237c786ebc5143aac60dbdff1c88ece`.
+- Official Portable: 9,768,627 bytes; SHA-256 `20d55f3e93b34643a21f8f085bdbb70c0692d416c430e1ecf220a7d9365e6a9c`.
+- Firefox 1.0.5: 53,444 bytes; SHA-256 `4269e78adced6427ed478064c8ac1789fbe1ad195da8971852768c8295606e61`; the published and bundled copies are byte-for-byte identical.
+- Browser extension ZIP, Chrome submission ZIP and `SHA256SUMS-Native-2.2.2.txt` complete the six public assets. No trusted-update CMS envelope was produced and no Windows Authenticode signature is claimed.
+
+The owner confirmed the reported CDN problem was resolved by correcting the proxy configuration and authorized this publication. Fresh WordPress-click success is also confirmed; actual production cPanel acceptance remains separate. Current deliverables are the public release assets above. This release work is complete; future runtime or signed-extension changes require a new version and their applicable validation, without replacing these published bytes.
+
 ## Owner acceptance and authorized stable 2.2.2 publication (2026-12-11)
 
 The owner confirmed that the reported CDN failure was caused by the proxy and is now resolved, after the Firefox **No proxy** versus Baran **system proxy** mismatch was identified. This is owner-reported acceptance of the corrected connection route; do not attribute that CDN result to the bounded range-probe recovery alone. Fresh WordPress-click success was already confirmed on the delivered 2.2.1 package. Production cPanel acceptance remains separate. No owner endpoint, original report or private URL is included in this repository.
