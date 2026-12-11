@@ -21,6 +21,7 @@ import { useApp, type SortId, type ViewId } from '../state'
 import { cn, formatBytes, formatDuration, formatEta, formatSpeed, hostOf, percentOf, isActive } from '../lib/format'
 import { EmptyArt, KindIcon, ProgressBar, StatusPill } from './primitives'
 import { integrityNotices } from '../lib/integrity'
+import { taskFailureReason, TaskErrorNotice } from './DiagnosticsExport'
 import { Modal } from './Modal'
 import { ScheduleField, scheduledTime, localDateTime } from './ScheduleField'
 
@@ -338,7 +339,6 @@ function TaskRow({
     metaParts.push(hostOf(task.url))
     if (task.resumable) metaParts.push(`${task.connections || 0} ${t.row.connections}`)
   }
-  if (task.status === 'error' && task.error) metaParts.push(task.error)
   const integrity = integrityNotices(task, lang)
   const groupDamaged = task.archiveVerification === 'group_damaged'
   const statusLabel = groupDamaged ? (lang === 'fa' ? 'آرشیو چندپارته معیوب' : 'Damaged archive set') : task.status === 'completed' && (task.sizeVerified === false || task.archiveVerification?.startsWith('unverified')) ? (lang === 'fa' ? 'دریافت‌شده؛ بررسی ناقص' : 'Downloaded; unchecked') : t.status[task.status]
@@ -370,20 +370,20 @@ function TaskRow({
     const eta = active ? formatEta(task.eta, lang) : '—'
     return <>
       <div role="row" tabIndex={0} aria-selected={selected} className={cn('compact-download-grid compact-download-row row-hover', selected && 'row-selected')} onClick={onSelect} onDoubleClick={openProgress} onContextMenu={event => { event.preventDefault(); onSelect(); setMoreOpen(true) }} onKeyDown={event => { if (event.target === event.currentTarget && event.key === 'Enter') { event.preventDefault(); openProgress() } }}>
-        <div role="cell" className="flex min-w-0 items-center gap-2"><KindIcon task={task} size={30}/><div className="min-w-0"><div className="truncate text-[13px] font-semibold" dir="auto" title={task.name}>{task.name}</div><div className="truncate text-xs text-muted" dir="auto" title={metaParts.join(' · ')}><span className="compact-inline-status">{statusLabel} · </span>{metaParts.join(' · ')}</div><div className="compact-inline-transfer text-xs tabular text-muted">{speed} · {t.row.eta} {eta}</div></div></div>
+        <div role="cell" className="flex min-w-0 items-center gap-2"><KindIcon task={task} size={30}/><div className="min-w-0"><div className="truncate text-[13px] font-semibold" dir="auto" title={task.name}>{task.name}</div><div className="truncate text-xs text-muted" dir="auto" title={metaParts.join(' · ')}><span className="compact-inline-status">{statusLabel} · </span>{metaParts.join(' · ')}</div>{task.status === 'error' && <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-bad" dir="auto">{taskFailureReason(task,lang)}</p>}<div className="compact-inline-transfer text-xs tabular text-muted">{speed} · {t.row.eta} {eta}</div></div></div>
         <div role="cell" className="min-w-0 space-y-1"><div className="flex items-center justify-between gap-2 text-xs tabular"><span className="truncate" dir="ltr">{formatBytes(task.downloaded)} / {task.size > 0 ? formatBytes(task.size) : '?'}</span><strong className="shrink-0 text-brand">{task.size > 0 ? `${percent.toFixed(0)}%` : '—'}</strong></div><ProgressBar task={task}/></div>
         <div role="cell" className="compact-status"><StatusPill status={groupDamaged ? 'error' : task.status} label={statusLabel}/></div>
         <div role="cell" className="compact-transfer min-w-0 text-xs tabular"><div className={active ? 'font-semibold text-brand2' : 'text-muted'}>{speed}</div><div className="truncate text-muted" title={`${t.row.eta} ${eta}`}>{t.row.eta} {eta}</div></div>
         <div role="cell" className="flex items-center justify-end gap-1" onDoubleClick={event => event.stopPropagation()}><button type="button" className="icon-btn h-8 w-8" aria-label={completed ? t.row.open : pausable ? t.row.pause : t.row.resume} title={completed ? t.row.open : pausable ? t.row.pause : t.row.resume} onClick={event => { event.stopPropagation(); primaryAction() }}>{completed ? <ExternalLink size={15}/> : pausable ? <Pause size={15}/> : <Play size={15}/>}</button><button type="button" className="icon-btn h-8 w-8" aria-label={lang === 'fa' ? 'عملیات بیشتر' : 'More actions'} title={lang === 'fa' ? 'عملیات بیشتر' : 'More actions'} onClick={event => { event.stopPropagation(); onSelect(); setMoreOpen(true) }}><MoreHorizontal size={17}/></button></div>
       </div>
-      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} width={420}><div className="space-y-4 p-5"><h2 className="break-words pe-6 text-sm font-semibold" dir="auto">{task.name}</h2><div className="flex flex-wrap gap-2">
+      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} width={420}><div className="space-y-4 p-5"><h2 className="break-words pe-6 text-sm font-semibold" dir="auto">{task.name}</h2><TaskErrorNotice task={task}/><div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" onClick={() => { setMoreOpen(false); openProgress() }}>{lang === 'fa' ? 'پنجرهٔ دانلود' : 'Download window'}</button>
         <button className="btn btn-ghost" onClick={() => { setMoreOpen(false); void window.pulse.revealTask(task.id) }}><FolderOpen size={14}/>{t.row.folder}</button>
         <button className="btn btn-ghost" onClick={() => { setMoreOpen(false); void copyLink() }}><Copy size={14}/>{t.row.copy}</button>
         {!completed && !['connecting','downloading','verifying'].includes(task.status) && <button className="btn btn-ghost" onClick={() => { setMoreOpen(false); onSchedule() }}><CalendarClock size={14}/>{lang === 'fa' ? 'زمان‌بندی' : 'Schedule'}</button>}
         {task.kind === 'http' && task.downloaded > 0 && ['paused','error'].includes(task.status) && <button className="btn btn-ghost" onClick={() => { setMoreOpen(false); onReplace() }}><Link2 size={14}/>{lang === 'fa' ? 'جایگزینی لینک' : 'Replace link'}</button>}
         <button className="btn btn-ghost text-bad" onClick={() => { setMoreOpen(false); onRemove() }}><Trash2 size={14}/>{t.row.remove}</button>
-      </div>{task.error && <p className="break-words text-xs text-bad">{task.error}</p>}</div></Modal>
+      </div></div></Modal>
     </>
   }
 
@@ -430,6 +430,7 @@ function TaskRow({
               {metaParts.join(' · ')}
             </span>
           </div>
+          {task.status === 'error' && <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-bad" dir="auto">{taskFailureReason(task,lang)}</p>}
           <div className="mt-2 flex items-center gap-2.5">
             <div className="flex-1">
               <ProgressBar task={task} />
@@ -465,7 +466,7 @@ function TaskRow({
                   : task.status === 'connecting'
                     ? t.row.processing
                     : task.status === 'error'
-                      ? (task.error || '').slice(0, 24)
+                      ? t.status.error
                       : task.kind === 'torrent'
                         ? `${task.torrent?.peers ?? 0} ${t.row.peers}`
                         : t.status[task.status]}

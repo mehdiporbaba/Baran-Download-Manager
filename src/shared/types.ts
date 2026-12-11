@@ -410,11 +410,13 @@ export type MainEvent =
   | { type: 'toast'; level: 'info' | 'success' | 'error'; message: string }
   | { type: 'clipboard:url'; url: string }
   | { type: 'open-add'; url?: string }
-  | { type: 'navigate'; view: string }
+  | { type: 'navigate'; view: string; linkIds?: string[] }
   | { type: 'window:state'; maximized: boolean }
   | { type: 'settings'; settings: Settings }
 
 export interface PulseAPI {
+  /** Native diagnostic report chosen and saved locally by the user. */
+  exportDiagnostics?(taskId?: string): Promise<{ path: string } | null>
   openProgressWindow?(id: string): Promise<void>
   setTaskSpeedLimit?(id: string, bytesPerSecond: number): Promise<void>
   setTaskChecksum?(id: string, sha256: string): Promise<void>

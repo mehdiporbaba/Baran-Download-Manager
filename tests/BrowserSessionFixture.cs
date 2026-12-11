@@ -2,7 +2,39 @@ using System;
 using Baran;
 class BrowserSessionFixture {
   static void Check(bool value) { if (!value) throw new Exception("Session policy regression"); }
+  static void CheckPanelDownloads() {
+    foreach (string path in new [] {
+      "/wp-admin/admin-post.php?action=export",
+      "/blog/wp-admin/export.php?download=true",
+      "/blog/wp-admin/admin-ajax.php?action=download",
+      "/blog/wp-login.php?redirect_to=dashboard",
+      "/download?type=csv&_wpnonce=fixture",
+      "/download?_ajax_nonce=fixture&action=export",
+      "/download?_wp_http_referer=%2Fblog%2Fwp-admin%2Ftools.php",
+      "/cpsess1234567890/frontend/theme/filemanager/download"
+    }) Check(BrowserSessionPolicy.RequiresBrowser("https://example.com" + path));
+    foreach (int port in new [] { 2082, 2083, 2086, 2087, 2095, 2096 })
+      Check(BrowserSessionPolicy.RequiresBrowser("https://example.com:" + port + "/download/archive.zip"));
+    foreach (string path in new [] {
+      "/wp-content/uploads/2026/public.zip",
+      "/release.zip?signature=fixture&expires=1234",
+      "/download?file=wp-login.php&note=_wpnonce",
+      "/blog/wp-login.php.zip",
+      "/cpsession-notes/public.pdf",
+      "/archive?next=%2Fwp-admin%2Fadmin-post.php"
+    }) Check(!BrowserSessionPolicy.RequiresBrowser("https://example.com" + path));
+    foreach (string url in new [] { "https://example.com/blog/wp-login.php", "https://example.com:2083/login/" }) {
+      bool refused = false;
+      try { BrowserSessionPolicy.ValidateResponse(new Uri(url), "text/html; charset=UTF-8"); }
+      catch (System.IO.InvalidDataException) { refused = true; }
+      Check(refused);
+    }
+    BrowserSessionPolicy.ValidateResponse(new Uri("https://example.com/login-guide.html"), "text/html");
+    BrowserSessionPolicy.ValidateResponse(new Uri("https://example.com/wp-admin/admin-post.php?action=export"), "text/csv");
+    Console.WriteLine("PASS session policy: WordPress and cPanel links detected, login pages rejected and ordinary URLs preserved");
+  }
   public static void Main() {
+    CheckPanelDownloads();
     Check(BrowserSessionPolicy.RequiresBrowser("https://search.google.com/u/2/search-console/verification-download?resource_id=example"));
     Check(!BrowserSessionPolicy.RequiresBrowser("https://search.google.com.evil.example/search-console/verification-download"));
     Check(!BrowserSessionPolicy.RequiresBrowser("https://example.com/google-verification.html"));

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 namespace Baran {
   public sealed class Core : IDisposable {
     public readonly StateStore Store;
+    public readonly Diagnostics Events;
     public readonly NativeNetwork Network;
     public readonly Links Inbox;
     public readonly Media Media;
@@ -36,16 +37,17 @@ namespace Baran {
     readonly Timer timer;
     readonly Dictionary<string, long> previous = new Dictionary<string, long>();
     readonly List<object> history = new List<object>();
-    bool dirty; long saved; int ticking; bool closed, routingChanging;
+    bool dirty; long saved,diagnosticProgressAt; int ticking; bool closed, routingChanging;
     readonly object archiveGate=new object();
     readonly CancellationTokenSource archiveStop=new CancellationTokenSource();
     Task archiveWork; long archivePoll;
     public Func<string, object[], Task<object>> Ui;
     public Action RevealBrowserImport;
-    public string Runtime = "WebView2", Version = "2.2.0";
+    public string Runtime = "WebView2", Version = "2.2.2";
     public Core(string profile, string root, Action<object> notify, bool testing = false) {
       this.testing = testing;
-      emit = notify; Store = new StateStore(profile); Network = new NativeNetwork(Store);
+      emit = notify; Store = new StateStore(profile); Events = new Diagnostics(profile); Network = new NativeNetwork(Store, Events);
+      Events.Log("app","started","info",null,J.Obj("version",Version,"buildId",typeof(Core).Assembly.ManifestModule.ModuleVersionId.ToString("N"),"osVersion",Environment.OSVersion.Version.ToString(),"runtime",Environment.Version.ToString(),"proxyMode",J.Str(Store.Settings,"proxyMode"),"vpn",Network.Vpn.Enabled,"fusion",Network.Fusion.Enabled));
       debrid = new DebridProviders(profile, Network);
       repositoryFiles=new RepositoryFiles(Network);
       wake = new WakeScheduler(Path.Combine(root, "Baran Download Manager.exe"), testing);
@@ -70,12 +72,15 @@ namespace Baran {
         string status = J.Str(data, "status");
         if (new [] { "downloading", "connecting", "verifying" }.Contains(status)) data["status"] = J.Bool(Store.Settings, "autoResume") ? "queued" : "paused";
         if (J.Str(data, "kind") == "torrent") { var meta = new Dictionary<string, object>(J.Map(J.Get(data, "torrent"))); meta["seeding"] = false; meta["uploadSpeed"] = 0; data["torrent"] = meta; data.Remove("nativeGid"); }
+        if(J.Bool(data,"browserStream") && status!="completed"){
+          data["status"]="error";data["error"]=PanelInterrupted;
+        }
         records[J.Str(data, "id")] = new DownloadRecord(data);
       }
       subscriptions=new SubscriptionMonitor(Store,Network,EnqueueSubscription,SubscriptionsAllowed);
       rpc=new LocalRpc(this);rpcVault=new UserSecrets(profile,"local-rpc-secret");
       if(J.Bool(Store.Settings,"rpcEnabled")){try{rpc.Start((int)J.Num(Store.Settings,"rpcPort",6800),rpcVault.Read());}catch(Exception){Toast("error","Local RPC could not start; review its settings.");}}
-      timer = new Timer(state => { if (Interlocked.Exchange(ref ticking, 1) == 0) Task.Run(async () => { try { await Tick().ConfigureAwait(false); } catch (Exception error) { Toast("error", error.Message); } finally { Interlocked.Exchange(ref ticking, 0); } }); }, null, 1000, 1000);
+      timer = new Timer(state => { if (Interlocked.Exchange(ref ticking, 1) == 0) Task.Run(async () => { try { await Tick().ConfigureAwait(false); } catch (Exception error) { Events.Error("scheduler","tick.failed",null,error); Toast("error", error.Message); } finally { Interlocked.Exchange(ref ticking, 0); } }); }, null, 1000, 1000);
       SyncWake(); SyncAutomation();
     }
     void SyncAutomation(){lock(automationGate){
@@ -147,6 +152,8 @@ namespace Baran {
     public void Patch(DownloadRecord record, Dictionary<string, object> values) {
       Dictionary<string, object> data;
       lock (gate) { data = new Dictionary<string, object>(record.Data); foreach (var item in values) data[item.Key] = item.Value; record.Metrics.Update(record.Data,data,TransferMetrics.Clock); data["updatedAt"] = J.Now(); record.Data = data; dirty = true; }
+      if(values.ContainsKey("status") || values.ContainsKey("error"))
+        Events.Log("task","state",J.Str(data,"status")=="error"?"error":"info",J.Str(data,"id"),J.Obj("state",J.Str(data,"status"),"reason",J.Str(data,"error"),"size",J.Num(data,"size"),"downloaded",J.Num(data,"downloaded"),"resumable",J.Bool(data,"resumable")));
       if (values.ContainsKey("status") || values.ContainsKey("error") || J.Now() - record.LastEmit >= 120) { record.LastEmit = J.Now(); Emit(J.Obj("type", "task:update", "task", data)); }
     }
     void Save() { lock (gate) { Store.Tasks = records.Values.Select(row => row.Data).ToList(); Store.Save(); dirty = false; saved = J.Now(); SyncWake(); } }
@@ -234,6 +241,7 @@ namespace Baran {
         data["torrent"] = meta; data["fileIndices"] = Torrents.FileIndices(J.Get(input,"fileIndices"));data["seedMinutes"]=Torrents.SeedMinutes(input,Store.Settings);data["seedRatioPercent"]=Torrents.SeedRatio(input,Store.Settings);
       }
       lock (gate) { data["order"] = records.Count == 0 ? 1 : records.Values.Max(row => J.Num(row.Data, "order")) + 1; records[id] = new DownloadRecord(data); dirty = true; }
+      Events.Log("task","created","info",id,J.Obj("url",url,"kind",kind,"connections",J.Num(data,"maxConnections"),"state","queued"));
       Emit(J.Obj("type", "task:add", "task", data)); Save(); Schedule(); return data;
     }
     static bool MediaUrlSafe(string url) { try { return MediaUrl(url); } catch { return false; } }
@@ -255,6 +263,7 @@ namespace Baran {
         int slots=(int)J.Num(Store.Settings,"maxConcurrent",3)-used.Values.Sum();
         foreach(var row in records.Values.OrderByDescending(value=>J.Num(value.Data,"priority")).ThenBy(value=>J.Num(value.Data,"order"))) {
           if (slots <= 0) break;
+          if(J.Bool(row.Data,"browserStream"))continue;
           if (J.Str(row.Data, "status") != "queued" || J.Num(row.Data, "startAt") > J.Now() || row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) continue;
           if(Network.Fusion.Enabled||Network.Vpn.Enabled){
             string kind=J.Str(row.Data,"kind");
@@ -270,7 +279,23 @@ namespace Baran {
         }
       }
     }
+    // Describe the stored attempt, without inferring its creation version or
+    // claiming that a URL-only request carries the browser's live response.
+    void TraceTaskAttempt(string name,object data) {
+      try {
+        bool stream=J.Bool(data,"browserStream");
+        string url=J.Str(data,"url");
+        object requiresBrowser=stream?(object)true:null;
+        if(!stream) { try { requiresBrowser=BrowserSessionPolicy.RequiresBrowser(url); } catch { } }
+        Events.Log("task",name,"info",J.Str(data,"id"),J.Obj("kind",J.Str(data,"kind"),"url",url,
+          "state",J.Str(data,"status"),"downloaded",J.Num(data,"downloaded"),
+          "browserStream",stream,"requiresBrowser",requiresBrowser,
+          "proxyMode",J.Str(Store.Settings,"proxyMode"),"vpn",Network.Vpn.Enabled,"fusion",Network.Fusion.Enabled));
+      } catch { /* Diagnostics must not change the transfer or retry behavior. */ }
+    }
     async Task Execute(DownloadRecord row) {
+      using(Events.Scope(J.Str(row.Data,"id"))){
+      TraceTaskAttempt("start",row.Data);
       try {
         string kind = J.Str(row.Data, "kind");
         if (kind == "http") { row.Limiter.Reset(J.Num(row.Data, "speedLimit")); if(FtpTransport.IsUrl(J.Str(row.Data,"url")))await ftp.Start(row,row.Cancel.Token).ConfigureAwait(false);else await http.Start(row, row.Cancel.Token).ConfigureAwait(false); }
@@ -281,7 +306,7 @@ namespace Baran {
         else if(J.Bool(row.Data,"resumable"))Patch(row,J.Obj("status","paused","quotaHeld",true,"error","HTTP data budget reached","speed",0,"eta",0,"connections",0));
         else Patch(row,J.Obj("status","error","quotaHeld",false,"error","HTTP budget reached; server does not support safe resume. Partial file kept.","speed",0,"eta",0,"connections",0));
       } catch (OperationCanceledException) { MarkPaused(row); }
-      catch (Exception error) { if (row.Cancel.IsCancellationRequested) MarkPaused(row); else Patch(row, J.Obj("status", "error", "error", error.Message, "speed", 0, "eta", 0, "connections", 0)); }
+      catch (Exception error) { Events.Error("task","failed",null,error,J.Obj("phase","execute")); if (row.Cancel.IsCancellationRequested) MarkPaused(row); else Patch(row, J.Obj("status", "error", "error", error.Message, "speed", 0, "eta", 0, "connections", 0)); }
       finally { Network.Usage.Flush(); Save(); }
       if (J.Str(row.Data, "status") == "completed") {
         string archive=J.Str(row.Data,"archiveVerification");
@@ -289,6 +314,7 @@ namespace Baran {
         Emit(J.Obj("type", "toast", "level", uncheckedFile ? "info" : "success", "message", (uncheckedFile ? "Downloaded (verification incomplete): " : "Completed: ") + J.Str(row.Data, "name")));
         Emit(J.Obj("type","download:finished","id",J.Str(row.Data,"id"),"outcome",uncheckedFile?"unchecked":"complete"));
       }else if(J.Str(row.Data,"status")=="error")Emit(J.Obj("type","download:finished","id",J.Str(row.Data,"id"),"outcome","error"));
+      }
     }
     void MarkPaused(DownloadRecord row) {
       var update = J.Obj("status", J.Get(row.Data, "completedAt") != null && J.Num(row.Data, "size") > 0 && J.Num(row.Data, "downloaded") >= J.Num(row.Data, "size") ? "completed" : "paused", "speed", 0, "eta", 0, "connections", 0);
@@ -340,6 +366,10 @@ namespace Baran {
     public async Task Pause(string id,bool queueHold=false) {
       var row = Find(id); if (row.Refreshing) throw new Exception("Wait for link verification to finish");
       lock(gate){
+        if(J.Bool(row.Data,"browserStream")){
+          if(!queueHold && J.Str(row.Data,"status")=="downloading")UpdatePanel(id,J.Num(row.Data,"downloaded"),null,PanelInterrupted);
+          return;
+        }
         if(queueHold&&!new[]{"connecting","downloading","verifying"}.Contains(J.Str(row.Data,"status")))return;
         if(J.Str(row.Data,"status")!="completed")Patch(row,J.Obj("status","paused","speed",0,"eta",0,"connections",0,"queueHeld",queueHold,"quotaHeld",false));
       }
@@ -349,7 +379,10 @@ namespace Baran {
       Save();
     }
     public void Resume(string id) {
-      var row = Find(id); if (row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Wait for the current operation to stop");
+      var row = Find(id);
+      TraceTaskAttempt("resume.requested",row.Data);
+      if (row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Wait for the current operation to stop");
+      if(J.Bool(row.Data,"browserStream"))throw new InvalidOperationException(PanelInterrupted);
       if (!new [] { "paused", "error", "canceled" }.Contains(J.Str(row.Data, "status"))) return;
       if(J.Str(row.Data,"kind")=="torrent")Torrent.RequireRoutingSupport();
       Patch(row, J.Obj("status", "queued", "error", null,"queueHeld",false,"quotaHeld",false,"torrentRouteHeld",false)); Save(); Schedule();
@@ -369,6 +402,7 @@ namespace Baran {
     public async Task Replace(string id, string url,object headers=null) {
       var row = Find(id);
       if(FtpTransport.IsUrl(J.Str(row.Data,"url")))throw new InvalidOperationException("FTP source replacement is not supported; keep the original partial file");
+      if(J.Bool(row.Data,"browserStream"))throw new InvalidOperationException(PanelInterrupted);
       lock (gate) { if (J.Str(row.Data, "kind") != "http" || !new [] { "paused", "error" }.Contains(J.Str(row.Data, "status")) || row.Refreshing || (row.Work != null && !row.Work.IsCompleted)) throw new Exception("Pause the direct download first"); row.Refreshing = true; }
       try { var result = await http.Replace(row, url,headers).ConfigureAwait(false); result["status"] = "paused"; result["error"] = null; Patch(row, result); Save(); }
       finally { row.Refreshing = false; }
@@ -425,6 +459,11 @@ namespace Baran {
     }
     async Task Tick() {
       if(closed)return;
+      if(J.Now()-diagnosticProgressAt>=5000){
+        diagnosticProgressAt=J.Now();
+        lock(gate){foreach(var row in records.Values.Where(Active))
+          Events.Log("task","progress","info",J.Str(row.Data,"id"),J.Obj("state",J.Str(row.Data,"status"),"size",J.Num(row.Data,"size"),"downloaded",J.Num(row.Data,"downloaded"),"speed",J.Num(row.Data,"speed"),"connections",J.Num(row.Data,"connections")));}
+      }
       subscriptions.Tick();
       galleries.Tick();
       long sessionNow=J.Now();
@@ -463,18 +502,86 @@ namespace Baran {
       string directory = J.Str(Store.Settings, "downloadDir"); long free = 0; try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(directory))).AvailableFreeSpace; } catch { }
       return J.Obj("tasks", tasks, "settings", settings, "stats", Stats(), "system", J.Obj("platform", "win32", "version", Environment.OSVersion.VersionString, "appVersion", Version, "freeDisk", free, "downloadDir", directory, "defaultDir", directory, "runtime", J.Obj("electron", "", "chrome", Runtime, "node", ""), "maximized", false, "autoStartSupported", true));
     }
-    public void BrowserImported() { Emit(J.Obj("type", "navigate", "view", "links")); if (RevealBrowserImport != null) RevealBrowserImport(); Toast("info", "Browser links received. Review them in Link Grabber."); }
-    bool browserReady; string pendingBrowserUrl;
+    const string PanelInterrupted="The live browser transfer stopped. Click the original download again. / انتقال قطع شد. روی لینک اصلی دانلود دوباره کلیک کنید.";
+    // A live response has no replayable URL. Only the origin belongs in history.
+    public string BeginPanel(string url,string fileName,long size) {
+      string id=Guid.NewGuid().ToString("N");
+      var data=J.Obj("id",id,"kind","http","browserStream",true,"url",J.Url(url).GetLeftPart(UriPartial.Authority)+"/",
+        "fileName",fileName,"name",fileName,"dir",J.Str(Store.Settings,"downloadDir"),"category",Category(fileName),
+        "status","downloading","downloaded",0,"size",Math.Max(0L,size),"speed",0,"eta",0,"connections",1,
+        "resumable",false,"queueId","main","priority",0,"createdAt",J.Now(),"updatedAt",J.Now());
+      lock(gate){
+        if(closed)throw new InvalidOperationException("Baran is closing");
+        data["order"]=records.Count==0?1:records.Values.Max(r=>J.Num(r.Data,"order"))+1;
+        records[id]=new DownloadRecord(data);
+        try{Save();}catch{records.Remove(id);throw;}
+      }
+      Emit(J.Obj("type","task:add","task",data));
+      TraceTaskAttempt("start",data);
+      Events.Log("browser","transfer.started","info",id,J.Obj("url",url,"size",size,"browserStream",true,"state","downloading"));
+      if(RevealBrowserImport!=null)RevealBrowserImport();
+      return id;
+    }
+    public bool PanelActive(string id){
+      DownloadRecord row;
+      lock(gate)return !closed && records.TryGetValue(id,out row) && J.Bool(row.Data,"browserStream") && J.Str(row.Data,"status")=="downloading";
+    }
+    public void UpdatePanel(string id,long received,string finalPath,string error){
+      lock(gate){
+        DownloadRecord row;
+        if(!records.TryGetValue(id,out row)||!J.Bool(row.Data,"browserStream")||J.Str(row.Data,"status")!="downloading")return;
+        if(finalPath==null && error==null){Patch(row,J.Obj("downloaded",received));return;}
+        if(finalPath==null)Patch(row,J.Obj("status","error","error",error??PanelInterrupted,"speed",0,"connections",0,"eta",0));
+        else Patch(row,J.Obj("status","completed","fileName",Path.GetFileName(finalPath),"name",Path.GetFileName(finalPath),
+          "filePath",finalPath,"downloaded",received,"size",received,"completedAt",J.Now(),"speed",0,"eta",0,"connections",0));
+        Save();
+      }
+    }
+    public void BrowserImported(IEnumerable<string> urls = null) {
+      var canonical=new HashSet<string>(StringComparer.Ordinal);
+      foreach(string url in urls??new string[0]) { try { canonical.Add(J.Url(url).AbsoluteUri); } catch { } }
+      // Include existing rows so sending an already imported URL reveals it
+      // even when a previous search or package filter would hide it.
+      string[] ids=Inbox.List().Where(row=>canonical.Contains(J.Str(row,"url"))).Select(row=>J.Str(row,"id")).ToArray();
+      lock(gate) {
+        if(browserReady)Emit(J.Obj("type","navigate","view","links","linkIds",ids));
+        else { pendingBrowserImport=true;pendingBrowserLinkIds.UnionWith(ids); }
+      }
+      if (RevealBrowserImport != null) RevealBrowserImport();
+      Toast("info", "Browser links received. Review them in Link Grabber.");
+    }
+    bool browserReady,pendingBrowserImport; string pendingBrowserUrl;
+    readonly HashSet<string> pendingBrowserLinkIds=new HashSet<string>(StringComparer.Ordinal);
     public void BrowserDownloadRequested(string url) {
       lock (gate) { if (browserReady) Emit(J.Obj("type", "open-add", "url", url)); else pendingBrowserUrl = url; }
       if (RevealBrowserImport != null) RevealBrowserImport();
     }
     public async Task<object> Invoke(string method, object[] args) {
+      if(new[]{"snapshot","readClipboard","browserReady"}.Contains(method))return await InvokeCore(method,args).ConfigureAwait(false);
+      string taskId=args.Length>0 && new[]{"pauseTask","cancelTask","resumeTask","retryTask","removeTask","openProgressWindow","exportDiagnostics","replaceUrl","scheduleTask","setTaskSpeedLimit","setTaskChecksum","setTaskCloseOnComplete","openTask","revealTask"}.Contains(method)?Convert.ToString(args[0]):null;
+      using(Events.Scope(taskId)){
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();
+        Events.Log("command","begin","info",taskId,J.Obj("action",method));
+        try {
+          object result=await InvokeCore(method,args).ConfigureAwait(false);
+          Events.Log("command","complete","info",taskId,J.Obj("action",method,"elapsedMs",elapsed.ElapsedMilliseconds));
+          return result;
+        }catch(Exception error){Events.Error("command","failed",taskId,error,J.Obj("action",method,"elapsedMs",elapsed.ElapsedMilliseconds));throw;}
+      }
+    }
+    async Task<object> InvokeCore(string method, object[] args) {
       Func<int, object> arg = index => index < args.Length ? args[index] : null;
       Func<int, string> str = index => Convert.ToString(arg(index)) ?? "";
       switch (method) {
         case "browserReady": {
-          lock (gate) { browserReady = true; if (pendingBrowserUrl != null) { Emit(J.Obj("type", "open-add", "url", pendingBrowserUrl)); pendingBrowserUrl = null; } } return null;
+          lock (gate) {
+            browserReady = true;
+            if(pendingBrowserImport) {
+              Emit(J.Obj("type","navigate","view","links","linkIds",pendingBrowserLinkIds.ToArray()));
+              pendingBrowserImport=false;pendingBrowserLinkIds.Clear();
+            }
+            if (pendingBrowserUrl != null) { Emit(J.Obj("type", "open-add", "url", pendingBrowserUrl)); pendingBrowserUrl = null; }
+          } return null;
         }
         case "connected": return await Connected(str(0), arg(1)).ConfigureAwait(false);
         case "snapshot": return Snapshot();
@@ -487,7 +594,8 @@ namespace Baran {
         case "replaceUrl": await Replace(str(0), str(1)).ConfigureAwait(false); return null;
         case "removeTask": await Remove(str(0), Convert.ToBoolean(arg(1))).ConfigureAwait(false); return null;
         case "scheduleTask": {
-          var row = Find(str(0)); if (row.Refreshing || (row.Work != null && !row.Work.IsCompleted) || !new [] { "paused", "queued", "error" }.Contains(J.Str(row.Data, "status"))) throw new Exception("Pause the download before scheduling");
+          var row = Find(str(0)); if(J.Bool(row.Data,"browserStream"))throw new InvalidOperationException(PanelInterrupted);
+          if (row.Refreshing || (row.Work != null && !row.Work.IsCompleted) || !new [] { "paused", "queued", "error" }.Contains(J.Str(row.Data, "status"))) throw new Exception("Pause the download before scheduling");
           Patch(row, J.Obj("startAt", StartAt(J.Obj("startAt", arg(1))), "status", "queued", "error", null)); Save(); Schedule(); return null;
         }
         case "clearCompleted": { string[] ids; lock (gate) ids = records.Values.Where(row => J.Str(row.Data, "status") == "completed").Select(row => J.Str(row.Data, "id")).ToArray(); foreach (string id in ids) await Remove(id, false).ConfigureAwait(false); return null; }
@@ -557,6 +665,7 @@ namespace Baran {
         case "browserRecaptureBegin": {
           lock(gate){
             var row=Find(J.Str(input,"id"));
+            if(J.Bool(row.Data,"browserStream"))throw new InvalidOperationException(PanelInterrupted);
             if(J.Str(row.Data,"kind")!="http"||FtpTransport.IsUrl(J.Str(row.Data,"url"))||!new[]{"paused","error"}.Contains(J.Str(row.Data,"status"))||row.Refreshing||(row.Work!=null&&!row.Work.IsCompleted))throw new InvalidOperationException("Pause the direct download before browser recapture");
             return BrowserRecapture.Begin(J.Str(row.Data,"id"),J.Str(row.Data,"name"),J.Str(row.Data,"url"),J.Now());
           }
@@ -780,6 +889,7 @@ namespace Baran {
       foreach (var row in values) if (row.Cancel != null) row.Cancel.Cancel();
       await Task.WhenAll(values.Where(row => row.Work != null).Select(row => row.Work)).ConfigureAwait(false);
       Save(); Inbox.Dispose(); Torrent.Dispose(); Network.Dispose(); archiveStop.Dispose();
+      Events.Log("app","stopped","info",null);Events.Dispose();
     }
     public void Dispose() { Stop().GetAwaiter().GetResult(); }
   }

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.2.2 — 2026-12-11
+
+- Report internal response-header deadlines as timeouts instead of user cancellation. Add one bounded ordinary GET fallback when the initial byte-range probe times out or returns HTTP 400, 405, 416 or 501, while preserving the configured route, scoped headers, authentication refusals and integrity checks.
+- Include the 2.2.1 corrections: visible single/group context-menu imports, cold-start and stale-response handling, shared Analyze/start headers, original Firefox panel-response transfer and the unchanged Mozilla-signed Firefox 1.0.5 package.
+- Include bounded local JSONL diagnostics, visible failure reasons and task/general exports. Add a native probe regression gate immediately after the Windows build. The implementation passed the native Windows build, Windows/Linux source checks, Firefox signature/panel tests and Gitleaks, including 3,521 diagnostic assertions.
+- The owner confirmed successful fresh-click WordPress downloads and resolution of the reported CDN download after correcting the proxy configuration. The ordinary-GET fallback is a separate compatibility improvement; production cPanel acceptance remains separate.
+- Complete paired release notes and installation information: [2.2.2](docs/RELEASE-2.2.2.md). Stable packages are built and verified from the merged main commit by the release workflow.
+
+### فارسی
+
+- پایان مهلت داخلی دریافت سرآیند پاسخ، به‌صورت اتمام مهلت نمایش داده می‌شود و با لغو از طرف کاربر اشتباه نمی‌شود. اگر بررسی اولیهٔ بازهٔ بایتی به پایان مهلت برسد یا پاسخ HTTP 400، 405، 416 یا 501 دریافت کند، یک تلاش محدود با GET عادی انجام می‌شود؛ مسیر تنظیم‌شده، سرآیندهای محدود به مبدأ مجاز، رد احراز هویت و بررسی سلامت حفظ می‌شوند.
+- اصلاحات ۲٫۲٫۱ را نیز شامل می‌شود: ورود قابل مشاهدهٔ لینک تکی و گروهی از راست‌کلیک، مدیریت شروع سرد و پاسخ دیررس، سرآیند مشترک تحلیل و شروع، انتقال پاسخ اصلی پنل از فایرفاکس و بستهٔ بدون تغییر افزونهٔ فایرفاکس ۱٫۰٫۵ با امضای موزیلا.
+- گزارش محلی و محدود JSONL، نمایش علت خطا و خروجی گزارش تکی و عمومی حفظ شده‌اند. آزمون بازگشت بررسی اولیهٔ شبکه بلافاصله پس از ساخت ویندوز اضافه شده است. پیاده‌سازی، ساخت بومی ویندوز، بررسی کد ویندوز و لینوکس، آزمون امضا و انتقال پنل فایرفاکس و Gitleaks را گذرانده است؛ ۳٬۵۲۱ بررسی گزارش‌گیری نیز موفق شدند.
+- مالک موفقیت دانلود وردپرس با کلیک تازه و رفع مشکل دانلود CDN گزارش‌شده با اصلاح تنظیم پراکسی را تأیید کرد. تلاش جایگزین با GET عادی، بهبود جداگانه‌ای برای سازگاری است؛ پذیرش سی‌پنل واقعی همچنان جداست.
+- توضیحات کامل دوزبانه و اطلاعات نصب: [۲٫۲٫۲](docs/RELEASE-2.2.2.md). گردش انتشار، بسته‌های پایدار را از کامیت ادغام‌شده در main می‌سازد و بررسی می‌کند.
+
 ## 2.1.0-beta.2
 
 - Bundle the pinned Mozilla-signed XPI and add Install & connect Firefox, using installed Firefox directly and registering its native host. Firefox retains its final permission prompt. Keep Repair connection for existing installations.

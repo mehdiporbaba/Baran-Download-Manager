@@ -4,6 +4,8 @@ import { useApp } from '../state'
 import { formatBytes, formatEta, formatSpeed, hostOf, percentOf } from '../lib/format'
 import { KindIcon, ProgressBar, StatusPill } from './primitives'
 import { integrityNotices } from '../lib/integrity'
+import { DiagnosticsExport, TaskErrorNotice } from './DiagnosticsExport'
+import { Toasts } from './Toasts'
 
 const words = {
   en: { title: 'Download', status: 'Status', limit: 'Speed limit', options: 'Completion & tools', downloaded: 'Downloaded', size: 'File size', speed: 'Transfer rate', eta: 'Time left', resume: 'Resume', pause: 'Pause', open: 'Open file', folder: 'Open folder', hide: 'Hide', stop: 'Stop and keep partial', stopping: 'Applying…', unknown: 'Unknown', yes: 'Yes', no: 'No', resumable: 'Resume supported', connections: 'Connections', details: 'Connection details', position: 'Range', done: 'Received', state: 'State', active: 'Receiving', complete: 'Finished', pending: 'Waiting', limitHint: 'This direct download only. KiB/s; 0 means unlimited. The global limit also applies.', save: 'Save', unsupported: 'Per-download limits and checksum options currently support direct downloads.', expected: 'Expected SHA-256', checksumHint: 'Pause first, then enter the checksum published by the file owner. A mismatch keeps the partial file and prevents completion.', actual: 'Calculated SHA-256', destination: 'Destination', source: 'Source', replace: 'Replace expired link', replaceHint: 'Pause first. Baran verifies that the new address belongs to the same resumable file before keeping the saved offsets.', closeHint: 'Closing or hiding this window keeps the download running.', empty: 'This download no longer exists.', loading: 'Loading download…', invalidLimit: 'Enter a non-negative whole number of KiB/s.', invalidHash: 'Enter 64 hexadecimal characters or leave the checksum empty.', checksumSaved: 'Checksum saved.', limitSaved: 'Speed limit saved.', replaced: 'New link verified. Resume when ready.' },
@@ -49,6 +51,7 @@ export function DownloadProgressWindow({ taskId }: { taskId: string }): React.JS
       <div className="min-w-0 flex-1"><h1 className="truncate text-base font-bold" dir="auto" title={task.name}>{task.name}</h1><p className="mt-1 truncate text-xs text-muted" dir="ltr">{hostOf(task.url)}</p></div>
       <StatusPill status={task.status} label={t.status[task.status]} />
     </header>
+    {(task.status === 'error' || task.error) && <div className="max-h-60 shrink-0 overflow-y-auto border-b border-line px-4 py-3"><TaskErrorNotice task={task}/></div>}
     <nav role="tablist" aria-label={text.title} className="flex shrink-0 gap-1 border-b border-line p-2">
       {(['status', 'limit', 'options'] as const).map((key, index) => <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={tab === key} aria-controls={`panel-${key}`} tabIndex={tab === key ? 0 : -1}
         onKeyDown={e => { if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return; e.preventDefault(); const all = ['status','limit','options'] as const; const next = e.key === 'Home' ? 0 : e.key === 'End' ? 2 : (index + (e.key === 'ArrowRight' ? 1 : 2)) % 3; setTab(all[next]); document.getElementById(`tab-${all[next]}`)?.focus() }}
@@ -77,6 +80,7 @@ export function DownloadProgressWindow({ taskId }: { taskId: string }): React.JS
       </>}
       {tab === 'limit' && (direct ? <form className="space-y-3" onSubmit={e => { e.preventDefault(); const value = Number(limit); if (!Number.isSafeInteger(value) || value < 0 || value > 1073741824) { setError(text.invalidLimit); return } void action(() => window.pulse.setTaskSpeedLimit!(task.id,value*1024),text.limitSaved) }}><p className="text-xs leading-relaxed text-muted">{text.limitHint}</p><label className="block text-xs">KiB/s<input className="field mt-2 w-full" type="number" min="0" step="1" dir="ltr" value={limit} onChange={e => setLimit(e.target.value)} /></label><button className="btn btn-primary" disabled={busy} type="submit">{text.save}</button></form> : <p className="text-sm text-muted">{text.unsupported}</p>)}
       {tab === 'options' && <>
+        <DiagnosticsExport taskId={task.id}/>
         <div className="space-y-3 rounded-xl border border-line bg-panel p-3">
           <label className="flex items-start gap-3 text-xs leading-relaxed"><input className="mt-0.5" type="checkbox" checked={task.closeProgressOnComplete !== false} disabled={busy} onChange={e => void action(() => window.pulse.setTaskCloseOnComplete!(task.id,e.target.checked))}/><span>{lang === 'fa' ? 'پس از تکمیل، فقط این پنجره بسته شود' : 'Close this window when the download completes'}</span></label>
           <p className="text-xs leading-relaxed text-muted">{lang === 'fa' ? 'فایل خودکار اجرا نمی‌شود. وظیفه و فایل دریافت‌شده در باران باقی می‌مانند.' : 'The file is never run automatically. The task and downloaded file remain in Baran.'}</p>
@@ -89,7 +93,6 @@ export function DownloadProgressWindow({ taskId }: { taskId: string }): React.JS
         </> : <p className="text-xs text-muted">{text.unsupported}</p>}
       </>}
       {integrityNotices(task, lang).map(notice => <p key={notice} role="status" className="rounded-lg border border-line p-3 text-xs text-muted">{notice}</p>)}
-      {task.error && <p role="alert" className="break-words rounded-lg border border-bad/30 bg-bad/10 p-3 text-xs text-bad">{task.error}</p>}
     </section>
     <footer className="shrink-0 space-y-2 border-t border-line bg-panel/60 p-3">
       {(error || message || busy) && <p role={error ? 'alert' : 'status'} className={`break-words text-xs ${error ? 'text-bad' : 'text-muted'}`}>{error || (busy ? text.stopping : message)}</p>}
@@ -102,5 +105,6 @@ export function DownloadProgressWindow({ taskId }: { taskId: string }): React.JS
       </div>
       <p className="text-[11px] leading-relaxed text-muted">{text.closeHint}</p>
     </footer>
+    <Toasts/>
   </main>
 }

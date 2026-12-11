@@ -8,7 +8,7 @@ namespace Baran {
     public const string ScopeKey="X-Baran-Session-Url", ExpiryKey="X-Baran-Session-Expires";
     public static Dictionary<string,object> SessionHeaders(string raw,string cookie,long expires,long now){
       Uri uri;
-      if(!Uri.TryCreate(raw,UriKind.Absolute,out uri)||uri.Scheme!="https"||uri.UserInfo.Length!=0||uri.Fragment.Length!=0||raw.Length>8192||RequiresBrowser(raw))throw new ArgumentException("Session review requires a supported exact HTTPS file URL");
+      if(!Uri.TryCreate(raw,UriKind.Absolute,out uri)||uri.Scheme!="https"||uri.UserInfo.Length!=0||uri.Fragment.Length!=0||raw.Length>8192||GoogleVerification(uri)||IsSignIn(uri))throw new ArgumentException("Session review requires a supported exact HTTPS file URL");
       if(expires<=now||expires-now>10*60*1000L||String.IsNullOrEmpty(cookie)||cookie.Length>8192||cookie.Any(c=>c<32||c>126))throw new ArgumentException("Invalid or expired session");
       foreach(string part in cookie.Split(';'))if(!Regex.IsMatch(part.Trim(),@"^[!#$%&'*+\-.^_|~0-9A-Za-z]+=[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*$"))throw new ArgumentException("Invalid session cookie");
       return new Dictionary<string,object>{{"Cookie",cookie},{ScopeKey,uri.AbsoluteUri},{ExpiryKey,expires.ToString(System.Globalization.CultureInfo.InvariantCulture)}};
@@ -36,13 +36,34 @@ namespace Baran {
       if(scopeKey==null){headers[ScopeKey]="expired";changed=true;}
       return changed;
     }
+    public const string BrowserMessage = "The site returned a sign-in or admin page instead of a file. Check the browser session. / سایت به‌جای فایل، صفحهٔ ورود یا مدیریت را فرستاد. وضعیت ورود را بررسی کنید.";
+    public static bool GoogleVerification(Uri url) {
+      return url.Host.Equals("search.google.com", StringComparison.OrdinalIgnoreCase) &&
+        Uri.UnescapeDataString(url.AbsolutePath).IndexOf("/search-console/verification-download", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+    static bool PanelPort(int port) {
+      return port==2082 || port==2083 || port==2086 || port==2087 || port==2095 || port==2096;
+    }
+    // Keep aligned with browser-extension/background.js. Check the actual path and
+    // parameter names, never a substring in another URL, a filename or a fragment.
     public static bool RequiresBrowser(string value) {
       Uri url;
-      return Uri.TryCreate(value, UriKind.Absolute, out url) &&
-        url.Host.Equals("search.google.com", StringComparison.OrdinalIgnoreCase) &&
-        url.AbsolutePath.IndexOf("/search-console/verification-download", StringComparison.OrdinalIgnoreCase) >= 0;
+      if(!Uri.TryCreate(value, UriKind.Absolute, out url) || (url.Scheme!="http" && url.Scheme!="https"))return false;
+      if(PanelPort(url.Port) || GoogleVerification(url))return true;
+      string path=Uri.UnescapeDataString(url.AbsolutePath).ToLowerInvariant();
+      if(Regex.IsMatch(path,@"/(?:cpsess[0-9]+|wp-login\.php)(?:/|$)|/wp-admin(?:/?$|/.*\.php(?:/|$))"))return true;
+      if(url.Query.Length==0)return false;
+      foreach(string pair in url.Query.Substring(1).Split('&')){
+        int at=pair.IndexOf('=');
+        string key=Uri.UnescapeDataString(at<0?pair:pair.Substring(0,at)).ToLowerInvariant();
+        if(key=="_wpnonce" || key=="_ajax_nonce")return true;
+        if(key=="_wp_http_referer" && at>=0 && Regex.IsMatch(Uri.UnescapeDataString(pair.Substring(at+1)).ToLowerInvariant(),@"/wp-admin(?:/|$|\?)"))return true;
+      }
+      return false;
     }
     public static bool IsSignIn(Uri url) {
+      string path=Uri.UnescapeDataString(url.AbsolutePath).ToLowerInvariant();
+      if(Regex.IsMatch(path,@"/wp-login\.php(?:/|$)") || (PanelPort(url.Port) && Regex.IsMatch(path,@"/login(?:/|$)")))return true;
       return url.Host.Equals("accounts.google.com", StringComparison.OrdinalIgnoreCase) &&
         (url.AbsolutePath.StartsWith("/v3/signin", StringComparison.OrdinalIgnoreCase) ||
          url.AbsolutePath.StartsWith("/signin", StringComparison.OrdinalIgnoreCase) ||
@@ -50,8 +71,8 @@ namespace Baran {
     }
     public static void ValidateResponse(Uri url, string contentType) {
       string type = (contentType ?? "").Split(';')[0].Trim();
-      if ((type.Equals("text/html", StringComparison.OrdinalIgnoreCase) || type.Equals("application/xhtml+xml", StringComparison.OrdinalIgnoreCase)) && IsSignIn(url))
-        throw new System.IO.InvalidDataException("Google returned a sign-in page, not the requested file. Download this file in your signed-in browser. / گوگل صفحهٔ ورود برگرداند؛ این فایل را در مرورگر واردشده دانلود کنید.");
+      if ((type.Equals("text/html", StringComparison.OrdinalIgnoreCase) || type.Equals("application/xhtml+xml", StringComparison.OrdinalIgnoreCase)) && (IsSignIn(url) || RequiresBrowser(url.AbsoluteUri)))
+        throw new System.IO.InvalidDataException(BrowserMessage);
     }
   }
   // Tickets are created by the desktop only after the user selects a paused

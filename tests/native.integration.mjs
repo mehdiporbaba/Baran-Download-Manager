@@ -4,7 +4,7 @@ import { deflateRawSync } from 'node:zlib'
 import { createServer, get } from 'node:http'
 import { spawn, spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile, stat } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import WebTorrent from 'webtorrent'
 import { Server as TrackerServer } from 'bittorrent-tracker'
@@ -50,6 +50,7 @@ let modifiedDate='Tue, 01 Dec 2026 00:00:00 GMT';
 const rarCorpus=JSON.parse(await readFile(resolve('tests/fixtures/plexo-rar-volumes.json'),'utf8'));
 const rarBodies=new Map(rarCorpus.files.map(f=>[f.name,Buffer.from(f.base64,'base64')]));
 const requests = []
+let diagnosticSuccessId, diagnosticErrorId, diagnosticBrowserStreamId
 let remoteTorrentMetadata, origin, redirectReceived = [], budgetActive=0, budgetPeak=0, refusedAt=0, retriedAt=0;
 const redirectTarget=createServer((req,res)=>{redirectReceived.push(req.headers);res.writeHead(200,{'Content-Length':payload.length,'Content-Type':'application/octet-stream'});res.end(payload)})
 await new Promise(done=>redirectTarget.listen(0,'127.0.0.1',done))
@@ -66,6 +67,9 @@ await new Promise(done=>rateServer.listen(0,"127.0.0.1",done));
 const rateOrigin=`http://127.0.0.1:${rateServer.address().port}`;
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'); requests.push({ path: url.pathname, range: req.headers.range, ifRange: req.headers['if-range'], userAgent:req.headers['user-agent'],language:req.headers['accept-language'] })
+  if(url.pathname==='/wp-admin/admin-post.php'){
+    res.writeHead(400,{'Content-Type':'text/html'});res.end('<html><body>Fixture export requires its browser response</body></html>');return
+  }
   if(url.pathname.startsWith('/date-bound')){
     const match=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||'');
     const start=match?+match[1]:0,end=match?+match[2]:multiPayload.length-1;
@@ -243,12 +247,13 @@ await writeFile(join(profile, 'pulse-state.json'), JSON.stringify(state))
 const fixtureEnvironment = Object.fromEntries(Object.entries(process.env).filter(([key])=>key.toLowerCase()!=='path'))
 const child = spawn(resolve('dist/native/Baran Download Manager.exe'), ['--test-driver', '--profile', profile], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...fixtureEnvironment, PATH: `${fixtureDirectory};${process.env.WINDIR}\\System32`, BARAN_NATIVE_TEST_PIPE: nativePipeName, BARAN_AUTOMATION_TEST_PIPE: automationPipeName } })
 let tracker, seeder, occupiedPeerPort
-let serial = 0; const pending = new Map(); const tasks = new Map(); const phases = new Map(); const errors = []; const browserPrompts = []
+let serial = 0; const pending = new Map(); const tasks = new Map(); const phases = new Map(); const errors = []; const browserPrompts = []; const browserImports = []
 child.stderr.on('data', value => errors.push(value.toString()))
 createInterface({ input: child.stdout }).on('line', line => {
   let value; try { value = JSON.parse(line) } catch { errors.push(line); return }
   if (value.event?.task) { tasks.set(value.event.task.id, value.event.task); const seen=phases.get(value.event.task.id)||new Set(); seen.add(value.event.task.status); phases.set(value.event.task.id,seen) }
   if (value.event?.type === 'open-add') browserPrompts.push(value.event.url)
+  if (value.event?.type === 'navigate' && value.event.view === 'links') browserImports.push(value.event.linkIds)
   const request = pending.get(value.id); if (!request) return
   pending.delete(value.id); clearTimeout(request.timeout)
   if (value.error) request.reject(new Error(value.error)); else request.resolve(value.result)
@@ -282,7 +287,7 @@ try {
   async function sendBrowser(message) {
   const host = spawn(hostPath, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, BARAN_NATIVE_TEST_PIPE: nativePipeName } })
   const hostBytes = []; host.stdout.on('data', bytes => hostBytes.push(bytes))
-  const hostDone = new Promise(done => host.once('exit', done))
+  const hostDone = new Promise(done => host.once('close', done))
   const nativeMessage = Buffer.from(JSON.stringify(message))
   const nativeHeader = Buffer.alloc(4); nativeHeader.writeUInt32LE(nativeMessage.length); host.stdin.end(Buffer.concat([nativeHeader, nativeMessage]))
   assert.equal(await hostDone, 0)
@@ -290,6 +295,7 @@ try {
   return JSON.parse(reply.subarray(4).toString())
   }
   const ping = await sendBrowser({ action: 'ping' }); assert.equal(ping.ok, true); assert.equal(ping.downloadPrompt, true)
+  assert.equal(ping.panelTransfer, true)
   const verificationUrl = 'https://search.google.com/u/2/search-console/verification-download?resource_id=https%3A%2F%2Fexample.com%2F';
   const beforeVerification = (await invoke('linksList')).length;
   const verificationReply = await sendBrowser({ action: 'import', intent: 'download', urls: [verificationUrl] });
@@ -297,9 +303,16 @@ try {
   assert.match(verificationReply.error, /browser session/);
   assert.equal((await invoke('linksList')).length, beforeVerification, 'session-bound file must not enter Inbox or acknowledge capture');
   assert.equal(ping.version, JSON.parse(await readFile('package.json', 'utf8')).version, 'browser handshake must identify the packaged desktop version')
-  assert.deepEqual(await sendBrowser({ action: 'import', urls: ['https://example.com/native-host-test.zip'] }), { ok: true, count: 1 })
+  const contextUrl = 'https://example.com/native-host-test.zip'
+  assert.deepEqual(await sendBrowser({ action: 'import', urls: [contextUrl] }), { ok: true, count: 1 })
   assert.equal(browserPrompts.length, 0, 'collecting links must not open a download prompt')
-  assert.ok((await invoke('linksList')).some(link => link.url === 'https://example.com/native-host-test.zip'))
+  const contextRow = (await invoke('linksList')).find(link => link.url === contextUrl)
+  assert.ok(contextRow)
+  const groupedUrls = ['https://example.com/group-one.rar?signature=a%2Bb', 'https://example.com/group-two.rar']
+  assert.deepEqual(await sendBrowser({ action: 'import', urls: groupedUrls }), { ok: true, count: 2 })
+  const groupedRows = (await invoke('linksList')).filter(link => groupedUrls.includes(link.url))
+  assert.equal(groupedRows.length, 2, 'grouped context-menu URLs must reach the durable Inbox unchanged')
+  assert.equal(browserImports.length, 0, 'cold-start import focus must wait for renderer readiness')
   const captureUrl = 'https://example.com/captured.zip'
   assert.deepEqual(await sendBrowser({ action: 'import', intent: 'download', urls: [captureUrl] }), { ok: true, count: 1, downloadPrompt: true })
   const capturedRow=(await invoke('linksList')).find(link=>link.url===captureUrl)
@@ -307,11 +320,20 @@ try {
   assert.ok(JSON.parse(await readFile(join(profile, 'baran-inbox.json'), 'utf8')).links.some(link => link.id===capturedRow.id && link._baranProtectedV1 && !('url' in link)))
   assert.equal(browserPrompts.length, 0, 'a cold-start prompt must wait for renderer readiness')
   await invoke('browserReady'); assert.deepEqual(browserPrompts, [captureUrl])
+  assert.equal(browserImports.length, 1, 'all pending context-menu imports must be delivered when the renderer is ready')
+  assert.deepEqual([...browserImports[0]].sort(), [contextRow.id, ...groupedRows.map(link => link.id)].sort())
+  await invoke('browserReady')
+  assert.equal(browserImports.length, 1, 'renderer readiness must not replay an already consumed import')
+  assert.deepEqual(await sendBrowser({ action: 'import', urls: [contextUrl, groupedUrls[0], contextUrl + '#same-link', 'not-a-url'] }), { ok: true, count: 0 })
+  await invoke('snapshot')
+  assert.equal(browserImports.length, 2)
+  assert.deepEqual([...browserImports[1]].sort(), [contextRow.id, groupedRows.find(link => link.url === groupedUrls[0]).id].sort(), 'duplicate URLs must focus their existing canonical Inbox rows')
   await sendBrowser({ action: 'import', intent: 'download', urls: [captureUrl] })
   await invoke('snapshot'); assert.deepEqual(browserPrompts, [captureUrl, captureUrl])
   assert.equal((await sendBrowser({ action: 'import', intent: 'download', urls: [] })).ok, false)
   console.log('PASS native: capture persists before acknowledgement, waits for renderer readiness, and opens New download even for an existing inbox URL')
   console.log('PASS native: compiled browser host forwards a framed request to the native engine and receives a durable inbox acknowledgement')
+  console.log('PASS native: single and grouped context-menu imports preserve URLs and focus canonical Inbox rows after cold start or duplicate sends')
   await invoke('resumeTask', 'legacy'); await waitTask('legacy', 'error')
   assert.deepEqual(await readFile(`${partialPath}.pulse-part`), partial)
   const saved = await readFile(`${partialPath}.pulse-meta`, 'utf8')
@@ -345,6 +367,126 @@ try {
   assert.ok(requests.some(req => req.range === 'bytes=65536-131071'))
   assert.ok(requests.some(req => req.range === `bytes=163840-${payload.length - 1}`))
   console.log('PASS native: expired links preserve data; wrong files and missing Range rejected; refreshed multi-segment download completes byte-for-byte')
+  // Any attempt to fetch the authenticated URLs again will open a TCP connection,
+  // even if the client rejects the local endpoint before a TLS handshake.
+  let replayAttempts = 0
+  const panelServer = createTcpServer(socket => { replayAttempts++; socket.destroy() })
+  await new Promise(done => panelServer.listen(0, '127.0.0.1', done))
+  try {
+    const panelOrigin = 'https://127.0.0.1:' + panelServer.address().port
+    const wordpress = panelOrigin + '/wp-admin/admin-post.php?action=export&_wpnonce=fixture'
+    const cpanel = panelOrigin + '/cpsess1234567890/frontend/theme/filemanager/download?file=backup.bin'
+    const priorInbox = (await invoke('linksList')).length
+    const priorPrompts = browserPrompts.length
+    const panelStart = (fileName, size, options = {}) => sendBrowser({
+      action: 'panelStart', url: wordpress, fileName, size, contentType: 'application/octet-stream', ...options
+    })
+    async function beginPanel(fileName, size, options) {
+      const response = await panelStart(fileName, size, options)
+      assert.equal(response.ok, true, response.error)
+      assert.ok(typeof response.token === 'string' && response.token.length > 0)
+      assert.equal(response.offset, 0)
+      return response.token
+    }
+    const panelChunk = (token, offset, bytes) => sendBrowser({ action: 'panelChunk', token, offset, data: bytes.toString('base64') })
+    const panelEnd = (token, offset) => sendBrowser({ action: 'panelEnd', token, offset })
+    const checkUnpublished = fileName => assert.rejects(stat(join(downloads, fileName)), { code: 'ENOENT' })
+    const report = Buffer.from('id,result\r\n1,success\r\n')
+    for (const { fileName, bytes, size, options } of [
+      { fileName: 'browser-report.csv', bytes: report, size: report.length, options: { contentType: 'text/csv' } },
+      { fileName: 'browser-backup.bin', bytes: payload, size: -1, options: { url: cpanel } }
+    ]) {
+      const token = await beginPanel(fileName, size, options)
+      const live = (await invoke('snapshot')).tasks.find(task => task.fileName === fileName)
+      assert.equal(live.status, 'downloading')
+      assert.equal(live.resumable, false)
+      assert.equal(new URL(live.url).href, panelOrigin + '/')
+      for (let offset = 0; offset < bytes.length; offset += 96 * 1024) {
+        const block = bytes.subarray(offset, offset + 96 * 1024)
+        const receipt = await panelChunk(token, offset, block)
+        assert.equal(receipt.ok, true, receipt.error)
+        assert.equal(receipt.offset, offset + block.length)
+      }
+      await checkUnpublished(fileName)
+      const end = await panelEnd(token, bytes.length)
+      assert.equal(end.ok, true, end.error)
+      assert.equal(end.complete, true)
+      assert.equal(end.offset, bytes.length)
+      assert.equal((await panelEnd(token, bytes.length)).ok, false, 'completed token must not be reusable')
+      const matches = (await invoke('snapshot')).tasks.filter(task => task.fileName === fileName)
+      assert.equal(matches.length, 1)
+      const [task] = matches
+      assert.equal(task.id, live.id)
+      assert.equal(task.status, 'completed')
+      assert.equal(task.size, bytes.length)
+      assert.equal(task.downloaded, bytes.length)
+      assert.equal(new URL(task.url).href, panelOrigin + '/')
+      assert.deepEqual(await readFile(task.filePath), bytes)
+    }
+    const badStarts = [
+      { url: panelOrigin + '/wp-content/uploads/public.bin' },
+      { contentType: 'text/html; charset=utf-8' },
+      { finalUrl: 'https://other.example/wp-admin/admin-post.php?action=export' }
+    ]
+    for (const [index, options] of badStarts.entries()) {
+      const name = 'browser-rejected-' + index + '.bin'
+      assert.equal((await panelStart(name, report.length, options)).ok, false)
+      await checkUnpublished(name)
+    }
+    for (const { failure, size = -1, offset = 0, bytes = report, rejectChunk = false } of [
+      { failure: 'truncated', size: report.length + 1 },
+      { failure: 'aborted', size: report.length },
+      { failure: 'out-of-order', offset: 1, rejectChunk: true },
+      { failure: 'oversize', bytes: payload.subarray(0, 96 * 1024 + 1), rejectChunk: true },
+      { failure: 'disguised-html', bytes: Buffer.from('<!DOCTYPE html><html><body>Log in</body></html>'), rejectChunk: true }
+    ]) {
+      const name = 'browser-' + failure + '.bin'
+      const token = await beginPanel(name, size)
+      assert.equal((await panelChunk(token, offset, bytes)).ok, !rejectChunk, failure)
+      if (failure === 'aborted') assert.equal((await sendBrowser({ action: 'panelAbort', token })).ok, true)
+      assert.equal((await panelEnd(token, bytes.length)).ok, false, failure)
+      await checkUnpublished(name)
+      const failed = (await invoke('snapshot')).tasks.find(task => task.fileName === name)
+      assert.equal(failed.status, 'error')
+      await assert.rejects(invoke('resumeTask', failed.id))
+      if(failure==='aborted')diagnosticBrowserStreamId=failed.id
+    }
+    assert.ok(!(await readdir(downloads)).some(name => name.startsWith('.baran-panel-')), 'temporary data must be discarded')
+    assert.doesNotMatch(JSON.stringify((await invoke('snapshot')).tasks), /_wpnonce=fixture|cpsess1234567890/)
+    assert.equal((await invoke('linksList')).length, priorInbox)
+    assert.equal(browserPrompts.length, priorPrompts)
+    assert.equal(replayAttempts, 0, 'desktop must consume Firefox bytes without replaying the private URL')
+    console.log('PASS native: authenticated WordPress and cPanel bytes saved exactly once, no URL replay, incomplete or unsafe transfers rejected')
+  } finally {
+    await new Promise(done => panelServer.close(done))
+  }
+  const sessionUrlTask = await invoke('addDownload', {url: `${origin}/wp-admin/admin-post.php?action=export&_wpnonce=diagnostic-fixture`, kind:'http', fileName:'url-only-export.bin'})
+  await waitTask(sessionUrlTask.id,'error')
+  await invoke('pauseTask',sessionUrlTask.id)
+  await invoke('resumeTask',sessionUrlTask.id)
+  await waitTask(sessionUrlTask.id,'error')
+  let provenance=[]
+  const provenanceDeadline=Date.now()+5000
+  while(Date.now()<provenanceDeadline){
+    const files=(await readdir(join(profile,'diagnostics'))).filter(name=>/^events(?:\.[1-4])?\.jsonl$/.test(name))
+    const text=await Promise.all(files.map(name=>readFile(join(profile,'diagnostics',name),'utf8')))
+    // The writer is active; a trailing partial line is not yet a log record.
+    provenance=text.flatMap(value=>value.slice(0,value.lastIndexOf('\n')+1).split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line)))
+    if(provenance.some(row=>row.taskId===sessionUrlTask.id&&row.component==='task'&&row.event==='resume.requested'))break
+    await new Promise(done=>setTimeout(done,25))
+  }
+  for(const [id,browserStream,requiresBrowser] of [['legacy',false,false],[sessionUrlTask.id,false,true],[diagnosticBrowserStreamId,true,true]]){
+    assert.ok(id,'browser transfer fixture must identify its task')
+    for(const event of ['start','resume.requested']){
+      const actual=provenance.filter(row=>row.taskId===id&&row.component==='task'&&row.event===event)
+      assert.ok(actual.length>0,`${id} emits ${event} through the real native engine`)
+      assert.ok(actual.every(row=>row.fields.kind==='http'&&row.fields.browserStream===browserStream&&row.fields.requiresBrowser===requiresBrowser),`${event} distinguishes a URL request from a live browser response`)
+    }
+  }
+  assert.ok(requests.some(req=>req.path==='/wp-admin/admin-post.php'),'the URL-only case actually exercised HTTP')
+  assert.ok(!provenance.some(row=>row.taskId===diagnosticBrowserStreamId&&row.component==='http'),'a refused live-response resume must not replay its URL')
+  assert.ok(!JSON.stringify(provenance).includes('diagnostic-fixture'),'provenance must retain query redaction')
+  console.log('PASS native: emitted start/resume diagnostics distinguish direct URLs, session-bound URLs and live browser responses without changing retry semantics')
   const future = await invoke('addDownload', { url: `${origin}/scheduled`, kind: 'http', fileName: 'scheduled.bin', startAt: Date.now() + 1500 })
   const before = requests.length; await new Promise(done => setTimeout(done, 250)); assert.equal(requests.length, before)
   const completed = await waitTask(future.id); assert.deepEqual(await readFile(completed.filePath), payload)
@@ -848,6 +990,7 @@ try {
   const verifiedDone = await waitTask(verified.id); assert.equal(verifiedDone.checksum,digest)
   const mismatch = await invoke('addDownload', { url: `${origin}/hash-bad`, kind: 'http', fileName: 'hash-bad.bin', expectedSha256: '0'.repeat(64) })
   const failedHash = await waitTask(mismatch.id,'error'); assert.match(failedHash.error,/SHA-256 mismatch/)
+  diagnosticSuccessId = verified.id; diagnosticErrorId = mismatch.id
   await assert.rejects(stat(failedHash.filePath), { code: 'ENOENT' }); assert.deepEqual(await readFile(`${failedHash.filePath}.pulse-part`),payload)
   await invoke('pauseTask',mismatch.id); await invoke('setTaskChecksum',mismatch.id,digest); await invoke('resumeTask',mismatch.id)
   assert.equal((await waitTask(mismatch.id)).checksum,digest)
@@ -980,6 +1123,20 @@ try {
   if (occupiedPeerPort) await new Promise(done => occupiedPeerPort.close(done))
   assert.equal(code, 0, errors.join('\n'))
 }
+const diagnosticFolder = join(profile, 'diagnostics')
+const diagnosticFiles = (await readdir(diagnosticFolder)).filter(name => /^events(?:\.[1-4])?\.jsonl$/.test(name))
+assert.ok(diagnosticFiles.length > 0 && diagnosticFiles.length <= 5)
+const diagnosticText = (await Promise.all(diagnosticFiles.map(name => readFile(join(diagnosticFolder, name), 'utf8')))).join('\n')
+const diagnosticRows = diagnosticText.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
+const successfulEvents = diagnosticRows.filter(row => row.taskId === diagnosticSuccessId)
+const failedEvents = diagnosticRows.filter(row => row.taskId === diagnosticErrorId)
+assert.ok(successfulEvents.some(row => row.component === 'http' && row.event === 'request.begin' && row.fields.requestId))
+assert.ok(successfulEvents.some(row => row.component === 'http' && row.event === 'response' && [200, 206].includes(row.fields.status)))
+assert.ok(successfulEvents.some(row => row.component === 'storage' && row.event === 'published'))
+assert.ok(failedEvents.some(row => row.event === 'failed' && row.fields.exceptions?.length > 0))
+assert.ok(failedEvents.some(row => row.event === 'state' && row.fields.state === 'error' && /SHA-256 mismatch/.test(row.fields.reason)))
+for (const sensitive of [profile, 'fixture=private', 'Bearer fixture-only', 'local-test-only', 'sig=a%2Bb']) assert.ok(!diagnosticText.includes(sensitive), 'diagnostic history excludes private request data')
+console.log('PASS native: real download phases and typed failures correlate by task with sanitized bounded JSONL')
 const restart = spawnSync(resolve('dist/native/Baran Download Manager.exe'), ['--test-driver', '--profile', profile], {
   input: JSON.stringify({ id: 'restored', method: 'linksList', args: [] }) + '\n', encoding: 'utf8', timeout: 10000
 })

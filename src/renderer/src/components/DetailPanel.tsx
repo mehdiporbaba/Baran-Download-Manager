@@ -34,6 +34,7 @@ import {
 import { KindIcon, ProgressBar, Ring, StatusPill } from './primitives'
 import { ScheduleField, scheduledTime, localDateTime } from './ScheduleField'
 import { TorrentControls } from './TorrentControls'
+import { TaskErrorNotice } from './DiagnosticsExport'
 
 export function DetailPanel(): React.JSX.Element {
   const { t, selected, lang, setSelectedId, pushToast } = useApp()
@@ -83,6 +84,7 @@ export function DetailPanel(): React.JSX.Element {
         </button>
       </div>
 
+      {(task.status === 'error' || task.error) && <div className="max-h-64 shrink-0 overflow-y-auto px-4 pb-3"><TaskErrorNotice task={task}/></div>}
       <div className="scroll-y flex-1 px-4 pb-4">
         <div className="anim-fade">
           <TaskSchedule task={task} />

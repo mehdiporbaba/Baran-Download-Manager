@@ -22,6 +22,8 @@ class ConnectedFixture {
     Assert(!ProgressAccess.Allows("own", "pauseTask", new object[]{"other"}), "Foreign task blocked");
     Assert(!ProgressAccess.Allows("own", "removeTask", new object[]{"own", true}), "Deleting files is not a progress-window command");
     Assert(!ProgressAccess.Allows("own", "updateSettings", new object[]{"own"}), "Global settings blocked");
+    Assert(ProgressAccess.Allows("own","exportDiagnostics",new object[]{"own"}),"Own diagnostics export allowed");
+    Assert(!ProgressAccess.Allows("own","exportDiagnostics",new object[]{"other"}),"Foreign diagnostics export blocked");
     Console.WriteLine("PASS progress window: negative/small display placement and scoped task-control policy");
     // The fixture assembly is copied into an isolated directory; test the real bundled artifact explicitly.
     string packageRoot = Environment.GetEnvironmentVariable("BARAN_PACKAGE_TEST_ROOT");

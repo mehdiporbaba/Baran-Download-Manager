@@ -13,7 +13,7 @@ namespace Baran {
   public static class ProgressAccess {
     public static bool Allows(string taskId, string method, object[] args) {
       return !String.IsNullOrEmpty(taskId) && args.Length > 0 && Convert.ToString(args[0]) == taskId &&
-        new [] { "pauseTask", "resumeTask", "cancelTask", "retryTask", "revealTask", "openTask", "replaceUrl", "setTaskSpeedLimit", "setTaskChecksum", "setTaskCloseOnComplete" }.Contains(method);
+        new [] { "pauseTask", "resumeTask", "cancelTask", "retryTask", "revealTask", "openTask", "replaceUrl", "setTaskSpeedLimit", "setTaskChecksum", "setTaskCloseOnComplete", "exportDiagnostics" }.Contains(method);
     }
   }
   public static class ProgressPlacement {

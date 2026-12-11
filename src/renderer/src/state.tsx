@@ -72,6 +72,8 @@ interface AppContextValue {
   setView: (v: ViewId) => void
   query: string
   setQuery: (q: string) => void
+  linkImport: { revision: number; linkIds: string[] } | null
+  acknowledgeLinkImport: (revision: number) => void
   sort: SortId
   setSort: (s: SortId) => void
   selectedId: string | null
@@ -129,6 +131,11 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
   const [system, setSystem] = useState<AppSnapshot['system'] | null>(null)
   const [view, setView] = useState<ViewId>('all')
   const [query, setQuery] = useState('')
+  const [linkImport, setLinkImport] = useState<{ revision: number; linkIds: string[] } | null>(null)
+  const linkImportRevision = useRef(0)
+  const acknowledgeLinkImport = useCallback((revision: number) => {
+    setLinkImport(previous => previous?.revision === revision ? { ...previous, linkIds: [] } : previous)
+  }, [])
   const [sort, setSort] = useState<SortId>('newest')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
@@ -220,7 +227,15 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
           openAdd({ url: event.url })
           break
         case 'navigate':
-          if (event.view === 'links') setView('links')
+          if (event.view === 'links') {
+            setQuery('')
+            setView('links')
+            const revision = ++linkImportRevision.current
+            const ids = (event.linkIds || []).filter((id): id is string => typeof id === 'string')
+            // Retain unconsumed imports until the review view has loaded its
+            // authoritative rows, including imports received before mounting.
+            setLinkImport(previous => ({ revision, linkIds: [...new Set([...(previous?.linkIds || []), ...ids])] }))
+          }
           break
         case 'window:state':
           setMaximized(event.maximized)
@@ -311,6 +326,8 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
     setView,
     query,
     setQuery,
+    linkImport,
+    acknowledgeLinkImport,
     sort,
     setSort,
     selectedId,
