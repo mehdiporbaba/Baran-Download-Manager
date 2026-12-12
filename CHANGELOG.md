@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.2.3 — 2026-12-12
+
+- Populate the native download window with the actual filename, status, bytes, speed and basic controls before WebView2 initialization; preserve theme and Persian direction.
+- Bootstrap the selected task from memory and load a dedicated progress entry instead of waiting for a full application snapshot, disk-space lookup and media-tool scans.
+- Preserve newer completion, failure, removal and language/theme events when an older startup snapshot arrives; ignore unrelated tasks.
+- Delay automatic closing until the full view or native fallback can show completion, then retain that state for at least 1.5 seconds. Respect disabled auto-close, immediate explicit Close/Hide and inspection of already completed downloads.
+- Keep a useful native view if web initialization fails and record task-correlated window lifecycle stages/durations in bounded local diagnostics.
+- Keep the existing download engine, connection policy and Mozilla-signed Firefox 1.0.5 unchanged. Publication requires the focused native/renderer regression tests and the existing final package gates to pass. Complete paired notes: [2.2.3](docs/RELEASE-2.2.3.md).
+
+### فارسی
+
+- پیش از راه‌اندازی WebView2، نام واقعی فایل، وضعیت، حجم، سرعت و کنترل‌های اصلی در پنجرهٔ بومی دانلود نمایش داده می‌شوند؛ تم و جهت فارسی نیز حفظ می‌شوند.
+- دادهٔ اولیهٔ همان دانلود از حافظه خوانده می‌شود و ورودی اختصاصی پیشرفت بارگذاری می‌شود؛ نمایش پنجره منتظر اطلاعات کل برنامه، بررسی فضای دیسک و جست‌وجوی ابزارهای رسانه نمی‌ماند.
+- اگر اطلاعات اولیه با تأخیر برسد، رویداد تازه‌ترِ تکمیل، خطا، حذف و تغییر زبان یا تم حفظ می‌شود؛ دانلودهای نامرتبط نادیده گرفته می‌شوند.
+- بسته‌شدن خودکار تا نمایش تکمیل در نمای کامل یا بومی جایگزین صبر می‌کند و سپس آن وضعیت را دست‌کم ۱٫۵ ثانیه نگه می‌دارد. غیرفعال‌بودن بسته‌شدن خودکار، فرمان فوری بستن یا پنهان‌کردن و بررسی دانلودهای از قبل تکمیل‌شده رعایت می‌شوند.
+- اگر راه‌اندازی وب ناموفق شود، نمای بومی قابل استفاده باقی می‌ماند. مرحله‌ها و مدت‌های چرخهٔ پنجره با شناسهٔ مرتبط با دانلود در گزارش محدود محلی ثبت می‌شوند.
+- موتور دانلود، سیاست اتصال و افزونهٔ فایرفاکس ۱٫۰٫۵ با امضای موزیلا حفظ شده‌اند. انتشار به موفقیت آزمون‌های متمرکز بومی و رابط و بررسی‌های نهایی بسته‌ها وابسته است. توضیحات کامل دوزبانه: [۲٫۲٫۳](docs/RELEASE-2.2.3.md).
+
 ## 2.2.2 — 2026-12-11
 
 - Report internal response-header deadlines as timeouts instead of user cancellation. Add one bounded ordinary GET fallback when the initial byte-range probe times out or returns HTTP 400, 405, 416 or 501, while preserving the configured route, scoped headers, authentication refusals and integrity checks.

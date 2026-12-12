@@ -43,7 +43,7 @@ namespace Baran {
     Task archiveWork; long archivePoll;
     public Func<string, object[], Task<object>> Ui;
     public Action RevealBrowserImport;
-    public string Runtime = "WebView2", Version = "2.2.2";
+    public string Runtime = "WebView2", Version = "2.2.3";
     public Core(string profile, string root, Action<object> notify, bool testing = false) {
       this.testing = testing;
       emit = notify; Store = new StateStore(profile); Events = new Diagnostics(profile); Network = new NativeNetwork(Store, Events);
@@ -501,6 +501,18 @@ namespace Baran {
       lock(gate){tasks=records.Values.Select(row=>(object)ProtectedRequestState.PublicTask(row.Data)).ToArray();settings=Store.Settings;}
       string directory = J.Str(Store.Settings, "downloadDir"); long free = 0; try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(directory))).AvailableFreeSpace; } catch { }
       return J.Obj("tasks", tasks, "settings", settings, "stats", Stats(), "system", J.Obj("platform", "win32", "version", Environment.OSVersion.VersionString, "appVersion", Version, "freeDisk", free, "downloadDir", directory, "defaultDir", directory, "runtime", J.Obj("electron", "", "chrome", Runtime, "node", ""), "maximized", false, "autoStartSupported", true));
+    }
+    // A task window must become useful without scanning all history, tool paths
+    // or the destination drive. Its initial state is already held in memory.
+    // Only presentation preferences and the public form of this task belong in
+    // this view; proxy/session credentials and unrelated tasks never cross it.
+    public object ProgressSnapshot(string taskId) {
+      lock(gate) {
+        DownloadRecord row;
+        object[] tasks = !String.IsNullOrEmpty(taskId) && records.TryGetValue(taskId, out row)
+          ? new object[] { ProtectedRequestState.PublicTask(row.Data) } : new object[0];
+        return J.Obj("tasks", tasks, "settings", J.Obj("language", J.Str(Store.Settings, "language", "en"), "theme", J.Str(Store.Settings, "theme", "dark")));
+      }
     }
     const string PanelInterrupted="The live browser transfer stopped. Click the original download again. / انتقال قطع شد. روی لینک اصلی دانلود دوباره کلیک کنید.";
     // A live response has no replayable URL. Only the origin belongs in history.
