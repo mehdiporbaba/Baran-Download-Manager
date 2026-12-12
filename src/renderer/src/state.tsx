@@ -13,6 +13,7 @@ import type {
   DownloadTask,
   GlobalStats,
   MainEvent,
+  ProgressSnapshot,
   Settings
 } from '@shared/types'
 import type { Lang } from './i18n'
@@ -122,11 +123,19 @@ const fallbackSettings: Settings = {
 
 const AppCtx = createContext<AppContextValue | null>(null)
 
-export function AppProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  const [ready, setReady] = useState(false)
+export function AppProvider({ children, progressTaskId, initialProgress }: {
+  children: ReactNode
+  progressTaskId?: string
+  initialProgress?: ProgressSnapshot
+}): React.JSX.Element {
+  const progressMode = progressTaskId !== undefined
+  const bootstrap = progressMode ? initialProgress : undefined
+  const [ready, setReady] = useState(Boolean(bootstrap))
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [tasks, setTasks] = useState<DownloadTask[]>([])
-  const [settings, setSettings] = useState<Settings>(fallbackSettings)
+  const [tasks, setTasks] = useState<DownloadTask[]>(() => bootstrap?.tasks.filter(task => task.id === progressTaskId) || [])
+  const [settings, setSettings] = useState<Settings>(() => bootstrap
+    ? { ...fallbackSettings, language: bootstrap.settings.language, theme: bootstrap.settings.theme }
+    : fallbackSettings)
   const [stats, setStats] = useState<GlobalStats | null>(null)
   const [system, setSystem] = useState<AppSnapshot['system'] | null>(null)
   const [view, setView] = useState<ViewId>('all')
@@ -186,6 +195,11 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
 
   useEffect(() => {
     let cancelled = false
+    let snapshotPending = true
+    // At most one task/settings event is retained while this view refreshes.
+    // A slow, older snapshot must not undo completion, removal or a theme change.
+    let pendingTask: DownloadTask | null | undefined
+    let pendingSettings: ProgressSnapshot['settings'] | undefined
     const upsert = (task: DownloadTask): void => {
       setTasks((prev) => {
         const index = prev.findIndex((x) => x.id === task.id)
@@ -201,9 +215,18 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
       switch (event.type) {
         case 'task:update':
         case 'task:add':
+          if (progressMode) {
+            if (event.task.id !== progressTaskId) return
+            if (snapshotPending) pendingTask = event.task
+            setReady(true)
+          }
           upsert(event.task)
           break
         case 'task:remove':
+          if (progressMode) {
+            if (event.id !== progressTaskId) return
+            if (snapshotPending) pendingTask = null
+          }
           setTasks((prev) => prev.filter((x) => x.id !== event.id))
           setSelectedId((current) => (current === event.id ? null : current))
           break
@@ -211,7 +234,11 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
           setStats(event.stats)
           break
         case 'settings':
-          setSettings(event.settings)
+          if (progressMode) {
+            const preferences = { language: event.settings.language, theme: event.settings.theme }
+            if (snapshotPending) pendingSettings = preferences
+            setSettings(previous => ({ ...previous, ...preferences }))
+          } else setSettings(event.settings)
           break
         case 'toast':
           pushToast(event.level, event.message)
@@ -246,20 +273,31 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
     }
 
     const unsubscribe = window.pulse.subscribe(handleEvent)
-    window.pulse
-      .snapshot()
+    const snapshot: Promise<AppSnapshot | ProgressSnapshot> = progressMode && window.pulse.progressSnapshot
+      ? window.pulse.progressSnapshot()
+      : window.pulse.snapshot()
+    snapshot
       .then((snap) => {
         if (cancelled) return
-        setTasks(snap.tasks)
-        setSettings(snap.settings)
-        setStats(snap.stats)
-        setSystem(snap.system)
-        setMaximized(Boolean(snap.system.maximized))
+        if (progressMode) {
+          setTasks(pendingTask === undefined ? snap.tasks.filter(task => task.id === progressTaskId) : pendingTask ? [pendingTask] : [])
+          const preferences = pendingSettings || { language: snap.settings.language, theme: snap.settings.theme }
+          setSettings(previous => ({ ...previous, ...preferences }))
+        } else {
+          const app = snap as AppSnapshot
+          setTasks(app.tasks)
+          setSettings(app.settings)
+          setStats(app.stats)
+          setSystem(app.system)
+          setMaximized(Boolean(app.system.maximized))
+        }
+        snapshotPending = false
         setReady(true)
-        if (new URLSearchParams(location.search).get('mode') !== 'progress') void window.pulse.browserReady?.().catch(() => {})
+        if (!progressMode) void window.pulse.browserReady?.().catch(() => {})
       })
       .catch((err: Error) => {
         if (cancelled) return
+        snapshotPending = false
         setLoadError(err.message)
         setReady(true)
       })
@@ -267,7 +305,7 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
       cancelled = true
       unsubscribe()
     }
-  }, [openAdd, pushToast])
+  }, [openAdd, pushToast, progressMode, progressTaskId])
 
   const lang = settings.language
   const t = dictionaries[lang] ?? dictionaries.en
@@ -284,7 +322,7 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (new URLSearchParams(location.search).get('mode') === 'progress') return
+      if (progressMode) return
       const ctrl = e.ctrlKey || e.metaKey
       if (ctrl && e.key.toLowerCase() === 'n') {
         e.preventDefault()
@@ -296,7 +334,7 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openAdd])
+  }, [openAdd, progressMode])
 
   const selected = useMemo(
     () => tasks.find((x) => x.id === selectedId) ?? null,

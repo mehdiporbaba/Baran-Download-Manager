@@ -401,6 +401,12 @@ export interface AppSnapshot {
   }
 }
 
+/** In-memory bootstrap for one native progress view; no global or tool scans. */
+export interface ProgressSnapshot {
+  tasks: DownloadTask[]
+  settings: Pick<Settings, 'language' | 'theme'>
+}
+
 export type MainEvent =
   | { type: 'links:changed' }
   | { type: 'task:update'; task: DownloadTask }
@@ -423,6 +429,7 @@ export interface PulseAPI {
   setTaskCloseOnComplete?(id: string, enabled: boolean): Promise<void>
   browserReady?(): Promise<void>
   viewReady?(): Promise<void>
+  progressSnapshot?(): Promise<ProgressSnapshot>
   installFirefoxExtension?(): Promise<{ opened: boolean }>
   /** Native-only, explicitly scoped connected-service actions. */
   connected?(action: string, input?: unknown): Promise<unknown>
@@ -470,6 +477,7 @@ export interface PulseAPI {
 declare global {
   interface Window {
     pulse: PulseAPI
+    __baranProgress?: ProgressSnapshot
   }
 }
 

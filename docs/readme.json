@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "tag": "v2.2.2",
+  "tag": "v2.2.3",
   "title": {
     "en": "Baran Download Manager",
     "fa": "باران دانلود منیجر"
@@ -9,14 +9,14 @@
     {
       "id": "intro",
       "type": "paragraph",
-      "en": "**Collect links. Plan your queue. Control your connection.** Baran `2.2.2` is a native download workspace for Windows 10/11 x64, with a compact file list, blue identity, Persian RTL and light/dark themes. Its C# backend uses shared WebView2; the native package contains no Electron, Node.js, bundled Chromium runtime or WebTorrent. Optional media tools and a missing shared runtime are separate downloads.",
-      "fa": "**لینک‌ها را جمع کنید. صف دانلودتان را برنامه‌ریزی کنید. اتصال را در اختیار بگیرید.** باران `2.2.2` فضای کاری بومی دانلود برای ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی است؛ با فهرست فشردهٔ فایل، ظاهر آبی، فارسی راست‌چین و تم روشن و تیره. بخش پشتی C# از WebView2 مشترک استفاده می‌کند؛ بستهٔ بومی، Electron، Node.js، محیط اجرای Chromium یا WebTorrent را همراه ندارد. ابزار اختیاری رسانه و محیط اجرای مشترک، در صورت نبودن، جداگانه دانلود می‌شوند."
+      "en": "**Collect links. Plan your queue. Control your connection.** Baran `2.2.3` is a native download workspace for Windows 10/11 x64, with a compact file list, blue identity, Persian RTL and light/dark themes. Its C# backend uses shared WebView2; the native package contains no Electron, Node.js, bundled Chromium runtime or WebTorrent. Optional media tools and a missing shared runtime are separate downloads.",
+      "fa": "**لینک‌ها را جمع کنید. صف دانلودتان را برنامه‌ریزی کنید. اتصال را در اختیار بگیرید.** باران `2.2.3` فضای کاری بومی دانلود برای ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی است؛ با فهرست فشردهٔ فایل، ظاهر آبی، فارسی راست‌چین و تم روشن و تیره. بخش پشتی C# از WebView2 مشترک استفاده می‌کند؛ بستهٔ بومی، Electron، Node.js، محیط اجرای Chromium یا WebTorrent را همراه ندارد. ابزار اختیاری رسانه و محیط اجرای مشترک، در صورت نبودن، جداگانه دانلود می‌شوند."
     },
     {
       "id": "links",
       "type": "paragraph",
-      "en": "[Download the latest release](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [2.2.2 changes, checks and limits](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.2.md) · [Setup guide](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [Privacy](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md).",
-      "fa": "[دانلود آخرین انتشار](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [تغییرات، آزمون‌ها و محدودیت‌های ۲٫۲٫۲](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.2.md) · [راهنمای راه‌اندازی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [حریم خصوصی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md)."
+      "en": "[Download the latest release](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [2.2.3 changes, checks and limits](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.3.md) · [Setup guide](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [Privacy](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md).",
+      "fa": "[دانلود آخرین انتشار](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/latest) · [تغییرات، آزمون‌ها و محدودیت‌های ۲٫۲٫۳](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/RELEASE-2.2.3.md) · [راهنمای راه‌اندازی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/GUIDE.md) · [حریم خصوصی](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/browser-extension/PRIVACY.md)."
     },
     {
       "id": "install-heading",
@@ -27,8 +27,8 @@
     {
       "id": "setup",
       "type": "paragraph",
-      "en": "Finish or pause active transfers, then Quit Baran from its tray menu. Run `Baran-Download-Manager-Native-Setup-2.2.2-x64.exe`, or extract `Baran-Download-Manager-Native-Portable-2.2.2-x64.zip` and open `Baran Download Manager.exe`. Windows x64 requires .NET Framework 4.6.2 or later, preferably 4.8, and Microsoft WebView2 Evergreen. Check release files against `SHA256SUMS-Native-2.2.2.txt` with `Get-FileHash`. Setup refreshes browser-host registration; after moving the Portable folder, use Repair connection.",
-      "fa": "انتقال‌های فعال را تمام یا متوقف کنید و سپس از منوی کنار ساعت ویندوز، گزینهٔ Quit باران را بزنید. `Baran-Download-Manager-Native-Setup-2.2.2-x64.exe` را اجرا کنید یا `Baran-Download-Manager-Native-Portable-2.2.2-x64.zip` را از حالت فشرده خارج و `Baran Download Manager.exe` را باز کنید. ویندوز ۶۴ بیتی به .NET Framework نسخهٔ ۴٫۶٫۲ یا جدیدتر، ترجیحاً ۴٫۸، و Microsoft WebView2 Evergreen نیاز دارد. فایل‌های انتشار را با `SHA256SUMS-Native-2.2.2.txt` و دستور `Get-FileHash` بررسی کنید. نصب‌کننده ثبت میزبان مرورگر را تازه می‌کند؛ پس از جابه‌جایی پوشهٔ قابل‌حمل، «تعمیر اتصال» را بزنید."
+      "en": "Finish or pause active transfers, then Quit Baran from its tray menu. Run `Baran-Download-Manager-Native-Setup-2.2.3-x64.exe`, or extract `Baran-Download-Manager-Native-Portable-2.2.3-x64.zip` and open `Baran Download Manager.exe`. Windows x64 requires .NET Framework 4.6.2 or later, preferably 4.8, and Microsoft WebView2 Evergreen. Check release files against `SHA256SUMS-Native-2.2.3.txt` with `Get-FileHash`. Setup refreshes browser-host registration; after moving the Portable folder, use Repair connection.",
+      "fa": "انتقال‌های فعال را تمام یا متوقف کنید و سپس از منوی کنار ساعت ویندوز، گزینهٔ Quit باران را بزنید. `Baran-Download-Manager-Native-Setup-2.2.3-x64.exe` را اجرا کنید یا `Baran-Download-Manager-Native-Portable-2.2.3-x64.zip` را از حالت فشرده خارج و `Baran Download Manager.exe` را باز کنید. ویندوز ۶۴ بیتی به .NET Framework نسخهٔ ۴٫۶٫۲ یا جدیدتر، ترجیحاً ۴٫۸، و Microsoft WebView2 Evergreen نیاز دارد. فایل‌های انتشار را با `SHA256SUMS-Native-2.2.3.txt` و دستور `Get-FileHash` بررسی کنید. نصب‌کننده ثبت میزبان مرورگر را تازه می‌کند؛ پس از جابه‌جایی پوشهٔ قابل‌حمل، «تعمیر اتصال» را بزنید."
     },
     {
       "id": "profile-migration",
@@ -75,8 +75,44 @@
     {
       "id": "progress",
       "type": "bullet",
-      "en": "All downloads shows file/source, bytes, progress, status, speed and time left in compact rows, with search, labels, filters and quick controls. Independent task windows share one engine and reopen without duplicating downloads; closing or hiding one leaves the transfer running. Saved window placement, a theme-matched loading cover, grouped tray notifications and reduced-motion behavior are retained.",
-      "fa": "«همهٔ دانلودها» فایل و مبدأ، حجم، پیشرفت، وضعیت، سرعت و زمان باقی‌مانده را در ردیف فشرده، همراه جست‌وجو، برچسب، فیلتر و کنترل سریع نشان می‌دهد. پنجره‌های مستقل وظیفه از یک موتور مشترک استفاده می‌کنند و بدون تکرار دانلود دوباره باز می‌شوند؛ بستن یا پنهان‌کردن پنجره انتقال را ادامه می‌دهد. موقعیت ذخیره‌شدهٔ پنجره، پوشش بارگذاری هم‌رنگ تم، اعلان گروهی کنار ساعت و کاهش حرکت حفظ شده‌اند."
+      "en": "All downloads shows file/source, bytes, progress, status, speed and time left in compact rows, with search, labels, filters and quick controls. Independent task windows share one engine and reopen without duplicating downloads; closing or hiding one leaves the transfer running. Saved window placement, grouped tray notifications and reduced-motion behavior are retained.",
+      "fa": "«همهٔ دانلودها» فایل و مبدأ، حجم، پیشرفت، وضعیت، سرعت و زمان باقی‌مانده را در ردیف فشرده، همراه جست‌وجو، برچسب، فیلتر و کنترل سریع نشان می‌دهد. پنجره‌های مستقل وظیفه از یک موتور مشترک استفاده می‌کنند و بدون تکرار دانلود دوباره باز می‌شوند؛ بستن یا پنهان‌کردن پنجره انتقال را ادامه می‌دهد. موقعیت ذخیره‌شدهٔ پنجره، اعلان گروهی کنار ساعت و کاهش حرکت حفظ شده‌اند."
+    },
+    {
+      "id": "progress-native-first-view",
+      "type": "bullet",
+      "en": "The first native view contains the filename, current state, received and total bytes, progress and speed, with task-specific pause/resume, completed-file, folder and hide controls. Live task events update this view before WebView2 is ready. It follows the selected light/dark theme and Persian text direction.",
+      "fa": "نمای بومی اولیه، نام فایل، وضعیت فعلی، حجم دریافت‌شده و کل، پیشرفت و سرعت را همراه کنترل‌های مخصوص همان دانلود برای توقف موقت و ادامه، بازکردن فایل تکمیل‌شده، پوشه و پنهان‌کردن نشان می‌دهد. رویدادهای زندهٔ دانلود، این نما را پیش از آماده‌شدن WebView2 به‌روز می‌کنند. تم روشن یا تیره و جهت متن فارسی انتخاب‌شده نیز رعایت می‌شوند."
+    },
+    {
+      "id": "progress-scoped-startup",
+      "type": "bullet",
+      "en": "A task-scoped in-memory snapshot replaces the full-application snapshot on the progress window’s startup path. Showing one download no longer waits for all task rows, free-disk-space queries or media-tool discovery. The renderer bootstrap contains only that task’s public fields and its language/theme preferences; protected request headers and unrelated settings are excluded.",
+      "fa": "در مسیر شروع پنجرهٔ پیشرفت، اطلاعات همان دانلود مستقیماً از حافظه خوانده می‌شود و جای دریافت اطلاعات کل برنامه را می‌گیرد. نمایش یک دانلود دیگر منتظر همهٔ ردیف‌های دانلود، پرس‌وجوی فضای خالی دیسک یا شناسایی ابزارهای رسانه نمی‌ماند. دادهٔ اولیهٔ رابط فقط شامل فیلدهای عمومی همان دانلود و تنظیم زبان و تم آن است؛ سرآیندهای محافظت‌شدهٔ درخواست و تنظیمات نامرتبط در آن قرار نمی‌گیرند."
+    },
+    {
+      "id": "progress-dedicated-entry",
+      "type": "bullet",
+      "en": "The window loads a dedicated `progress.html` entry point instead of the full application entry. Its first React render can use the native bootstrap immediately, while a task-scoped refresh runs separately. The existing native engine and WebView2 environment stay shared between windows; opening a view does not create another download.",
+      "fa": "پنجره به‌جای ورودی کامل برنامه، ورودی اختصاصی `progress.html` را بارگذاری می‌کند. نخستین نمایش React می‌تواند بلافاصله از دادهٔ اولیهٔ بومی استفاده کند و تازه‌سازی اطلاعات همان دانلود جداگانه انجام می‌شود. موتور بومی و محیط WebView2 موجود همچنان میان پنجره‌ها مشترک‌اند؛ بازکردن نما، دانلود دیگری ایجاد نمی‌کند."
+    },
+    {
+      "id": "progress-event-order",
+      "type": "bullet",
+      "en": "A delayed startup snapshot cannot replace a completion, failure, removal or language/theme update received after the view subscribed to events. Foreign-task events are ignored by the selected progress view. This prevents a finished small file from reverting to an older downloading state.",
+      "fa": "اطلاعات اولیه‌ای که با تأخیر می‌رسد، نمی‌تواند جای رویداد تکمیل، خطا، حذف یا تغییر زبان و تم را بگیرد که پس از شروع دریافت رویدادها به نما رسیده است. نمای پیشرفت انتخاب‌شده، رویداد دانلودهای دیگر را نادیده می‌گیرد. در نتیجه فایل کوچکی که تمام شده است، دوباره با وضعیت قدیمیِ در حال دانلود نمایش داده نمی‌شود."
+    },
+    {
+      "id": "progress-completion-visibility",
+      "type": "bullet",
+      "en": "Automatic closing waits for the full view to become ready, or for the native fallback if web initialization fails, and keeps the completed state visible for at least 1.5 seconds before closing. A file that finishes during startup can therefore show its result instead of disappearing from a preparation-only screen. Opening an already completed task for inspection leaves that view available.",
+      "fa": "بسته‌شدن خودکار تا آماده‌شدن نمای کامل، یا آماده‌بودن نمای بومی جایگزین در صورت شکست راه‌اندازی وب، صبر می‌کند و پیش از بسته‌شدن، وضعیت تکمیل را دست‌کم ۱٫۵ ثانیه نشان می‌دهد. بنابراین فایلی که هنگام شروع پنجره تمام می‌شود، می‌تواند نتیجه‌اش را نشان دهد و از صفحه‌ای که فقط آماده‌سازی را نمایش می‌دهد ناپدید نمی‌شود. اگر کاربر دانلودی را که از قبل تمام شده است برای بررسی باز کند، آن نما باز می‌ماند."
+    },
+    {
+      "id": "progress-explicit-window-actions",
+      "type": "bullet",
+      "en": "The per-task setting that disables automatic closing remains respected. Explicit Close or Hide stays immediate and does not pause, cancel or remove the download. If WebView2 initialization fails, the useful native status and basic controls remain available instead of automatically dismissing an active task window.",
+      "fa": "تنظیم هر دانلود برای غیرفعال‌کردن بسته‌شدن خودکار همچنان رعایت می‌شود. فرمان صریح بستن یا پنهان‌کردن پنجره فوری است و دانلود را متوقف، لغو یا حذف نمی‌کند. اگر راه‌اندازی WebView2 ناموفق شود، وضعیت کاربردی و کنترل‌های اصلی در نمای بومی باقی می‌مانند و پنجرهٔ دانلود فعال خودکار کنار گذاشته نمی‌شود."
     },
     {
       "id": "link-grabber",
@@ -143,6 +179,12 @@
       "type": "paragraph",
       "en": "Diagnostics cannot reconstruct unrecorded events from older versions. If a download fails after upgrading, repeat it once, then export its report. Records already removed by log rotation are also unavailable. A missing detailed error is shown explicitly instead of leaving an unexplained Failed status.",
       "fa": "گزارش‌گیری نمی‌تواند رویدادهای ثبت‌نشدهٔ نسخه‌های قدیمی را بازسازی کند. اگر پس از ارتقا دانلودی ناموفق شد، آن را یک بار دوباره اجرا کنید و سپس گزارشش را ذخیره کنید. رویدادهایی که با جایگزینی فایل‌های قدیمی حذف شده‌اند نیز در دسترس نیستند. اگر جزئیات خطا موجود نباشد، این موضوع صریحاً نمایش داده می‌شود و وضعیت «ناموفق» بدون توضیح باقی نمی‌ماند."
+    },
+    {
+      "id": "progress-diagnostics",
+      "type": "paragraph",
+      "en": "The existing bounded local diagnostics now include progress-window lifecycle stages and elapsed durations, correlated with the task. This separates controller startup and view readiness from the transfer itself when investigating a slow window. These records do not add filenames, complete URLs, request headers or unrelated settings, and reports are not uploaded automatically.",
+      "fa": "گزارش‌گیری محلی و محدود موجود، اکنون مرحله‌های چرخهٔ پنجرهٔ پیشرفت و مدت سپری‌شدهٔ آن‌ها را با شناسهٔ مرتبط با دانلود ثبت می‌کند. هنگام بررسی کندی پنجره، این اطلاعات راه‌اندازی کنترل‌کننده و آماده‌شدن نما را از خود انتقال فایل جدا می‌کند. این رکوردها نام فایل، آدرس کامل، سرآیند درخواست یا تنظیمات نامرتبط را اضافه نمی‌کنند و گزارش‌ها خودکار بارگذاری نمی‌شوند."
     },
     {
       "id": "routes-heading",
@@ -225,8 +267,8 @@
     {
       "id": "firefox",
       "type": "paragraph",
-      "en": "Baran `2.2.2` bundles the Mozilla-signed extension `1.0.5` for Firefox `142.0` or later. Choose Settings → Browser integration → Install & connect Firefox, approve the Firefox prompt and select Check connection in the extension. This version supports the panel transfer workflow below. The returned XPI matches the submitted source and its signature was verified against Mozilla’s production add-on root. [Signing record](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md).",
-      "fa": "باران `2.2.2` افزونهٔ `1.0.5` با امضای موزیلا را برای فایرفاکس `142.0` یا جدیدتر به همراه دارد. در تنظیمات باران به «اتصال مرورگرها» بروید و «نصب و اتصال Firefox» را انتخاب کنید. درخواست فایرفاکس را تأیید کنید و در افزونه «بررسی اتصال» را بزنید. این نسخه روش دریافت فایل از پنل را که در ادامه آمده است پشتیبانی می‌کند. فایل XPI برگشتی با کد ارسال‌شده مطابقت دارد و امضای آن با گواهی ریشهٔ رسمی افزونه‌های موزیلا بررسی شده است. [سابقهٔ امضا](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md)."
+      "en": "Baran `2.2.3` bundles the Mozilla-signed extension `1.0.5` for Firefox `142.0` or later. Choose Settings → Browser integration → Install & connect Firefox, approve the Firefox prompt and select Check connection in the extension. This version supports the panel transfer workflow below. The returned XPI matches the submitted source and its signature was verified against Mozilla’s production add-on root. [Signing record](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md).",
+      "fa": "باران `2.2.3` افزونهٔ `1.0.5` با امضای موزیلا را برای فایرفاکس `142.0` یا جدیدتر به همراه دارد. در تنظیمات باران به «اتصال مرورگرها» بروید و «نصب و اتصال Firefox» را انتخاب کنید. درخواست فایرفاکس را تأیید کنید و در افزونه «بررسی اتصال» را بزنید. این نسخه روش دریافت فایل از پنل را که در ادامه آمده است پشتیبانی می‌کند. فایل XPI برگشتی با کد ارسال‌شده مطابقت دارد و امضای آن با گواهی ریشهٔ رسمی افزونه‌های موزیلا بررسی شده است. [سابقهٔ امضا](https://github.com/mehdiporbaba/Baran-Download-Manager/blob/main/docs/FIREFOX-SIGNING.md)."
     },
     {
       "id": "chromium",
@@ -281,6 +323,18 @@
       "type": "paragraph",
       "en": "`npm run build` builds the renderer; `npm run dist:win` produces native Windows artifacts. Retained Electron commands `dev:electron`, `start:electron`, `dist:electron:win` and `dist:electron:linux` are development/rollback paths, not the native shipping runtime or accepted native Linux packages. README source is `docs/readme.json`; release notes use complete English/Persian pairs under `docs/releases` and the shared RTL renderer.",
       "fa": "`npm run build` رابط را می‌سازد و `npm run dist:win` خروجی بومی ویندوز تولید می‌کند. دستورهای باقی‌ماندهٔ Electron یعنی `dev:electron`، `start:electron`، `dist:electron:win` و `dist:electron:linux` مسیر توسعه یا بازگشت‌اند، نه محیط اجرای بومیِ منتشرشده یا بستهٔ تأییدشدهٔ بومی لینوکس. منبع README، فایل `docs/readme.json` است؛ توضیحات انتشار از جفت کامل انگلیسی و فارسی در `docs/releases` و تولیدکنندهٔ مشترک راست‌چین استفاده می‌کنند."
+    },
+    {
+      "id": "progress-validation",
+      "type": "paragraph",
+      "en": "The release pipeline compiles the native Windows app and runs focused checks for the real first-view controls before controller creation, task-scoped public snapshots, completion during startup, automatic versus explicit closing, and older snapshots arriving after live task/settings events. The actual renderer build graph is checked for its dedicated progress entry, and the React UI is exercised in isolated Edge sessions. Publication requires these checks, the existing integration gates, Windows/Linux source validation, security scanning, genuine Firefox signature verification and final package checksums to succeed for the release commit.",
+      "fa": "گردش انتشار، برنامهٔ بومی ویندوز را کامپایل می‌کند و کنترل‌های واقعی نمای اولیه پیش از ایجاد کنترل‌کننده، اطلاعات عمومی محدود به همان دانلود، تکمیل هنگام شروع پنجره، بسته‌شدن خودکار و فرمان صریح کاربر و رسیدن اطلاعات اولیهٔ قدیمی پس از رویداد زندهٔ دانلود یا تنظیمات را بررسی می‌کند. وابستگی‌های خروجی واقعی رابط برای ورودی اختصاصی پیشرفت کنترل می‌شوند و رابط React در نشست‌های جداگانهٔ Edge آزموده می‌شود. انتشار به موفقیت این بررسی‌ها، آزمون‌های یکپارچهٔ موجود، اعتبارسنجی کد در ویندوز و لینوکس، اسکن امنیتی، بررسی امضای واقعی فایرفاکس و چک‌سام بسته‌های نهایی برای کامیت انتشار وابسته است."
+    },
+    {
+      "id": "progress-acceptance-limits",
+      "type": "paragraph",
+      "en": "These changes remove unrelated work from the first-render path and provide a usable native view while WebView2 loads. They do not promise a fixed startup time on every PC. The owner’s observed first-paint timing, mixed-DPI displays and installed WebView2 behavior still require acceptance on that machine. The previously confirmed CDN proxy correction and fresh WordPress-click success remain recorded separately; this release addresses window presentation.",
+      "fa": "این تغییرات کارهای نامرتبط را از مسیر نخستین نمایش حذف می‌کنند و هنگام بارگذاری WebView2 یک نمای بومی قابل استفاده فراهم می‌کنند. زمان شروع ثابتی برای همهٔ رایانه‌ها تضمین نمی‌شود. زمان نخستین نمایش مشاهده‌شده توسط مالک، نمایشگرهای با تراکم متفاوت و رفتار WebView2 نصب‌شده همچنان به بررسی پذیرش روی همان دستگاه نیاز دارند. اصلاح پراکسی CDN و موفقیت کلیک تازهٔ وردپرس که پیش‌تر تأیید شده‌اند، جداگانه ثبت شده‌اند؛ موضوع این نسخه نمایش پنجره است."
     },
     {
       "id": "ci-evidence",

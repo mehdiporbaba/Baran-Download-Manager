@@ -6,11 +6,13 @@ import { DownloadProgressWindow } from './components/DownloadProgressWindow'
 
 const container = document.getElementById('root')
 if (!container) throw new Error('Root element not found')
+const progress = new URLSearchParams(location.search).get('mode') === 'progress'
+const taskId = progress ? new URLSearchParams(location.search).get('task') || '' : undefined
 
 createRoot(container).render(
-  <AppProvider>
-    {new URLSearchParams(location.search).get('mode') === 'progress'
-      ? <DownloadProgressWindow taskId={new URLSearchParams(location.search).get('task') || ''} />
+  <AppProvider progressTaskId={taskId} initialProgress={progress ? window.__baranProgress : undefined}>
+    {progress
+      ? <DownloadProgressWindow taskId={taskId || ''} />
       : <App />}
   </AppProvider>
 )

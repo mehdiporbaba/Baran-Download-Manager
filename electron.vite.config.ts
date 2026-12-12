@@ -33,8 +33,12 @@ export default defineConfig({
     },
     plugins: [react(), tailwindcss()],
     build: {
+      manifest: true,
       rollupOptions: {
-        input: { index: resolve('src/renderer/index.html') }
+        input: {
+          index: resolve('src/renderer/index.html'),
+          progress: resolve('src/renderer/progress.html')
+        }
       }
     }
   }
