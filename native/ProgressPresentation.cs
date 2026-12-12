@@ -34,6 +34,11 @@ namespace Baran {
   }
 
   public static class ProgressText {
+    // Keep a complete numeric/unit value together inside a Persian label.
+    // Explicit LTR embedding is also supported by WinForms' GDI text renderer.
+    public static string Value(string value, bool persian) {
+      return persian ? "\u202a" + value + "\u202c" : value;
+    }
     public static string Bytes(long bytes) {
       double value = Math.Max(0, bytes);
       string[] units = { "B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB" };

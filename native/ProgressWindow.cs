@@ -104,8 +104,13 @@ namespace Baran {
       button.Margin = new Padding(0, 0, 8, 8); button.UseVisualStyleBackColor = false;
     }
     void BuildNativeView() {
+      const int minimumContentHeight = 452;
       loading.Dock = DockStyle.Fill; loading.Padding = new Padding(22); loading.AutoScroll = true;
-      var layout = new TableLayoutPanel { Dock = DockStyle.Fill, MinimumSize = new Size(0, 452), ColumnCount = 1, RowCount = 7, Margin = new Padding(0) };
+      // A Fill-docked child does not establish its parent's scroll extent.
+      // Give the scroll host an explicit, fixed content extent (including its
+      // padding), independent of the child's current DisplayRectangle layout.
+      loading.AutoScrollMinSize = new Size(0, minimumContentHeight + loading.Padding.Vertical);
+      var layout = new TableLayoutPanel { Dock = DockStyle.Fill, MinimumSize = new Size(0, minimumContentHeight), ColumnCount = 1, RowCount = 7, Margin = new Padding(0) };
       layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
       foreach (int height in new [] { 86, 44, 18, 106 }) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
       layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -156,10 +161,14 @@ namespace Baran {
       status.Text = ProgressText.State(state, Persian);
       percent.Text = total > 0 || state == "completed" ? ratio : "—";
       progressBar.Value = Math.Max(0, Math.Min(1000, (int)Math.Round(progress * 10)));
-      bytes.Text = (Persian ? "دریافت‌شده: " : "Downloaded: ") + ProgressText.Bytes(downloaded) + " / " + (total > 0 || state == "completed" ? ProgressText.Bytes(total) : Persian ? "حجم نامشخص" : "Unknown size");
-      speed.Text = (Persian ? "سرعت انتقال: " : "Transfer rate: ") + (state == "downloading" ? ProgressText.Bytes(J.Num(task, "speed")) + "/s" : "—");
+      string received = ProgressText.Bytes(downloaded);
+      string receivedValue = total > 0 || state == "completed"
+        ? ProgressText.Value(received + " / " + ProgressText.Bytes(total), Persian)
+        : ProgressText.Value(received, Persian) + " / " + (Persian ? "حجم نامشخص" : "Unknown size");
+      bytes.Text = (Persian ? "دریافت‌شده: " : "Downloaded: ") + receivedValue;
+      speed.Text = (Persian ? "سرعت انتقال: " : "Transfer rate: ") + (state == "downloading" ? ProgressText.Value(ProgressText.Bytes(J.Num(task, "speed")) + "/s", Persian) : "—");
       long seconds = Math.Max(0, J.Num(task, "eta"));
-      eta.Text = (Persian ? "زمان باقی‌مانده: " : "Time left: ") + (state == "downloading" && seconds > 0 ? (seconds / 60).ToString() + ":" + (seconds % 60).ToString("00") : "—");
+      eta.Text = (Persian ? "زمان باقی‌مانده: " : "Time left: ") + (state == "downloading" && seconds > 0 ? ProgressText.Value((seconds / 60).ToString() + ":" + (seconds % 60).ToString("00"), Persian) : "—");
       bool light = J.Str(presentationSettings, "theme") == "light";
       Color ink = light ? Color.FromArgb(15, 35, 60) : Color.FromArgb(225, 239, 255), muted = light ? Color.FromArgb(80, 100, 124) : Color.FromArgb(154, 174, 197), brand = Color.FromArgb(33, 150, 243);
       BackColor = ViewStartup.Background(presentationSettings); loading.BackColor = BackColor;
