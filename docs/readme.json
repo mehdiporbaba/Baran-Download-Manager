@@ -10,7 +10,7 @@
       "id": "intro",
       "type": "paragraph",
       "en": "**Collect links. Plan your queue. Control your connection.** Baran `2.2.3` is a native download workspace for Windows 10/11 x64, with a compact file list, blue identity, Persian RTL and light/dark themes. Its C# backend uses shared WebView2; the native package contains no Electron, Node.js, bundled Chromium runtime or WebTorrent. Optional media tools and a missing shared runtime are separate downloads.",
-      "fa": "**لینک‌ها را جمع کنید. صف دانلودتان را برنامه‌ریزی کنید. اتصال را در اختیار بگیرید.** باران `2.2.3` فضای کاری بومی دانلود برای ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی است؛ با فهرست فشردهٔ فایل، ظاهر آبی، فارسی راست‌چین و تم روشن و تیره. بخش پشتی C# از WebView2 مشترک استفاده می‌کند؛ بستهٔ بومی، Electron، Node.js، محیط اجرای Chromium یا WebTorrent را همراه ندارد. ابزار اختیاری رسانه و محیط اجرای مشترک، در صورت نبودن، جداگانه دانلود می‌شوند."
+      "fa": "**لینک‌ها را جمع کنید، صف دانلود بسازید و مسیر اتصال را انتخاب کنید.** باران `2.2.3` یک دانلود منیجر بومی برای ویندوز ۱۰ و ۱۱ نسخهٔ ۶۴ بیتی است. فهرست دانلودها فشرده است و رابط آبی برنامه از فارسی راست‌به‌چپ و پوسته‌های روشن و تیره پشتیبانی می‌کند. بخش پشتی برنامه با C# نوشته شده و از WebView2 مشترک استفاده می‌کند. بستهٔ بومی شامل Electron، Node.js، محیط اجرای Chromium یا WebTorrent نیست. ابزارهای اختیاری رسانه جداگانه دانلود می‌شوند. اگر محیط اجرای مشترک روی سیستم نباشد، آن هم جداگانه دانلود می‌شود."
     },
     {
       "id": "links",
@@ -28,13 +28,13 @@
       "id": "setup",
       "type": "paragraph",
       "en": "Finish or pause active transfers, then Quit Baran from its tray menu. Run `Baran-Download-Manager-Native-Setup-2.2.3-x64.exe`, or extract `Baran-Download-Manager-Native-Portable-2.2.3-x64.zip` and open `Baran Download Manager.exe`. Windows x64 requires .NET Framework 4.6.2 or later, preferably 4.8, and Microsoft WebView2 Evergreen. Check release files against `SHA256SUMS-Native-2.2.3.txt` with `Get-FileHash`. Setup refreshes browser-host registration; after moving the Portable folder, use Repair connection.",
-      "fa": "انتقال‌های فعال را تمام یا متوقف کنید و سپس از منوی کنار ساعت ویندوز، گزینهٔ Quit باران را بزنید. `Baran-Download-Manager-Native-Setup-2.2.3-x64.exe` را اجرا کنید یا `Baran-Download-Manager-Native-Portable-2.2.3-x64.zip` را از حالت فشرده خارج و `Baran Download Manager.exe` را باز کنید. ویندوز ۶۴ بیتی به .NET Framework نسخهٔ ۴٫۶٫۲ یا جدیدتر، ترجیحاً ۴٫۸، و Microsoft WebView2 Evergreen نیاز دارد. فایل‌های انتشار را با `SHA256SUMS-Native-2.2.3.txt` و دستور `Get-FileHash` بررسی کنید. نصب‌کننده ثبت میزبان مرورگر را تازه می‌کند؛ پس از جابه‌جایی پوشهٔ قابل‌حمل، «تعمیر اتصال» را بزنید."
+      "fa": "پیش از ارتقا، بگذارید دانلودهای فعال تمام شوند یا آن‌ها را موقتاً متوقف کنید. سپس در منوی باران کنار ساعت ویندوز، گزینهٔ «Quit» را انتخاب کنید. برای نصب، `Baran-Download-Manager-Native-Setup-2.2.3-x64.exe` را اجرا کنید. برای استفاده از نسخهٔ قابل‌حمل، `Baran-Download-Manager-Native-Portable-2.2.3-x64.zip` را از حالت فشرده خارج کنید و `Baran Download Manager.exe` را باز کنید. ویندوز ۶۴ بیتی به .NET Framework نسخهٔ ۴٫۶٫۲ یا جدیدتر (ترجیحاً ۴٫۸) و Microsoft WebView2 Evergreen نیاز دارد. هش فایل‌ها را با `Get-FileHash` بگیرید و با مقادیر `SHA256SUMS-Native-2.2.3.txt` مقایسه کنید. نصاب ثبت میزبان مرورگر را به‌روز می‌کند. اگر پوشهٔ نسخهٔ قابل‌حمل را جابه‌جا کردید، «ترمیم اتصال» را بزنید."
     },
     {
       "id": "profile-migration",
       "type": "paragraph",
       "en": "Back up your profile before upgrading. Existing tasks, Inbox entries and partial files are retained, but saved sensitive request fields now use Windows DPAPI for the current user. Older plaintext records migrate when saved. Migrated protected records cannot be read by `2.1.4` or another Windows account; downgrade by restoring an appropriate pre-migration backup. Old backups, external cookie files and previous logs are not securely erased or retroactively protected.",
-      "fa": "پیش از ارتقا از پروفایل پشتیبان بگیرید. وظیفه‌ها، صندوق لینک و فایل‌های ناقص قبلی حفظ می‌شوند، اما بخش‌های حساس درخواست در ذخیره‌سازی جدید با DPAPI ویندوز برای همان کاربر محافظت می‌شوند. رکورد خوانای قدیمی هنگام ذخیره تبدیل می‌شود. رکورد محافظت‌شدهٔ جدید با `2.1.4` یا حساب دیگری در ویندوز خوانده نمی‌شود؛ برای بازگشت، پشتیبان مناسبِ پیش از ارتقا را بازیابی کنید. پشتیبان قدیمی، فایل کوکی بیرونی و لاگ قبلی پاک‌سازی امن یا به‌صورت بازگشتی محافظت نمی‌شوند."
+      "fa": "پیش از ارتقا از پروفایل پشتیبان بگیرید. دانلودهای قبلی، موارد صندوق لینک و فایل‌های ناقص باقی می‌مانند. برنامه فیلدهای حساس درخواست را هنگام ذخیره با DPAPI ویندوز برای همان حساب کاربری محافظت می‌کند. داده‌های قدیمیِ محافظت‌نشده هنگام ذخیره به قالب جدید منتقل می‌شوند. نسخهٔ `2.1.4` و حساب دیگری در ویندوز نمی‌توانند این داده‌های منتقل‌شده را بخوانند. برای بازگشت به نسخهٔ قبلی، پشتیبان مناسبِ پیش از انتقال را بازیابی کنید. این تغییر پشتیبان‌های قدیمی، فایل‌های کوکی خارج از برنامه یا گزارش‌های قبلی را به‌طور امن پاک نمی‌کند و از آن‌ها محافظت تازه‌ای نمی‌کند."
     },
     {
       "id": "features-heading",
@@ -82,7 +82,7 @@
       "id": "progress-native-first-view",
       "type": "bullet",
       "en": "The first native view contains the filename, current state, received and total bytes, progress and speed, with task-specific pause/resume, completed-file, folder and hide controls. Live task events update this view before WebView2 is ready. It follows the selected light/dark theme and Persian text direction.",
-      "fa": "نمای بومی اولیه، نام فایل، وضعیت فعلی، حجم دریافت‌شده و کل، پیشرفت و سرعت را همراه کنترل‌های مخصوص همان دانلود برای توقف موقت و ادامه، بازکردن فایل تکمیل‌شده، پوشه و پنهان‌کردن نشان می‌دهد. رویدادهای زندهٔ دانلود، این نما را پیش از آماده‌شدن WebView2 به‌روز می‌کنند. تم روشن یا تیره و جهت متن فارسی انتخاب‌شده نیز رعایت می‌شوند."
+      "fa": "پنجره ابتدا نام فایل، وضعیت، حجم دریافت‌شده، حجم کل، پیشرفت و سرعت را در نمای بومی نشان می‌دهد. از همان نما می‌توانید دانلود را موقتاً متوقف کنید یا ادامه دهید، فایل تکمیل‌شده یا پوشه‌اش را باز کنید یا پنجره را پنهان کنید. وضعیت دانلود پیش از آماده‌شدن WebView2 هم به‌روز می‌شود. نمای اولیه از پوستهٔ روشن یا تیره و جهت متن فارسیِ انتخاب‌شده پیروی می‌کند."
     },
     {
       "id": "progress-scoped-startup",
@@ -106,13 +106,13 @@
       "id": "progress-completion-visibility",
       "type": "bullet",
       "en": "Automatic closing waits for the full view to become ready, or for the native fallback if web initialization fails, and keeps the completed state visible for at least 1.5 seconds before closing. A file that finishes during startup can therefore show its result instead of disappearing from a preparation-only screen. Opening an already completed task for inspection leaves that view available.",
-      "fa": "بسته‌شدن خودکار تا آماده‌شدن نمای کامل، یا آماده‌بودن نمای بومی جایگزین در صورت شکست راه‌اندازی وب، صبر می‌کند و پیش از بسته‌شدن، وضعیت تکمیل را دست‌کم ۱٫۵ ثانیه نشان می‌دهد. بنابراین فایلی که هنگام شروع پنجره تمام می‌شود، می‌تواند نتیجه‌اش را نشان دهد و از صفحه‌ای که فقط آماده‌سازی را نمایش می‌دهد ناپدید نمی‌شود. اگر کاربر دانلودی را که از قبل تمام شده است برای بررسی باز کند، آن نما باز می‌ماند."
+      "fa": "بسته‌شدن خودکار تا آماده‌شدن نمای کامل صبر می‌کند. اگر رابط وب راه نیفتد، منتظر نمای بومی جایگزین می‌ماند. پنجره پیش از بسته‌شدن، وضعیت تکمیل را دست‌کم ۱٫۵ ثانیه نشان می‌دهد. در نتیجه اگر دانلود هنگام بازشدن پنجره تمام شود، نتیجه را می‌بینید، نه فقط پیام آماده‌سازی. اگر پنجرهٔ دانلودی را که قبلاً تمام شده برای بررسی باز کنید، باز می‌ماند."
     },
     {
       "id": "progress-explicit-window-actions",
       "type": "bullet",
       "en": "The per-task setting that disables automatic closing remains respected. Explicit Close or Hide stays immediate and does not pause, cancel or remove the download. If WebView2 initialization fails, the useful native status and basic controls remain available instead of automatically dismissing an active task window.",
-      "fa": "تنظیم هر دانلود برای غیرفعال‌کردن بسته‌شدن خودکار همچنان رعایت می‌شود. فرمان صریح بستن یا پنهان‌کردن پنجره فوری است و دانلود را متوقف، لغو یا حذف نمی‌کند. اگر راه‌اندازی WebView2 ناموفق شود، وضعیت کاربردی و کنترل‌های اصلی در نمای بومی باقی می‌مانند و پنجرهٔ دانلود فعال خودکار کنار گذاشته نمی‌شود."
+      "fa": "اگر بسته‌شدن خودکار را برای یک دانلود خاموش کرده باشید، تنظیم آن دانلود حفظ می‌شود. «بستن» یا «پنهان‌کردن» فوراً پنجره را از دید خارج می‌کند، اما دانلود را متوقف، لغو یا حذف نمی‌کند. اگر WebView2 راه نیفتد، وضعیت دانلود و کنترل‌های اصلی در نمای بومی می‌مانند و برنامه پنجرهٔ دانلود فعال را خودکار نمی‌بندد."
     },
     {
       "id": "link-grabber",
@@ -166,25 +166,25 @@
       "id": "diagnostics-log",
       "type": "paragraph",
       "en": "The native Windows build automatically records download diagnostics in size-limited, rotating `JSONL` files. Each task records its stages, error categories, available HTTP status codes, connection routing mode, retries and transferred bytes. Sanitized server names identify the destination; complete links, URL queries, cookie contents and personal folder paths are omitted.",
-      "fa": "نسخهٔ بومی ویندوز، رویدادهای عیب‌یابی دانلود را خودکار در فایل‌های `JSONL` با حجم محدود ثبت می‌کند و فایل‌های قدیمی را به‌نوبت جایگزین می‌کند. برای هر دانلود، مرحله‌های اجرا، نوع خطا، کد وضعیت HTTP در صورت دریافت پاسخ، حالت مسیریابی اتصال، تلاش‌های مجدد و بایت‌های منتقل‌شده ثبت می‌شوند. نام پالایش‌شدهٔ سرور، مقصد را مشخص می‌کند؛ لینک کامل، پارامترهای نشانی، محتوای کوکی و مسیر پوشه‌های شخصی در گزارش قرار نمی‌گیرند."
+      "fa": "نسخهٔ بومی ویندوز رویدادهای عیب‌یابی دانلود را خودکار در فایل‌های `JSONL` ثبت می‌کند. حجم این فایل‌ها محدود است و فایل‌های قدیمی به‌نوبت جایگزین می‌شوند. گزارش هر دانلود شامل مرحله‌های اجرا، نوع خطا، کد وضعیت HTTP (اگر در دسترس باشد)، نحوهٔ مسیریابی اتصال، تلاش‌های دوباره و تعداد بایت‌های منتقل‌شده است. نام سرور برای درج در گزارش پالایش می‌شود. گزارش شامل لینک کامل، پارامترهای نشانی، محتوای کوکی یا مسیر پوشه‌های شخصی نیست."
     },
     {
       "id": "diagnostics-export",
       "type": "paragraph",
       "en": "The failure reason appears at the top of the download window and task details, and directly in the download list. Choose **Export diagnostics** beside the error to save a report for that task, or open **Settings → General → Export diagnostics** for a general report. Choose a local file in the save dialog. Baran confirms a successful save; cancelling does not produce an error. Reports are never sent automatically. Send the saved `JSONL` file yourself when requesting support.",
-      "fa": "علت خطا در بالای پنجرهٔ دانلود و بخش جزئیات وظیفه، و مستقیماً در فهرست دانلودها نمایش داده می‌شود. برای ذخیرهٔ گزارش همان دانلود، کنار خطا گزینهٔ **ذخیرهٔ گزارش عیب‌یابی** را بزنید؛ برای گزارش کلی به **تنظیمات ← عمومی ← ذخیرهٔ گزارش عیب‌یابی** بروید. در پنجرهٔ ذخیره، یک فایل روی رایانه انتخاب کنید. باران ذخیرهٔ موفق را تأیید می‌کند و لغو پنجره خطا محسوب نمی‌شود. گزارش خودکار ارسال نمی‌شود. هنگام درخواست پشتیبانی، فایل `JSONL` ذخیره‌شده را خودتان بفرستید."
+      "fa": "علت خطا را در بالای پنجرهٔ دانلود، در جزئیات همان دانلود و در فهرست دانلودها می‌بینید. برای گزارش یک دانلود، کنار خطا «ذخیرهٔ گزارش عیب‌یابی» را بزنید. برای گزارش کلی، به «تنظیمات ← عمومی ← ذخیرهٔ گزارش عیب‌یابی» بروید. در پنجرهٔ ذخیره، فایلی روی رایانه انتخاب کنید. باران ذخیرهٔ موفق را تأیید می‌کند. اگر پنجره را لغو کنید، خطایی نمایش داده نمی‌شود. گزارش‌ها خودکار ارسال نمی‌شوند. برای دریافت پشتیبانی، فایل `JSONL` ذخیره‌شده را خودتان بفرستید."
     },
     {
       "id": "diagnostics-history",
       "type": "paragraph",
       "en": "Diagnostics cannot reconstruct unrecorded events from older versions. If a download fails after upgrading, repeat it once, then export its report. Records already removed by log rotation are also unavailable. A missing detailed error is shown explicitly instead of leaving an unexplained Failed status.",
-      "fa": "گزارش‌گیری نمی‌تواند رویدادهای ثبت‌نشدهٔ نسخه‌های قدیمی را بازسازی کند. اگر پس از ارتقا دانلودی ناموفق شد، آن را یک بار دوباره اجرا کنید و سپس گزارشش را ذخیره کنید. رویدادهایی که با جایگزینی فایل‌های قدیمی حذف شده‌اند نیز در دسترس نیستند. اگر جزئیات خطا موجود نباشد، این موضوع صریحاً نمایش داده می‌شود و وضعیت «ناموفق» بدون توضیح باقی نمی‌ماند."
+      "fa": "گزارش نمی‌تواند رویدادهایی را که نسخه‌های قدیمی ثبت نکرده‌اند بازسازی کند. اگر دانلودی پس از ارتقا ناموفق شد، یک بار دیگر آن را اجرا کنید و گزارشش را ذخیره کنید. رویدادهایی که با جایگزینی فایل‌های قدیمی حذف شده‌اند دیگر در دسترس نیستند. اگر جزئیات خطا موجود نباشد، برنامه به‌جای نمایش وضعیت «ناموفق» بدون توضیح، نبودِ جزئیات را اعلام می‌کند."
     },
     {
       "id": "progress-diagnostics",
       "type": "paragraph",
       "en": "The existing bounded local diagnostics now include progress-window lifecycle stages and elapsed durations, correlated with the task. This separates controller startup and view readiness from the transfer itself when investigating a slow window. These records do not add filenames, complete URLs, request headers or unrelated settings, and reports are not uploaded automatically.",
-      "fa": "گزارش‌گیری محلی و محدود موجود، اکنون مرحله‌های چرخهٔ پنجرهٔ پیشرفت و مدت سپری‌شدهٔ آن‌ها را با شناسهٔ مرتبط با دانلود ثبت می‌کند. هنگام بررسی کندی پنجره، این اطلاعات راه‌اندازی کنترل‌کننده و آماده‌شدن نما را از خود انتقال فایل جدا می‌کند. این رکوردها نام فایل، آدرس کامل، سرآیند درخواست یا تنظیمات نامرتبط را اضافه نمی‌کنند و گزارش‌ها خودکار بارگذاری نمی‌شوند."
+      "fa": "گزارش محلی، مرحله‌های بازشدن و کارکرد پنجرهٔ پیشرفت و مدت هر مرحله را برای همان دانلود ثبت می‌کند. اگر پنجره دیر باز شود، می‌توانید زمان راه‌اندازی کنترل‌کننده و آماده‌شدن نما را جدا از زمان انتقال فایل بررسی کنید. این رویدادها نام فایل، نشانی کامل، سرآیندهای درخواست یا تنظیمات نامرتبط را به گزارش اضافه نمی‌کنند. گزارش‌ها خودکار بارگذاری نمی‌شوند."
     },
     {
       "id": "routes-heading",
