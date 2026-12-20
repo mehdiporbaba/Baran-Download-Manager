@@ -1,5 +1,13 @@
 # Baran project memory
 
+## Dastkhat Persian README pilot (2026-12-20)
+
+Edited ten Persian blocks in `docs/readme.json` (introduction, setup, profile migration, progress window and diagnostics) using the [Dastkhat plain documentation guide](https://github.com/dastyar-io/Dastkhat-Writing-Skill/blob/80ef2d97eeabd044ce24b6a673d4ffc24442604a/references/neutral-documentation.md). Regenerated `README.md` with the existing renderer. Keep English blocks, link destinations, command names, package filenames, prerequisites and release claims intact. The Firefox repair action is written as «ترمیم اتصال», matching the Persian interface.
+
+The [pinned Dastkhat linter](https://github.com/dastyar-io/Dastkhat-Writing-Skill/blob/80ef2d97eeabd044ce24b6a673d4ffc24442604a/scripts/fa_lint.py) was run in read-only mode on the same ten Persian blocks in the same order, before and after: `fa_lint.py --check --style mamooli --translationese --rhythm --json`. It found zero issues in both. Its descriptive rhythm measure went from 48 to 63 detected sentences and 14.1 to 11.5 words per detected sentence; the longest went from 33 to 25 words. These are sample readability signals, not an accuracy score or a user test. The pilot also corrected specific issues the linter did not flag, such as a mismatched button label and ambiguity about pausing active downloads.
+
+The repository documentation gate passed for the paired README and all 15 release descriptions. Use Dastkhat as an opt-in editorial checklist for Persian documentation, not a bulk fixer or a required build dependency. No release notes, packages, application code or published release settings changed.
+
 ## Stable 2.2.3 progress-window correction published and verified (2026-12-12)
 
 [PR #7](https://github.com/mehdiporbaba/Baran-Download-Manager/pull/7) and the minimum-size follow-up [PR #8](https://github.com/mehdiporbaba/Baran-Download-Manager/pull/8) are merged into main. [Stable v2.2.3](https://github.com/mehdiporbaba/Baran-Download-Manager/releases/tag/v2.2.3) (release ID `479145445`) was published at `2026-12-12T04:06:39Z` and verified as latest, non-draft and non-prerelease. Its tag and release target both identify the final main build `b3e9de92da4003edc9f12d17b729b19217512218`. The live bilingual release body exactly matches the generated source. This checkpoint changes only project memory; it does not rebuild or replace published bytes.
